@@ -1,0 +1,365 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  ArrowLeftRight,
+  CreditCard,
+  ExternalLink,
+  RefreshCw,
+  Search,
+  ShieldCheck,
+} from 'lucide-react';
+import type { CexExchangeItem, DexOverviewItem } from '../../types';
+import { formatNumber, formatUsd } from '../../utils/format';
+import { openExternalUrl, sanitizeExternalUrl } from '../../utils/links';
+import { PaginationBar } from '../PaginationBar';
+
+interface ExchangesLeaderboardProps {
+  cexExchanges: CexExchangeItem[];
+  dexOverview: DexOverviewItem[];
+  btcPriceUsd: number;
+  cexAffiliateUrl: string;
+  fiatOnRampUrl: string;
+  isLoading: boolean;
+  onRefresh: () => void;
+}
+
+const PAGE_SIZE = 20;
+
+export const ExchangesLeaderboard: React.FC<ExchangesLeaderboardProps> = ({
+  cexExchanges,
+  dexOverview,
+  btcPriceUsd,
+  cexAffiliateUrl,
+  fiatOnRampUrl,
+  isLoading,
+  onRefresh,
+}) => {
+  const [venueMode, setVenueMode] = useState<'cex' | 'dex'>('cex');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [page, setPage] = useState(1);
+
+  useEffect(() => {
+    setPage(1);
+  }, [venueMode, searchQuery]);
+
+  const filteredCex = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return cexExchanges;
+    return cexExchanges.filter(
+      (ex) =>
+        ex.name.toLowerCase().includes(q) ||
+        (ex.country || '').toLowerCase().includes(q)
+    );
+  }, [cexExchanges, searchQuery]);
+
+  const filteredDex = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return dexOverview;
+    return dexOverview.filter(
+      (dex) =>
+        (dex.displayName || dex.name).toLowerCase().includes(q) ||
+        dex.chains.some((c) => c.toLowerCase().includes(q))
+    );
+  }, [dexOverview, searchQuery]);
+
+  const pagedCex = useMemo(() => {
+    const start = (page - 1) * PAGE_SIZE;
+    return filteredCex.slice(start, start + PAGE_SIZE);
+  }, [filteredCex, page]);
+
+  const pagedDex = useMemo(() => {
+    const start = (page - 1) * PAGE_SIZE;
+    return filteredDex.slice(start, start + PAGE_SIZE);
+  }, [filteredDex, page]);
+
+  const effectiveBtcPrice = btcPriceUsd > 0 ? btcPriceUsd : 96400;
+  const safeOnRampUrl = sanitizeExternalUrl(fiatOnRampUrl);
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div>
+          <h2 className="text-xl font-semibold text-slate-900 dark:text-white tracking-tight">
+            Crypto Exchanges Leaderboard (CEX &amp; DEX)
+          </h2>
+          <p className="text-sm text-slate-600 dark:text-slate-400 mt-0.5">
+            Compare top {cexExchanges.length} centralized exchanges against {dexOverview.length} decentralized on-chain DEX protocols.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-1 p-1 rounded-lg bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B]">
+            <button
+              type="button"
+              onClick={() => setVenueMode('cex')}
+              className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
+                venueMode === 'cex'
+                  ? 'bg-[#0052FF] text-white'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+              }`}
+            >
+              Centralized ({cexExchanges.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setVenueMode('dex')}
+              className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
+                venueMode === 'dex'
+                  ? 'bg-[#0052FF] text-white'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+              }`}
+            >
+              Decentralized ({dexOverview.length})
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={onRefresh}
+            disabled={isLoading}
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] hover:border-slate-400 text-xs font-medium text-slate-800 dark:text-slate-200 transition-colors min-h-[38px]"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+            <span>Refresh</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Search + Note */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="text-xs text-slate-500 dark:text-slate-400">
+          {venueMode === 'cex'
+            ? 'Live rankings via CoinGecko Public Exchanges API · Trust Score rated 1–10'
+            : 'Live 24h on-chain volume rankings via DefiLlama DEX Overview API'}
+        </div>
+        <div className="relative w-full sm:w-64">
+          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder={
+              venueMode === 'cex' ? 'Search exchange or country...' : 'Search DEX or chain...'
+            }
+            className="w-full pl-8 pr-3 py-2 rounded-lg bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#0052FF]"
+          />
+        </div>
+      </div>
+
+      {/* Fiat On-Ramp Partner Strip */}
+      <div className="p-4 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm dark:shadow-none">
+        <div className="flex items-start gap-3">
+          <CreditCard className="w-4 h-4 text-[#10B981] shrink-0 mt-0.5" />
+          <div className="text-xs">
+            <div className="font-semibold text-slate-900 dark:text-white">
+              Direct Multi-Chain Fiat On-Ramp
+            </div>
+            <p className="text-slate-500 dark:text-slate-400 mt-0.5">
+              Compare self-custody fiat onboarding rails across supported EVM and Solana wallets via Card, Apple Pay, or SEPA.
+            </p>
+          </div>
+        </div>
+        <a
+          href={safeOnRampUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={(e) => openExternalUrl(e, safeOnRampUrl)}
+          className="self-start sm:self-auto inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#10B981] text-xs font-semibold text-slate-800 dark:text-white whitespace-nowrap shrink-0"
+        >
+          <span>Open Fiat On-Ramp</span>
+          <ExternalLink className="w-3.5 h-3.5 text-[#10B981]" />
+        </a>
+      </div>
+
+      {venueMode === 'cex' ? (
+        <section className="rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] overflow-hidden shadow-sm dark:shadow-none">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-slate-200 dark:border-[#1E293B] text-xs font-medium text-slate-500 dark:text-slate-400 bg-slate-50/70 dark:bg-transparent">
+                  <th className="py-3 px-4">Rank</th>
+                  <th className="py-3 px-4">Exchange</th>
+                  <th className="py-3 px-4">Trust Score</th>
+                  <th className="py-3 px-4 text-right">24h Vol (BTC)</th>
+                  <th className="py-3 px-4 text-right">24h Vol (Est. USD)</th>
+                  <th className="py-3 px-4">Jurisdiction · Est.</th>
+                  <th className="py-3 px-4 text-right">Official Portal</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200 dark:divide-[#1E293B] text-sm">
+                {pagedCex.map((ex, idx) => {
+                  const estUsd = (ex.trade_volume_24h_btc || 0) * effectiveBtcPrice;
+                  const trustColor =
+                    ex.trust_score >= 8
+                      ? 'text-emerald-600 dark:text-[#10B981]'
+                      : ex.trust_score >= 6
+                      ? 'text-amber-600 dark:text-[#F59E0B]'
+                      : 'text-slate-400';
+
+                  const rawTradeUrl =
+                    ex.id === 'gdax' && cexAffiliateUrl ? cexAffiliateUrl : ex.url;
+                  const tradeUrl = sanitizeExternalUrl(rawTradeUrl);
+
+                  return (
+                    <tr
+                      key={`${ex.id}-${idx}`}
+                      className="hover:bg-slate-50 dark:hover:bg-[#1E293B]/40 transition-colors h-12"
+                    >
+                      <td className="py-2.5 px-4 font-mono tabular-nums text-xs text-slate-500 dark:text-slate-400">
+                        #{ex.trust_score_rank || (page - 1) * PAGE_SIZE + idx + 1}
+                      </td>
+                      <td className="py-2.5 px-4">
+                        <div className="flex items-center gap-2.5">
+                          {ex.image ? (
+                            <img
+                              src={ex.image}
+                              alt={ex.name}
+                              referrerPolicy="no-referrer"
+                              className="w-5 h-5 rounded-full bg-slate-100 dark:bg-slate-800 shrink-0"
+                            />
+                          ) : (
+                            <div className="w-5 h-5 rounded-full bg-[#0052FF]/15 border border-[#0052FF]/40 flex items-center justify-center text-[10px] font-bold text-[#0052FF] dark:text-[#38BDF8] shrink-0">
+                              {ex.name.slice(0, 1)}
+                            </div>
+                          )}
+                          <span className="font-semibold text-slate-900 dark:text-white">
+                            {ex.name}
+                          </span>
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-4">
+                        <span
+                          className={`inline-flex items-center gap-1 font-mono font-semibold text-xs ${trustColor}`}
+                        >
+                          <ShieldCheck className="w-3.5 h-3.5" />
+                          {ex.trust_score ?? 0}/10
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-700 dark:text-slate-200">
+                        {formatNumber(ex.trade_volume_24h_btc || 0, 0)} BTC
+                      </td>
+                      <td className="py-2.5 px-4 text-right font-mono tabular-nums font-medium text-slate-900 dark:text-white">
+                        {formatUsd(estUsd, true)}
+                      </td>
+                      <td className="py-2.5 px-4 text-xs text-slate-500 dark:text-slate-400">
+                        {ex.country || 'Global'} · {ex.year_established || 'N/A'}
+                      </td>
+                      <td className="py-2.5 px-4 text-right">
+                        <a
+                          href={tradeUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => openExternalUrl(e, tradeUrl)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#0052FF] hover:bg-blue-600 text-xs font-semibold text-white transition-colors"
+                        >
+                          <span>Visit</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                      </td>
+                    </tr>
+                  );
+                })}
+                {pagedCex.length === 0 && (
+                  <tr>
+                    <td colSpan={7} className="py-8 text-center text-xs text-slate-500 dark:text-slate-400">
+                      No exchanges matched your search.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+          <PaginationBar
+            currentPage={page}
+            totalItems={filteredCex.length}
+            pageSize={PAGE_SIZE}
+            onPageChange={setPage}
+            itemLabel="exchanges"
+          />
+        </section>
+      ) : (
+        <section className="rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] overflow-hidden shadow-sm dark:shadow-none">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-slate-200 dark:border-[#1E293B] text-xs font-medium text-slate-500 dark:text-slate-400 bg-slate-50/70 dark:bg-transparent">
+                  <th className="py-3 px-4">Rank</th>
+                  <th className="py-3 px-4">DEX Protocol</th>
+                  <th className="py-3 px-4 text-right">24h Volume</th>
+                  <th className="py-3 px-4 text-right">1d Change</th>
+                  <th className="py-3 px-4">Supported Chains</th>
+                  <th className="py-3 px-4 text-right">Analytics</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200 dark:divide-[#1E293B] text-sm">
+                {pagedDex.map((dex, idx) => {
+                  const chg = dex.change_1d ?? 0;
+                  const chgColor =
+                    chg >= 0
+                      ? 'text-emerald-600 dark:text-[#10B981]'
+                      : 'text-rose-600 dark:text-[#EF4444]';
+                  const dexUrl = sanitizeExternalUrl(
+                    dex.url ||
+                      `https://defillama.com/protocol/${encodeURIComponent(dex.name.toLowerCase())}`
+                  );
+                  return (
+                    <tr
+                      key={`${dex.name}-${idx}`}
+                      className="hover:bg-slate-50 dark:hover:bg-[#1E293B]/40 transition-colors h-12"
+                    >
+                      <td className="py-2.5 px-4 font-mono tabular-nums text-xs text-slate-500 dark:text-slate-400">
+                        #{(page - 1) * PAGE_SIZE + idx + 1}
+                      </td>
+                      <td className="py-2.5 px-4 font-semibold text-slate-900 dark:text-white">
+                        {dex.displayName || dex.name}
+                      </td>
+                      <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-900 dark:text-white font-medium">
+                        {formatUsd(dex.total24h, true)}
+                      </td>
+                      <td
+                        className={`py-2.5 px-4 text-right font-mono tabular-nums text-xs font-semibold ${chgColor}`}
+                      >
+                        {dex.change_1d !== null
+                          ? `${chg >= 0 ? '+' : ''}${chg.toFixed(2)}%`
+                          : '—'}
+                      </td>
+                      <td className="py-2.5 px-4 text-xs text-slate-500 dark:text-slate-400 max-w-xs truncate">
+                        {dex.chains.slice(0, 4).join(' · ') || 'Multi-Chain'}
+                        {dex.chains.length > 4 ? ` +${dex.chains.length - 4}` : ''}
+                      </td>
+                      <td className="py-2.5 px-4 text-right">
+                        <a
+                          href={dexUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => openExternalUrl(e, dexUrl)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-medium text-[#0052FF] dark:text-[#38BDF8]"
+                        >
+                          <ArrowLeftRight className="w-3 h-3" />
+                          <span>Open DEX</span>
+                        </a>
+                      </td>
+                    </tr>
+                  );
+                })}
+                {pagedDex.length === 0 && (
+                  <tr>
+                    <td colSpan={6} className="py-8 text-center text-xs text-slate-500 dark:text-slate-400">
+                      No DEX protocols matched your search.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+          <PaginationBar
+            currentPage={page}
+            totalItems={filteredDex.length}
+            pageSize={PAGE_SIZE}
+            onPageChange={setPage}
+            itemLabel="DEX protocols"
+          />
+        </section>
+      )}
+    </div>
+  );
+};

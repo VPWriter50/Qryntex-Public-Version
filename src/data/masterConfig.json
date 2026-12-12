@@ -1,0 +1,256 @@
+{
+  "banner": {
+    "enabled": true,
+    "text": "Qryntex Intelligence (MVP) — Evidence-based multi-chain crypto, Web3 & future finance intelligence across 30+ networks at $0/month.",
+    "ctaLabel": "Partner / List Project",
+    "ctaUrl": ""
+  },
+  "monetization": {
+    "feeRecipientWallet": "0x059E253E0323E1046bBc9d07eA94199CeeEa805e",
+    "adminWallets": ["0x059E253E0323E1046bBc9d07eA94199CeeEa805e"],
+    "integratorId": "qryntex",
+    "defaultFeeBps": 0,
+    "proFiatPaymentUrl": "https://qryntex.gumroad.com/l/pro",
+    "proPriceLabel": "",
+    "proAnnualPriceLabel": "",
+    "proPricingNote": "Custom / Set in Admin — Unlock via Pro Activation Key or Ecosystem Membership",
+    "proActivationKey": "QRYNTEX-PRO-2026",
+    "cexAffiliateUrl": "https://www.coinbase.com",
+    "hardwareWalletUrl": "https://shop.ledger.com",
+    "fiatOnRampUrl": "https://www.coinbase.com/onramp",
+    "approvalRevokerUrl": "https://revoke.cash",
+    "sponsorTiers": [
+      { "id": "pin", "label": "Featured Project / IDO Placement", "priceUsdc": "Custom / Set in Admin" },
+      { "id": "spotlight", "label": "Ecosystem Spotlight Placement", "priceUsdc": "Custom / Set in Admin" },
+      { "id": "header", "label": "Global Header Notice Placement", "priceUsdc": "Custom / Set in Admin" },
+      { "id": "grant", "label": "Verified Public Goods / Ecosystem Grant", "priceUsdc": "Request Rate Card / Grant Review" }
+    ]
+  },
+  "socialLinks": {
+    "xUrl": "https://x.com/QryntexHQ",
+    "telegramUrl": "https://t.me/qryntex",
+    "linkedinUrl": "https://www.linkedin.com/company/qryntex"
+  },
+  "companyProfile": {
+    "name": "Qryntex Intelligence",
+    "tagline": "Evidence-Based AI Crypto, Web3 & Future Finance Intelligence Platform",
+    "mission": "Operate an open, strict $0 Free-Access Policy intelligence platform—delivering structured AI research synthesis, smart contract risk auditing, DeFi & RWA telemetry, and verifiable project provenance across 30+ blockchains without paywalling core market safety.",
+    "vision": "Unify crypto markets, multi-chain Web3 protocols, venture intelligence, and macro future finance inside a transparent, chain-neutral research ecosystem where every claim maps cleanly to primary evidence.",
+    "securityStatement": "100% Non-Custodial & Client-Side Architecture: Qryntex executes purely in the browser with zero backend servers and never executes on-site token swaps. We never custody user funds, store private keys, or submit unauthorized transactions.",
+    "contactEmail": "qryntexbusiness@gmail.com",
+    "team": [
+      {
+        "name": "Protocol & Multi-Chain Telemetry Desk",
+        "role": "30+ Chain RPC, Market & DeFi Indexing",
+        "bio": "Maintains keyless public API pipelines across CoinGecko, DefiLlama, GoPlus, Blockscout, Snapshot, and public L1/L2 RPC nodes with transparent health monitoring."
+      },
+      {
+        "name": "Evidence, Security & Future Finance Desk",
+        "role": "Project Profiles, Tokenomics & AI Synthesis",
+        "bio": "Curates the Qryntex Project Intelligence Hub, Research Academy, unlock dilution benchmarks, RWA tracking, and verified multi-chain directory."
+      }
+    ],
+    "roadmap": [
+      {
+        "quarter": "Phase 1 · MVP Live",
+        "title": "Evidence-Based Multi-Chain Intelligence Terminal",
+        "status": "Completed",
+        "summary": "Chain-neutral market, DeFi/RWA, smart contract security, fundraising, unified 360° project profiles, verified swap/bridge directory, and structured Fact/Estimate/Interpretation AI briefs across 30+ chains."
+      },
+      {
+        "quarter": "Phase 2 · Next",
+        "title": "Expanded Wallet Analytics & Real-Time Research Copilots",
+        "status": "In Progress",
+        "summary": "Deeper multi-chain portfolio attribution, allowance risk scoring, community data verification workflows, and interactive research workspace sync."
+      },
+      {
+        "quarter": "Phase 3 · Future Vision",
+        "title": "AI + Web3 + Future Finance Institutional Ecosystem",
+        "status": "Planned",
+        "summary": "Unified sovereign liquidity analytics, macro-to-onchain cross-asset intelligence, and verifiable open research standards."
+      }
+    ]
+  },
+  "articleSources": [
+    {
+      "id": "src-coinbase-blog",
+      "name": "Coinbase Blog",
+      "sourceCategory": "Exchange",
+      "feedType": "rss",
+      "feedUrl": "https://www.coinbase.com/blog/rss",
+      "siteUrl": "https://www.coinbase.com/blog",
+      "enabled": true,
+      "defaultCategory": "Announcements"
+    },
+    {
+      "id": "src-binance-blog",
+      "name": "Binance Newsroom / Blog",
+      "sourceCategory": "Exchange",
+      "feedType": "rss",
+      "feedUrl": "https://www.binance.com/en/blog/rss",
+      "siteUrl": "https://www.binance.com/en/blog",
+      "enabled": true,
+      "defaultCategory": "Announcements"
+    },
+    {
+      "id": "src-kraken-blog",
+      "name": "Kraken Blog",
+      "sourceCategory": "Exchange",
+      "feedType": "rss",
+      "feedUrl": "https://blog.kraken.com/feed",
+      "siteUrl": "https://blog.kraken.com",
+      "enabled": true,
+      "defaultCategory": "Announcements"
+    },
+    {
+      "id": "src-cmc-editorial",
+      "name": "CoinMarketCap Editorial",
+      "sourceCategory": "Exchange",
+      "feedType": "rss",
+      "feedUrl": "https://coinmarketcap.com/academy/rss",
+      "siteUrl": "https://coinmarketcap.com/academy",
+      "enabled": true,
+      "defaultCategory": "Education"
+    },
+    {
+      "id": "src-coindesk",
+      "name": "CoinDesk",
+      "sourceCategory": "Publication",
+      "feedType": "rss",
+      "feedUrl": "https://www.coindesk.com/arc/outboundfeeds/rss/",
+      "siteUrl": "https://www.coindesk.com",
+      "enabled": true,
+      "defaultCategory": "Latest"
+    },
+    {
+      "id": "src-cointelegraph",
+      "name": "Cointelegraph",
+      "sourceCategory": "Publication",
+      "feedType": "rss",
+      "feedUrl": "https://cointelegraph.com/rss",
+      "siteUrl": "https://cointelegraph.com",
+      "enabled": true,
+      "defaultCategory": "Latest"
+    },
+    {
+      "id": "src-the-block",
+      "name": "The Block",
+      "sourceCategory": "Publication",
+      "feedType": "rss",
+      "feedUrl": "https://www.theblock.co/rss.xml",
+      "siteUrl": "https://www.theblock.co",
+      "enabled": true,
+      "defaultCategory": "Latest"
+    },
+    {
+      "id": "src-decrypt",
+      "name": "Decrypt",
+      "sourceCategory": "Publication",
+      "feedType": "rss",
+      "feedUrl": "https://decrypt.co/feed",
+      "siteUrl": "https://decrypt.co",
+      "enabled": true,
+      "defaultCategory": "Latest"
+    },
+    {
+      "id": "src-dlnews",
+      "name": "DL News",
+      "sourceCategory": "Publication",
+      "feedType": "rss",
+      "feedUrl": "https://www.dlnews.com/arc/outboundfeeds/rss/",
+      "siteUrl": "https://www.dlnews.com",
+      "enabled": true,
+      "defaultCategory": "Latest"
+    },
+    {
+      "id": "src-blockworks",
+      "name": "Blockworks",
+      "sourceCategory": "Publication",
+      "feedType": "rss",
+      "feedUrl": "https://blockworks.co/feed",
+      "siteUrl": "https://blockworks.co",
+      "enabled": true,
+      "defaultCategory": "Research"
+    },
+    {
+      "id": "src-the-defiant",
+      "name": "The Defiant",
+      "sourceCategory": "Publication",
+      "feedType": "rss",
+      "feedUrl": "https://thedefiant.io/feed",
+      "siteUrl": "https://thedefiant.io",
+      "enabled": true,
+      "defaultCategory": "Latest"
+    },
+    {
+      "id": "src-bitcoin-magazine",
+      "name": "Bitcoin Magazine",
+      "sourceCategory": "Publication",
+      "feedType": "rss",
+      "feedUrl": "https://bitcoinmagazine.com/feed",
+      "siteUrl": "https://bitcoinmagazine.com",
+      "enabled": true,
+      "defaultCategory": "Latest"
+    },
+    {
+      "id": "src-cryptocompare-wire",
+      "name": "CryptoCompare News Wire",
+      "sourceCategory": "Publication",
+      "feedType": "cryptocompare",
+      "feedUrl": "https://min-api.cryptocompare.com/data/v2/news/?lang=EN",
+      "siteUrl": "https://www.cryptocompare.com",
+      "enabled": true,
+      "defaultCategory": "Latest"
+    },
+    {
+      "id": "src-messari",
+      "name": "Messari",
+      "sourceCategory": "Research",
+      "feedType": "rss",
+      "feedUrl": "https://messari.io/rss",
+      "siteUrl": "https://messari.io/research",
+      "enabled": true,
+      "defaultCategory": "Research"
+    },
+    {
+      "id": "src-glassnode",
+      "name": "Glassnode Insights",
+      "sourceCategory": "Research",
+      "feedType": "rss",
+      "feedUrl": "https://insights.glassnode.com/rss/",
+      "siteUrl": "https://insights.glassnode.com",
+      "enabled": true,
+      "defaultCategory": "Research"
+    },
+    {
+      "id": "src-ethereum-foundation",
+      "name": "Ethereum Foundation",
+      "sourceCategory": "Research",
+      "feedType": "rss",
+      "feedUrl": "https://blog.ethereum.org/feed.xml",
+      "siteUrl": "https://blog.ethereum.org",
+      "enabled": true,
+      "defaultCategory": "Announcements"
+    },
+    {
+      "id": "src-solana-foundation",
+      "name": "Solana Foundation",
+      "sourceCategory": "Research",
+      "feedType": "rss",
+      "feedUrl": "https://solana.com/news/rss.xml",
+      "siteUrl": "https://solana.com/news",
+      "enabled": true,
+      "defaultCategory": "Announcements"
+    },
+    {
+      "id": "src-qryntex-original",
+      "name": "Qryntex Original Research",
+      "sourceCategory": "Qryntex Original",
+      "feedType": "internal",
+      "feedUrl": "local://qryntex-research-desk",
+      "siteUrl": "https://x.com/QryntexHQ",
+      "enabled": true,
+      "defaultCategory": "Education"
+    }
+  ]
+}

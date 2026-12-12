@@ -1,0 +1,267 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Bookmark,
+  CalendarPlus,
+  ExternalLink,
+  MapPin,
+  Star,
+} from 'lucide-react';
+import { CHAIN_CONFIGS, HEADER_CHAIN_LIST } from '../../data/chains';
+import type { ChainKey, Web3EventItem } from '../../types';
+import { openExternalUrl, sanitizeExternalUrl } from '../../utils/links';
+import { loadBookmarkedEvents, saveBookmarkedEvents } from '../../utils/storage';
+
+interface EventsCalendarProps {
+  globalSelectedChain: ChainKey;
+  walletAddress: string | null;
+  events: Web3EventItem[];
+}
+
+export const EventsCalendar: React.FC<EventsCalendarProps> = ({
+  globalSelectedChain,
+  walletAddress,
+  events,
+}) => {
+  const [typeFilter, setTypeFilter] = useState<'All' | 'Conference' | 'Hackathon' | 'Meetup'>('All');
+  const [chainFilter, setChainFilter] = useState<ChainKey>('all');
+  const [bookmarkedOnly, setBookmarkedOnly] = useState(false);
+  const [bookmarkedEvents, setBookmarkedEvents] = useState<string[]>(() =>
+    loadBookmarkedEvents(walletAddress)
+  );
+
+  useEffect(() => {
+    setBookmarkedEvents(loadBookmarkedEvents(walletAddress));
+  }, [walletAddress]);
+
+  useEffect(() => {
+    setChainFilter(globalSelectedChain);
+  }, [globalSelectedChain]);
+
+  const toggleBookmark = (id: string) => {
+    const next = bookmarkedEvents.includes(id)
+      ? bookmarkedEvents.filter((x) => x !== id)
+      : [...bookmarkedEvents, id];
+    setBookmarkedEvents(next);
+    saveBookmarkedEvents(next, walletAddress);
+  };
+
+  const downloadIcsInvite = (event: Web3EventItem) => {
+    const uid = `${event.id}@qryntex.app`;
+    const now = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+    const ics = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//Qryntex//Web3 Events Calendar//EN',
+      'BEGIN:VEVENT',
+      `UID:${uid}`,
+      `DTSTAMP:${now}`,
+      `SUMMARY:${event.name}`,
+      `LOCATION:${event.location}`,
+      `DESCRIPTION:${event.description} (${event.prizeOrTicket}) - ${event.url}`,
+      `URL:${event.url}`,
+      'END:VEVENT',
+      'END:VCALENDAR',
+    ].join('\r\n');
+    const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${event.id}.ics`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  const filteredEvents = useMemo(() => {
+    return events
+      .filter((evt) => {
+        if (typeFilter !== 'All' && evt.eventType !== typeFilter) return false;
+        if (chainFilter !== 'all' && evt.chain !== 'all' && evt.chain !== chainFilter) return false;
+        if (bookmarkedOnly && !bookmarkedEvents.includes(evt.id)) return false;
+        return true;
+      })
+      .sort((a, b) => Number(Boolean(b.isFeatured)) - Number(Boolean(a.isFeatured)));
+  }, [events, typeFilter, chainFilter, bookmarkedOnly, bookmarkedEvents]);
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div>
+          <h2 className="text-xl font-semibold text-slate-900 dark:text-white tracking-tight">
+            Global Web3 Events, Conferences &amp; Hackathons
+          </h2>
+          <p className="text-sm text-slate-600 dark:text-slate-400 mt-0.5">
+            Track {events.length} flagship summits, ecosystem builder meetups, and online hackathons with one-click bookmarks and .ics calendar invites.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setBookmarkedOnly((v) => !v)}
+          className={`self-start lg:self-auto inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border text-xs font-medium transition-colors min-h-[38px] ${
+            bookmarkedOnly
+              ? 'bg-[#0052FF]/15 border-[#0052FF] text-[#0052FF] dark:text-[#38BDF8]'
+              : 'bg-white dark:bg-[#0F1623] border-slate-200 dark:border-[#1E293B] text-slate-700 dark:text-slate-300'
+          }`}
+        >
+          <Bookmark className="w-3.5 h-3.5" />
+          <span>My Saved Events ({bookmarkedEvents.length})</span>
+        </button>
+      </div>
+
+      {/* Filters */}
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="flex items-center gap-1 p-1 rounded-lg bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B]">
+          {(['All', 'Conference', 'Hackathon', 'Meetup'] as const).map((t) => (
+            <button
+              key={t}
+              type="button"
+              onClick={() => setTypeFilter(t)}
+              className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
+                typeFilter === t
+                  ? 'bg-[#0052FF] text-white'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+              }`}
+            >
+              {t}
+            </button>
+          ))}
+        </div>
+
+        <select
+          aria-label="Filter events by chain"
+          value={chainFilter}
+          onChange={(e) => setChainFilter(e.target.value as ChainKey)}
+          className="px-3 py-2 rounded-lg bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] text-xs font-medium text-slate-800 dark:text-slate-200 focus:outline-none focus:border-[#0052FF]"
+        >
+          {HEADER_CHAIN_LIST.map((key) => (
+            <option key={key} value={key}>
+              {CHAIN_CONFIGS[key].name}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {/* Event Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+        {filteredEvents.map((evt, idx) => {
+          const isSaved = bookmarkedEvents.includes(evt.id);
+          const safeEventUrl = sanitizeExternalUrl(evt.url);
+          return (
+            <article
+              key={`${evt.id}-${idx}`}
+              className="p-5 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] flex flex-col justify-between gap-4 shadow-sm dark:shadow-none"
+            >
+              <div className="space-y-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                      <span className="font-semibold text-[#0052FF] dark:text-[#38BDF8]">
+                        {evt.eventType}
+                      </span>
+                      <span>·</span>
+                      <span className="font-mono text-slate-700 dark:text-slate-300">
+                        {evt.dateRange}
+                      </span>
+                      {evt.isFeatured && (
+                        <>
+                          <span>·</span>
+                          <span className="inline-flex items-center gap-1 font-semibold text-[#F59E0B]">
+                            <Star className="w-3 h-3 fill-[#F59E0B]" />
+                            Featured
+                          </span>
+                        </>
+                      )}
+                    </div>
+                    <h3 className="text-base font-semibold text-slate-900 dark:text-white mt-1">
+                      <a
+                        href={safeEventUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => openExternalUrl(e, safeEventUrl)}
+                        className="hover:text-[#0052FF] dark:hover:text-[#38BDF8] transition-colors"
+                      >
+                        {evt.name}
+                      </a>
+                    </h3>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => toggleBookmark(evt.id)}
+                    className={`p-2 rounded-lg border transition-colors shrink-0 ${
+                      isSaved
+                        ? 'bg-[#0052FF]/15 border-[#0052FF] text-[#0052FF] dark:text-[#38BDF8]'
+                        : 'bg-slate-50 dark:bg-[#070B12] border-slate-200 dark:border-[#1E293B] text-slate-500 dark:text-slate-400'
+                    }`}
+                    title={isSaved ? 'Remove bookmark' : 'Bookmark event'}
+                  >
+                    <Bookmark className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-4 text-xs text-slate-600 dark:text-slate-300">
+                  <span className="inline-flex items-center gap-1.5">
+                    <MapPin className="w-3.5 h-3.5 text-slate-400" />
+                    {evt.location}
+                  </span>
+                  <span className="text-emerald-600 dark:text-[#10B981] font-medium">
+                    {evt.prizeOrTicket}
+                  </span>
+                </div>
+
+                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                  {evt.description}
+                </p>
+              </div>
+
+              <div className="pt-3 border-t border-slate-200 dark:border-[#1E293B] flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => toggleBookmark(evt.id)}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border font-medium transition-colors ${
+                      isSaved
+                        ? 'bg-[#0052FF] border-[#0052FF] text-white'
+                        : 'bg-slate-50 dark:bg-[#070B12] border-slate-200 dark:border-[#1E293B] text-slate-800 dark:text-slate-200'
+                    }`}
+                  >
+                    <Bookmark className="w-3.5 h-3.5" />
+                    <span>{isSaved ? 'Bookmarked' : 'Add to My Calendar'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => downloadIcsInvite(evt)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-slate-700 dark:text-slate-300 font-medium transition-colors"
+                    title="Download .ics calendar invite"
+                  >
+                    <CalendarPlus className="w-3.5 h-3.5 text-[#0052FF] dark:text-[#38BDF8]" />
+                    <span>.ICS</span>
+                  </button>
+                </div>
+
+                <a
+                  href={safeEventUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(e) => openExternalUrl(e, safeEventUrl)}
+                  className="inline-flex items-center gap-1 text-[#0052FF] dark:text-[#38BDF8] hover:underline font-medium"
+                >
+                  <span>Event Portal</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              </div>
+            </article>
+          );
+        })}
+
+        {filteredEvents.length === 0 && (
+          <div className="col-span-full p-10 text-center rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] text-xs text-slate-500 dark:text-slate-400">
+            No Web3 events matched your current filters.
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};

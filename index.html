@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Qryntex — Evidence-Based AI Crypto, Web3 &amp; Future Finance Intelligence</title>
+    <meta name="description" content="Chain-neutral multi-chain Web3 intelligence, contract security scanner, DeFi &amp; RWA analytics, fundraising directory, and AI research briefs operating 100% client-side." />
+    <meta property="og:title" content="Qryntex — Evidence-Based AI Crypto, Web3 &amp; Future Finance Intelligence" />
+    <meta property="og:description" content="Chain-neutral multi-chain Web3 intelligence, contract security scanner, DeFi &amp; RWA analytics, fundraising directory, and AI research briefs operating 100% client-side." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('qryntex:theme');
+          if (saved === 'dark') {
+            document.documentElement.classList.add('dark');
+          } else {
+            document.documentElement.classList.remove('dark');
+          }
+        } catch (e) {}
+      })();
+      window.addEventListener(
+        'error',
+        function (event) {
+          var isExtension =
+            typeof event.filename === 'string' &&
+            (event.filename.indexOf('chrome-extension://') === 0 ||
+              event.filename.indexOf('moz-extension://') === 0);
+          var isEthRedefine =
+            typeof event.message === 'string' &&
+            event.message.indexOf('Cannot redefine property: ethereum') !== -1;
+          if (isExtension && isEthRedefine) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+          }
+        },
+        true
+      );
+    </script>
+  </head>
+  <body class="bg-[#F8FAFC] dark:bg-[#070B12] text-slate-900 dark:text-slate-100 antialiased selection:bg-[#2563EB]/25 dark:selection:bg-[#0052FF]/30 selection:text-slate-900 dark:selection:text-white transition-colors duration-150">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

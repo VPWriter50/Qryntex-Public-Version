@@ -1,0 +1,393 @@
+import React, { useEffect, useState } from 'react';
+import {
+  Activity,
+  Check,
+  Copy,
+  Database,
+  ExternalLink,
+  Flag,
+  Mail,
+  Map,
+  Palette,
+  RefreshCw,
+  ShieldCheck,
+  Users,
+} from 'lucide-react';
+import { getHealthLogs } from '../services/api';
+import type { DataHealthLog, MasterConfig } from '../types';
+import { openExternalUrl, sanitizeExternalUrl } from '../utils/links';
+import { QRYNTEX_FAVICON_SVG, QryntexWordmark } from './QryntexLogo';
+import { SocialLinksRow } from './SocialLinksRow';
+
+interface CompanySourcesPageProps {
+  config: MasterConfig;
+  scrollToSourcesSignal: number;
+  onOpenSponsorModal: () => void;
+  onOpenSubmitCorrection?: () => void;
+}
+
+const BRAND_COLORS = [
+  { name: 'Light Canvas', hex: '#F8FAFC' },
+  { name: 'Obsidian Dark', hex: '#070B12' },
+  { name: 'Primary Cobalt', hex: '#0052FF' },
+  { name: 'Cyan Telemetry', hex: '#38BDF8' },
+  { name: 'Emerald Verified', hex: '#10B981' },
+  { name: 'Amber Alert', hex: '#F59E0B' },
+] as const;
+
+export const CompanySourcesPage: React.FC<CompanySourcesPageProps> = ({
+  config,
+  scrollToSourcesSignal,
+  onOpenSponsorModal,
+  onOpenSubmitCorrection,
+}) => {
+  const [svgCopied, setSvgCopied] = useState(false);
+  const [copiedHex, setCopiedHex] = useState<string | null>(null);
+  const [healthLogs, setHealthLogs] = useState<DataHealthLog[]>(() => getHealthLogs());
+
+  useEffect(() => {
+    setHealthLogs(getHealthLogs());
+  }, [config]);
+
+  useEffect(() => {
+    if (scrollToSourcesSignal > 0) {
+      const el = document.getElementById('sources-section');
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
+  }, [scrollToSourcesSignal]);
+
+  const handleCopySvg = () => {
+    navigator.clipboard.writeText(QRYNTEX_FAVICON_SVG);
+    setSvgCopied(true);
+    window.setTimeout(() => setSvgCopied(false), 1800);
+  };
+
+  const handleCopyHex = (hex: string) => {
+    navigator.clipboard.writeText(hex);
+    setCopiedHex(hex);
+    window.setTimeout(() => setCopiedHex(null), 1400);
+  };
+
+  const { companyProfile, sources, monetization } = config;
+
+  return (
+    <div className="space-y-8">
+      <section className="p-6 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] flex flex-col lg:flex-row lg:items-center justify-between gap-6 shadow-sm dark:shadow-none">
+        <div className="space-y-2">
+          <QryntexWordmark logoSize={46} />
+          <div>
+            <h2 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight mt-1">
+              {companyProfile.name}
+            </h2>
+            <p className="text-sm text-[#0052FF] dark:text-[#38BDF8] font-medium mt-0.5">
+              {companyProfile.tagline}
+            </p>
+            <p className="text-xs text-slate-600 dark:text-slate-400 mt-2 max-w-2xl leading-relaxed">
+              Chain-neutral, evidence-based AI crypto intelligence, Web3 infrastructure, and future finance research platform operating across 30+ blockchains under a strict $0 Free-Access Policy.
+            </p>
+            <div className="mt-3">
+              <SocialLinksRow socialLinks={config.socialLinks} compact />
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <a
+            href={`mailto:${companyProfile.contactEmail}`}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-slate-400 text-xs font-medium text-slate-700 dark:text-slate-200 min-h-[40px]"
+          >
+            <Mail className="w-3.5 h-3.5 text-[#0052FF] dark:text-[#38BDF8]" />
+            <span>{companyProfile.contactEmail}</span>
+          </a>
+          {onOpenSubmitCorrection && (
+            <button
+              type="button"
+              onClick={onOpenSubmitCorrection}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-semibold text-slate-800 dark:text-white min-h-[40px]"
+            >
+              <Flag className="w-3.5 h-3.5 text-[#0052FF]" />
+              <span>Submit Project / Correction</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onOpenSponsorModal}
+            className="px-4 py-2 rounded-lg bg-[#0052FF] hover:bg-blue-600 text-xs font-semibold text-white min-h-[40px]"
+          >
+            Partner With Us
+          </button>
+        </div>
+      </section>
+
+      <section className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <article className="p-5 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] space-y-2 shadow-sm dark:shadow-none">
+          <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Mission</h3>
+          <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+            {companyProfile.mission}
+          </p>
+        </article>
+        <article className="p-5 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] space-y-2 shadow-sm dark:shadow-none">
+          <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Vision</h3>
+          <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+            {companyProfile.vision}
+          </p>
+        </article>
+        <article className="p-5 rounded-xl bg-white dark:bg-[#0F1623] border border-emerald-200 dark:border-[#10B981]/30 space-y-2 shadow-sm dark:shadow-none">
+          <div className="flex items-center gap-2 text-sm font-semibold text-emerald-600 dark:text-[#10B981]">
+            <ShieldCheck className="w-4 h-4" />
+            <span>$0 Free-Access &amp; Non-Custodial Policy</span>
+          </div>
+          <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+            {companyProfile.securityStatement}
+          </p>
+          <div className="pt-2 text-[11px] font-mono text-slate-500 dark:text-slate-400 break-all">
+            Public Treasury / Verification Wallet: {monetization.feeRecipientWallet}
+          </div>
+        </article>
+      </section>
+
+      {/* Live API Data Quality & Health Telemetry */}
+      <section className="p-5 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] space-y-4 shadow-sm dark:shadow-none">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Activity className="w-4 h-4 text-[#10B981]" />
+            <div>
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                API Data Health &amp; Telemetry Centre
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Real-time visibility into which public keyless feeds responded live vs. fell back to cached archives
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setHealthLogs(getHealthLogs())}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] text-xs font-medium text-slate-700 dark:text-slate-200"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>Refresh Telemetry</span>
+          </button>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr className="border-b border-slate-200 dark:border-[#1E293B] text-slate-500 dark:text-slate-400">
+                <th className="py-2.5 px-3">Provider</th>
+                <th className="py-2.5 px-3">Status</th>
+                <th className="py-2.5 px-3">Last Observed</th>
+                <th className="py-2.5 px-3 text-right">Records</th>
+                <th className="py-2.5 px-3">Notes / Diagnostics</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-200 dark:divide-[#1E293B]">
+              {healthLogs.map((log) => (
+                <tr key={log.sourceId}>
+                  <td className="py-2.5 px-3 font-medium text-slate-900 dark:text-white">
+                    {log.sourceName}
+                  </td>
+                  <td className="py-2.5 px-3">
+                    <span
+                      className={`inline-flex px-2 py-0.5 rounded font-semibold capitalize ${
+                        log.status === 'live'
+                          ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
+                          : log.status === 'cached'
+                          ? 'bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300'
+                          : 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'
+                      }`}
+                    >
+                      {log.status}
+                    </span>
+                  </td>
+                  <td className="py-2.5 px-3 font-mono text-slate-600 dark:text-slate-300">
+                    {log.lastObserved}
+                  </td>
+                  <td className="py-2.5 px-3 text-right font-mono text-slate-700 dark:text-slate-300">
+                    {log.recordCount ?? '—'}
+                  </td>
+                  <td className="py-2.5 px-3 text-slate-500 dark:text-slate-400 truncate max-w-[260px]">
+                    {log.errorDetail || 'Nominal keyless response'}
+                  </td>
+                </tr>
+              ))}
+              {healthLogs.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="py-6 text-center text-slate-500">
+                    Health telemetry initializes as public APIs finish syncing.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="sources-section" className="space-y-4 scroll-mt-24">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <div className="flex items-center gap-2">
+              <Database className="w-4 h-4 text-[#0052FF]" />
+              <h3 className="text-lg font-semibold text-slate-900 dark:text-white tracking-tight">
+                Sources &amp; Open Public Infrastructure Attribution
+              </h3>
+            </div>
+            <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
+              Intelligence datasets attributed neutrally to Base, Ethereum, Solana, DefiLlama, CoinGecko, GoPlus Security, DexScreener, Blockscout, RootData, CryptoRank, Snapshot, Cointelegraph, CoinDesk &amp; Watcher.Guru.
+            </p>
+          </div>
+          <span className="text-xs text-slate-500 dark:text-slate-400 font-mono shrink-0">
+            {sources.length} Keyless Public Data Providers
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          {sources.map((src, idx) => {
+            const safeUrl = sanitizeExternalUrl(src.url);
+            return (
+              <article
+                key={`${src.id}-${idx}`}
+                className="p-4 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] flex flex-col justify-between gap-3 shadow-sm dark:shadow-none"
+              >
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="font-semibold text-[#0052FF] dark:text-[#38BDF8]">
+                      {src.category}
+                    </span>
+                    <span className="font-mono text-slate-500">{src.domain}</span>
+                  </div>
+                  <h4 className="text-sm font-semibold text-slate-900 dark:text-white">
+                    {src.name}
+                  </h4>
+                  <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                    {src.description}
+                  </p>
+                </div>
+                <div className="pt-2.5 border-t border-slate-200 dark:border-[#1E293B] flex items-center justify-between text-xs">
+                  <span className="font-mono text-[11px] text-slate-500 truncate max-w-[190px]">
+                    {src.endpointUrl}
+                  </span>
+                  <a
+                    href={safeUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(e) => openExternalUrl(e, safeUrl)}
+                    className="inline-flex items-center gap-1 text-[#0052FF] dark:text-[#38BDF8] hover:underline font-medium shrink-0"
+                  >
+                    <span>Visit</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      </section>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <section className="p-5 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] space-y-4 shadow-sm dark:shadow-none">
+          <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
+            <Users className="w-4 h-4 text-[#0052FF]" />
+            <span>Core Team &amp; Contributors</span>
+          </div>
+          <div className="space-y-3">
+            {companyProfile.team.map((member, idx) => (
+              <div
+                key={`${member.name}-${idx}`}
+                className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-semibold text-slate-900 dark:text-white">
+                    {member.name}
+                  </span>
+                  <span className="text-xs text-[#0052FF] dark:text-[#38BDF8]">{member.role}</span>
+                </div>
+                <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">
+                  {member.bio}
+                </p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="p-5 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] space-y-4 shadow-sm dark:shadow-none">
+          <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
+            <Map className="w-4 h-4 text-[#10B981]" />
+            <span>Ecosystem Roadmap</span>
+          </div>
+          <div className="space-y-3">
+            {companyProfile.roadmap.map((item, idx) => {
+              const statusColor =
+                item.status === 'Completed'
+                  ? 'text-emerald-600 dark:text-[#10B981]'
+                  : item.status === 'In Progress'
+                  ? 'text-[#0052FF] dark:text-[#38BDF8]'
+                  : 'text-slate-500 dark:text-slate-400';
+              return (
+                <div
+                  key={`${item.quarter}-${idx}`}
+                  className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]"
+                >
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="font-mono font-semibold text-slate-900 dark:text-white">
+                      {item.quarter} · {item.title}
+                    </span>
+                    <span className={`font-semibold ${statusColor}`}>{item.status}</span>
+                  </div>
+                  <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">
+                    {item.summary}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      </div>
+
+      <section className="p-5 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] space-y-4 shadow-sm dark:shadow-none">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
+            <Palette className="w-4 h-4 text-[#0052FF] dark:text-[#38BDF8]" />
+            <span>Brand Assets &amp; Official Hex Palette</span>
+          </div>
+          <button
+            type="button"
+            onClick={handleCopySvg}
+            className="self-start sm:self-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-medium text-slate-800 dark:text-white"
+          >
+            {svgCopied ? (
+              <Check className="w-3.5 h-3.5 text-[#10B981]" />
+            ) : (
+              <Copy className="w-3.5 h-3.5" />
+            )}
+            <span>{svgCopied ? 'Copied Qryntex SVG' : 'Copy Qryntex SVG Mark'}</span>
+          </button>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+          {BRAND_COLORS.map((swatch) => (
+            <button
+              key={swatch.hex}
+              type="button"
+              onClick={() => handleCopyHex(swatch.hex)}
+              className="p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-left transition-colors"
+            >
+              <div
+                className="w-full h-8 rounded border border-slate-200 dark:border-white/10 mb-2"
+                style={{ backgroundColor: swatch.hex }}
+              />
+              <div className="text-xs font-medium text-slate-900 dark:text-white truncate">
+                {swatch.name}
+              </div>
+              <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-0.5">
+                {copiedHex === swatch.hex ? 'Copied!' : swatch.hex}
+              </div>
+            </button>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+};
