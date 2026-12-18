@@ -18,6 +18,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { CHAIN_CONFIGS, EVM_BLOCKSCOUT_CHAINS } from '../../data/chains';
+import { SHOW_PRO_PUBLIC } from '../../data/masterConfig';
 import {
   DEMO_SOLANA_ADDRESS,
   DEMO_WALLET_ADDRESS,
@@ -27,6 +28,7 @@ import {
 import {
   fetchEvmWalletProfile,
   fetchSolanaWalletProfile,
+  getModuleProvenance,
   resolveWeb3Identity,
 } from '../../services/api';
 import type {
@@ -52,6 +54,7 @@ import {
   saveWalletWatchlist,
   type WatchlistedWallet,
 } from '../../utils/storage';
+import { DataProvenanceBadge } from '../DataProvenanceBadge';
 
 interface WalletProfilerProps {
   globalSelectedChain: ChainKey;
@@ -216,9 +219,18 @@ export const WalletProfiler: React.FC<WalletProfilerProps> = ({
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-xl font-semibold text-slate-900 dark:text-white tracking-tight">
-          Multi-Chain Wallet Profiler &amp; Name Resolver
-        </h2>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <h2 className="text-xl font-semibold text-slate-900 dark:text-white tracking-tight">
+            Multi-Chain Wallet Profiler &amp; Name Resolver
+          </h2>
+          <DataProvenanceBadge
+            provenance={
+              evmProfile?.provenance ||
+              solanaProfile?.provenance ||
+              getModuleProvenance(['src-blockscout', 'src-solana-rpc'], 'Blockscout / Solana RPC')
+            }
+          />
+        </div>
         <p className="text-sm text-slate-600 dark:text-slate-400 mt-0.5">
           Auto-detects EVM (8 Blockscout networks) and Solana (Base58) addresses, plus resolves .eth and .base.eth Web3 identities.
         </p>
@@ -400,7 +412,12 @@ export const WalletProfiler: React.FC<WalletProfilerProps> = ({
             <Bookmark className="w-4 h-4 text-[#0052FF]" />
             <span>Saved Wallet Watchlist</span>
             <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
-              · {isPro ? `${watchlist.length} Saved (Unlimited Pro)` : `${watchlist.length}/2 Free Slots`}
+              ·{' '}
+              {!SHOW_PRO_PUBLIC
+                ? `${watchlist.length} Saved`
+                : isPro
+                ? `${watchlist.length} Saved (Unlimited Pro)`
+                : `${watchlist.length}/2 Free Slots`}
             </span>
           </div>
           <div className="flex items-center gap-2">

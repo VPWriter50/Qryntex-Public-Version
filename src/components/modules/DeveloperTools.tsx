@@ -13,7 +13,9 @@ import {
 } from 'lucide-react';
 import type { GasMatrixEntry } from '../../types';
 import { formatCompactNumber, formatUsd, isValidSolanaAddress } from '../../utils/format';
+import { getModuleProvenance } from '../../services/api';
 import { inspectEvmAddress } from '../../utils/keccak256';
+import { DataProvenanceBadge } from '../DataProvenanceBadge';
 
 interface DeveloperToolsProps {
   livePrices: Record<string, number>;
@@ -245,9 +247,15 @@ export const DeveloperTools: React.FC<DeveloperToolsProps> = ({
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-xl font-semibold text-slate-900 dark:text-white tracking-tight">
-          Crypto, Tokenomics &amp; Multi-Chain Developer Tools (6 Calculators)
-        </h2>
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="text-xl font-semibold text-slate-900 dark:text-white tracking-tight">
+            Crypto, Tokenomics &amp; Multi-Chain Developer Tools (6 Calculators)
+          </h2>
+          <DataProvenanceBadge
+            provenance={getModuleProvenance(['src-coingecko-prices', 'src-ethereum-rpcs'], 'Live Prices & Gas RPCs')}
+            compact
+          />
+        </div>
         <p className="text-sm text-slate-600 dark:text-slate-400 mt-0.5">
           100% client-side financial modeling: Tokenomics &amp; Vesting Dilution, Market Cap/FDV Comparator, Multi-Chain Gas Benchmark, IL/APY, Position Risk, and EIP-55/Solana Validators.
         </p>

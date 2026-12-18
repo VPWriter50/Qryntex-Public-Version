@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   BookOpen,
@@ -30,6 +30,7 @@ import {
 } from 'lucide-react';
 import { ARTICLE_CATEGORIES } from '../data/articlesData';
 import {
+  ADMIN_OWNER_WALLET,
   CHAIN_CONFIGS,
   DEFAULT_ADMIN_WALLETS,
   HEADER_CHAIN_LIST,
@@ -81,15 +82,16 @@ import {
   fetchIntelligenceFeeds,
 } from '../utils/newsEngine';
 import { SourceQualityDashboard } from './modules/SourceQualityDashboard';
+import { normalizeEvidenceStatus } from './EvidenceBadge';
 
-export const ADMIN_WALLETS: string[] = [...DEFAULT_ADMIN_WALLETS];
-export const ADMIN_PASSCODE = 'qryntex2026';
+export const ADMIN_WALLETS: string[] = [ADMIN_OWNER_WALLET, ...DEFAULT_ADMIN_WALLETS];
 
 interface AdminCenterProps {
   isOpen: boolean;
   onClose: () => void;
   wallet: WalletState;
   onConnectBrowserWallet: () => Promise<boolean>;
+  onSignAdminChallenge?: (message: string) => Promise<string>;
   config: MasterConfig;
   onUpdateConfig: (next: MasterConfig) => void;
   onResetConfig: () => void;
@@ -140,10 +142,10 @@ const ADMIN_NAV: Array<{
 ];
 
 const EVIDENCE_STATUSES: EvidenceStatus[] = [
-  'Official Source',
-  'Third-Party Verified',
-  'Conflicting Data',
-  'Unverified',
+  'Verified',
+  'Estimated',
+  'Disputed',
+  'Unavailable',
 ];
 
 const INPUT_CLS =
@@ -163,14 +165,29 @@ export const AdminCenter: React.FC<AdminCenterProps> = ({
   onClose,
   wallet,
   onConnectBrowserWallet,
+  onSignAdminChallenge,
   config,
   onUpdateConfig,
   onResetConfig,
   onForceRefreshAllFeeds,
 }) => {
-  const [passcodeInput, setPasscodeInput] = useState('');
-  const [passcodeUnlocked, setPasscodeUnlocked] = useState(false);
+  const [verifiedSignature, setVerifiedSignature] = useState<{
+    address: string;
+    sig: string;
+  } | null>(null);
+  const [isSigningAuth, setIsSigningAuth] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (
+      !wallet.isConnected ||
+      wallet.isDemo ||
+      !wallet.address ||
+      wallet.address.toLowerCase() !== ADMIN_OWNER_WALLET.toLowerCase()
+    ) {
+      setVerifiedSignature(null);
+    }
+  }, [wallet.isConnected, wallet.isDemo, wallet.address]);
 
   const [activeSection, setActiveSection] = useState<AdminSection>('overview');
   const [contentEntity, setContentEntity] = useState<ContentEntity>('unifiedProjects');
@@ -219,7 +236,7 @@ export const AdminCenter: React.FC<AdminCenterProps> = ({
   const [projProductStatus, setProjProductStatus] =
     useState<ProjectProfile['productStatus']>('Mainnet');
   const [projAudits, setProjAudits] = useState('');
-  const [projEvidence, setProjEvidence] = useState<EvidenceStatus>('Official Source');
+  const [projEvidence, setProjEvidence] = useState<EvidenceStatus>('Verified');
   const [projFeatured, setProjFeatured] = useState(false);
 
   // Verified Router form
@@ -231,7 +248,7 @@ export const AdminCenter: React.FC<AdminCenterProps> = ({
   const [rtAdvantage, setRtAdvantage] = useState('');
   const [rtOfficialUrl, setRtOfficialUrl] = useState('');
   const [rtAuditUrl, setRtAuditUrl] = useState('');
-  const [rtEvidence, setRtEvidence] = useState<EvidenceStatus>('Official Source');
+  const [rtEvidence, setRtEvidence] = useState<EvidenceStatus>('Verified');
   const [rtFeatured, setRtFeatured] = useState(false);
 
   // RWA Asset form
@@ -242,7 +259,7 @@ export const AdminCenter: React.FC<AdminCenterProps> = ({
   const [rwaTvl, setRwaTvl] = useState('25000000');
   const [rwaApy, setRwaApy] = useState('~4.8% APY');
   const [rwaTicker, setRwaTicker] = useState('');
-  const [rwaEvidence, setRwaEvidence] = useState<EvidenceStatus>('Official Source');
+  const [rwaEvidence, setRwaEvidence] = useState<EvidenceStatus>('Verified');
   const [rwaSourceUrl, setRwaSourceUrl] = useState('');
 
   // Airdrop / Campaign form
@@ -528,44 +545,60 @@ export const AdminCenter: React.FC<AdminCenterProps> = ({
 
   if (!isOpen) return null;
 
-  const allowedAdminWallets = Array.from(
-    new Set([...ADMIN_WALLETS, ...(config.monetization.adminWallets || [])])
-  );
-
-  const isWalletAuthorized =
+  const isOwnerWalletConnected =
     wallet.isConnected &&
     !wallet.isDemo &&
     Boolean(wallet.address) &&
-    allowedAdminWallets.some((w) => w.toLowerCase() === wallet.address!.toLowerCase());
+    wallet.address!.toLowerCase() === ADMIN_OWNER_WALLET.toLowerCase();
 
-  const isAuthorized = isWalletAuthorized || passcodeUnlocked;
+  const isSignatureVerified =
+    isOwnerWalletConnected &&
+    Boolean(
+      verifiedSignature &&
+        verifiedSignature.address.toLowerCase() === wallet.address!.toLowerCase() &&
+        verifiedSignature.sig.startsWith('0x')
+    );
+
+  const isAuthorized = isSignatureVerified;
   const pendingCount = submissions.filter((s) => s.status === 'pending').length;
-
-  const handlePasscodeSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (passcodeInput === ADMIN_PASSCODE) {
-      setAuthError(null);
-      setPasscodeUnlocked(true);
-      setPasscodeInput('');
-    } else {
-      setAuthError('Unauthorized Access — Admin Wallet Required');
-    }
-  };
 
   const handleVerifyConnectedWallet = async () => {
     setAuthError(null);
     if (!wallet.isConnected || wallet.isDemo) {
       const ok = await onConnectBrowserWallet();
       if (!ok) {
-        setAuthError('Unauthorized Access — Admin Wallet Required');
+        setAuthError('Browser wallet connection is required (Demo wallets cannot unlock Admin).');
       }
       return;
     }
-    if (
-      !wallet.address ||
-      !allowedAdminWallets.some((w) => w.toLowerCase() === wallet.address!.toLowerCase())
-    ) {
-      setAuthError('Unauthorized Access — Admin Wallet Required');
+    if (!wallet.address || wallet.address.toLowerCase() !== ADMIN_OWNER_WALLET.toLowerCase()) {
+      setAuthError(
+        `Unauthorized wallet ${shortenAddress(wallet.address || '')}. Only owner wallet ${shortenAddress(ADMIN_OWNER_WALLET)} can sign in.`
+      );
+      return;
+    }
+    if (!onSignAdminChallenge) {
+      setAuthError('Wallet challenge signing callback is unavailable.');
+      return;
+    }
+    setIsSigningAuth(true);
+    try {
+      const challenge = [
+        'Qryntex Admin Session Verification',
+        `Owner Wallet: ${wallet.address}`,
+        `Issued At: ${new Date().toISOString()}`,
+        'Zero-cost client session challenge (no gas spent)',
+      ].join('\n');
+      const sig = await onSignAdminChallenge(challenge);
+      setVerifiedSignature({ address: wallet.address, sig });
+    } catch (err) {
+      setAuthError(
+        err instanceof Error
+          ? err.message
+          : 'Signature rejected or unavailable. Approve the personal_sign challenge in your wallet.'
+      );
+    } finally {
+      setIsSigningAuth(false);
     }
   };
 
@@ -764,7 +797,7 @@ export const AdminCenter: React.FC<AdminCenterProps> = ({
       setProjVesting(item.tokenomics.vestingSummary);
       setProjProductStatus(item.productStatus);
       setProjAudits(item.securityAudits.join(', '));
-      setProjEvidence(item.primaryEvidenceStatus);
+      setProjEvidence(normalizeEvidenceStatus(item.primaryEvidenceStatus));
       setProjFeatured(Boolean(item.isFeatured));
     } else if (entity === 'verifiedRouters') {
       const item = (config.verifiedRouters || []).find((x) => x.id === id);
@@ -776,7 +809,7 @@ export const AdminCenter: React.FC<AdminCenterProps> = ({
       setRtAdvantage(item.keyAdvantage);
       setRtOfficialUrl(item.officialUrl);
       setRtAuditUrl(item.auditSourceUrl || '');
-      setRtEvidence(item.evidenceStatus);
+      setRtEvidence(normalizeEvidenceStatus(item.evidenceStatus));
       setRtFeatured(Boolean(item.isFeatured));
     } else if (entity === 'rwaAssets') {
       const item = (config.rwaAssets || []).find((x) => x.id === id);
@@ -788,7 +821,7 @@ export const AdminCenter: React.FC<AdminCenterProps> = ({
       setRwaTvl(String(item.tvlUsd));
       setRwaApy(item.apyLabel);
       setRwaTicker(item.tokenTicker);
-      setRwaEvidence(item.evidenceStatus);
+      setRwaEvidence(normalizeEvidenceStatus(item.evidenceStatus));
       setRwaSourceUrl(item.sourceUrl);
     } else if (entity === 'airdrops') {
       const item = config.airdrops.find((x) => x.id === id);
@@ -1232,7 +1265,8 @@ export const AdminCenter: React.FC<AdminCenterProps> = ({
       dataReference: raiseDataRef.trim() || 'RootData / CryptoRank',
       sourceUrl: urlClean,
       source: urlClean,
-      evidenceStatus: 'Third-Party Verified',
+      evidenceStatus: 'Verified',
+      lastChecked: new Date().toISOString().slice(0, 10),
       isFeatured: raiseFeatured,
     };
     const next = editingItemId
@@ -1499,11 +1533,11 @@ export const AdminCenter: React.FC<AdminCenterProps> = ({
         {
           label: 'Submitted Primary Source',
           url: sub.sourceUrl.trim(),
-          status: 'Third-Party Verified',
+          status: 'Verified',
           lastChecked: today,
         },
       ],
-      primaryEvidenceStatus: 'Third-Party Verified',
+      primaryEvidenceStatus: 'Verified',
       lastChecked: today,
     };
     onUpdateConfig({
@@ -1635,9 +1669,9 @@ export const AdminCenter: React.FC<AdminCenterProps> = ({
                 >
                   Qryntex Institutional Admin Portal
                 </h2>
-                {isAuthorized && (
+                {isAuthorized && wallet.address && (
                   <span className="hidden sm:inline text-[11px] font-mono text-[#10B981]">
-                    · {isWalletAuthorized && wallet.address ? shortenAddress(wallet.address) : 'Passcode Session'}
+                    · Verified {shortenAddress(wallet.address)}
                   </span>
                 )}
               </div>
@@ -1677,10 +1711,10 @@ export const AdminCenter: React.FC<AdminCenterProps> = ({
             <div className="p-5 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] space-y-4">
               <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
                 <ShieldAlert className="w-4 h-4 text-[#F59E0B]" />
-                <span>Two-Layer Admin Security Gate</span>
+                <span>Owner Wallet Cryptographic Admin Gate</span>
               </div>
               <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                Connect an authorized EVM wallet in <code className="text-slate-900 dark:text-slate-200">ADMIN_WALLETS</code> or authenticate with the worker fallback passcode.
+                Admin access is strictly locked to the owner wallet ({shortenAddress(ADMIN_OWNER_WALLET)}) and requires signing a gasless <code className="text-slate-900 dark:text-slate-200">personal_sign</code> session challenge in your browser wallet. Demo wallets and passcodes are disabled.
               </p>
 
               {authError && (
@@ -1689,49 +1723,31 @@ export const AdminCenter: React.FC<AdminCenterProps> = ({
                 </div>
               )}
 
-              <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] space-y-2.5">
+              <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] space-y-3">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="text-slate-600 dark:text-slate-400">Layer 1 · Connected Wallet</span>
+                  <span className="text-slate-600 dark:text-slate-400">Connected Browser Wallet</span>
                   <span className="font-mono text-slate-900 dark:text-slate-200">
                     {wallet.isConnected && wallet.address
-                      ? `${shortenAddress(wallet.address)}${wallet.isDemo ? ' (Demo)' : ''}`
+                      ? `${shortenAddress(wallet.address)}${wallet.isDemo ? ' (Demo - Not Eligible)' : ''}`
                       : 'Not Connected'}
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={handleVerifyConnectedWallet}
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-[#0052FF] hover:bg-blue-600 text-xs font-semibold text-white"
+                  disabled={isSigningAuth}
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#0052FF] hover:bg-blue-600 disabled:opacity-60 text-xs font-semibold text-white"
                 >
                   <Wallet className="w-3.5 h-3.5" />
                   <span>
-                    {wallet.isConnected && !wallet.isDemo
-                      ? 'Verify Connected Wallet'
-                      : 'Connect & Verify Admin Wallet'}
+                    {isSigningAuth
+                      ? 'Waiting for Wallet Signature...'
+                      : isOwnerWalletConnected
+                      ? 'Sign Session Challenge (personal_sign)'
+                      : 'Connect Owner Browser Wallet'}
                   </span>
                 </button>
               </div>
-
-              <form onSubmit={handlePasscodeSubmit} className="space-y-3 pt-1">
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
-                  Layer 2 · Worker Passcode Fallback
-                </label>
-                <div className="flex gap-2">
-                  <input
-                    type="password"
-                    value={passcodeInput}
-                    onChange={(e) => setPasscodeInput(e.target.value)}
-                    placeholder="Enter admin passcode..."
-                    className={`flex-1 text-xs ${INPUT_CLS}`}
-                  />
-                  <button
-                    type="submit"
-                    className="px-4 py-2 rounded-lg bg-slate-900 dark:bg-[#1E293B] hover:bg-slate-800 dark:hover:bg-slate-700 text-xs font-semibold text-white"
-                  >
-                    Unlock
-                  </button>
-                </div>
-              </form>
             </div>
           </div>
         ) : (
@@ -1784,6 +1800,10 @@ export const AdminCenter: React.FC<AdminCenterProps> = ({
               {/* SECTION 1: OVERVIEW */}
               {activeSection === 'overview' && (
                 <div className="space-y-6 text-xs">
+                  <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-[#F59E0B]/10 border border-amber-200 dark:border-[#F59E0B]/30 text-xs text-amber-800 dark:text-amber-200 leading-relaxed">
+                    <strong>Browser-Local Persistence Notice:</strong> Admin edits save immediately to{' '}
+                    <code>localStorage</code> on this browser only. To publish updates across all users and devices at $0/month, export the JSON or commit directly to GitHub <code>src/data/masterConfig.json</code> under <strong>Company, GitHub &amp; Sync</strong>.
+                  </div>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                     <div className="p-4 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B]">
                       <div className="text-slate-500 dark:text-slate-400">Unified Projects · Routers · RWA</div>
@@ -3385,7 +3405,7 @@ export const AdminCenter: React.FC<AdminCenterProps> = ({
                   </div>
 
                   {/* Configured Endpoints Table */}
-                  <div className="rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] overflow-hidden">
+                  <div className="rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] overflow-x-auto">
                     <table className="w-full text-left border-collapse">
                       <thead>
                         <tr className="border-b border-slate-200 dark:border-[#1E293B] text-slate-500 dark:text-slate-400">

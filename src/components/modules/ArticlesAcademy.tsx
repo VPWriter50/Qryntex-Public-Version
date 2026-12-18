@@ -31,6 +31,7 @@ import { formatTimeAgo } from '../../utils/format';
 import { openExternalUrl, sanitizeExternalUrl } from '../../utils/links';
 import { ArticleReaderDrawer } from './ArticleReaderDrawer';
 import { SourceQualityDashboard } from './SourceQualityDashboard';
+import { DataProvenanceBadge } from '../DataProvenanceBadge';
 
 interface ArticlesAcademyProps {
   articles: ResearchArticle[];
@@ -145,6 +146,8 @@ export const ArticlesAcademy: React.FC<ArticlesAcademyProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState<CategoryTab>('All');
   const [publisherFilter, setPublisherFilter] = useState<string>('All');
+  const [nativeCategoryFilter, setNativeCategoryFilter] = useState<string>('All');
+  const [groupByNativeCategory, setGroupByNativeCategory] = useState<boolean>(false);
   const [ecosystemFilter, setEcosystemFilter] = useState<string>(() =>
     mapChainKeyToTag(globalSelectedChain)
   );
@@ -161,6 +164,10 @@ export const ArticlesAcademy: React.FC<ArticlesAcademyProps> = ({
       setEcosystemFilter('All');
     }
   }, [globalSelectedChain]);
+
+  useEffect(() => {
+    setNativeCategoryFilter('All');
+  }, [publisherFilter]);
 
   const runSync = useCallback(
     async (forceRefresh = false) => {
@@ -200,6 +207,21 @@ export const ArticlesAcademy: React.FC<ArticlesAcademyProps> = ({
     return ['All', ...Array.from(names).sort((a, b) => a.localeCompare(b))];
   }, [items, effectiveSources]);
 
+  const nativeCategoryCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    const scoped =
+      publisherFilter === 'All'
+        ? items
+        : items.filter((it) => it.sourceName === publisherFilter);
+    for (const it of scoped) {
+      const nc = it.nativeCategory || it.category;
+      counts.set(nc, (counts.get(nc) || 0) + 1);
+    }
+    return Array.from(counts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 14);
+  }, [items, publisherFilter]);
+
   const filteredItems = useMemo(() => {
     const nowMs = Date.now();
     const maxAgeMs =
@@ -220,6 +242,10 @@ export const ArticlesAcademy: React.FC<ArticlesAcademyProps> = ({
       if (publisherFilter !== 'All' && item.sourceName !== publisherFilter) {
         return false;
       }
+      if (nativeCategoryFilter !== 'All') {
+        const nc = item.nativeCategory || item.category;
+        if (nc !== nativeCategoryFilter) return false;
+      }
       if (ecosystemFilter !== 'All') {
         const ecoLower = ecosystemFilter.toLowerCase();
         const matchesTag = item.tags.some((t) => t.toLowerCase() === ecoLower);
@@ -233,12 +259,31 @@ export const ArticlesAcademy: React.FC<ArticlesAcademyProps> = ({
         }
       }
       if (q) {
-        const hay = `${item.headline} ${item.sourceName} ${item.excerpt} ${item.tags.join(' ')}`.toLowerCase();
+        const hay = `${item.headline} ${item.sourceName} ${item.nativeCategory || ''} ${item.excerpt} ${item.tags.join(' ')}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [items, activeCategory, publisherFilter, ecosystemFilter, dateFilter, searchQuery]);
+  }, [
+    items,
+    activeCategory,
+    publisherFilter,
+    nativeCategoryFilter,
+    ecosystemFilter,
+    dateFilter,
+    searchQuery,
+  ]);
+
+  const groupedByNativeCategory = useMemo(() => {
+    const map = new Map<string, ArticleItem[]>();
+    for (const item of filteredItems) {
+      const key = item.nativeCategory || item.category;
+      const list = map.get(key) || [];
+      list.push(item);
+      map.set(key, list);
+    }
+    return Array.from(map.entries()).sort((a, b) => b[1].length - a[1].length);
+  }, [filteredItems]);
 
   const liveSourceCount = telemetry.filter((t) => t.status === 'live').length;
   const cachedSourceCount = telemetry.filter(
@@ -251,8 +296,17 @@ export const ArticlesAcademy: React.FC<ArticlesAcademyProps> = ({
       <section className="p-5 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B]">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#0052FF] dark:text-[#38BDF8]">
-              Evidence-Based Intelligence · $0 Open Feed Pipeline
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-[#0052FF] dark:text-[#38BDF8]">
+                Evidence-Based Intelligence · $0 Open Feed Pipeline
+              </div>
+              <DataProvenanceBadge
+                state={liveSourceCount > 0 ? 'live' : cachedSourceCount > 0 ? 'cached' : 'fallback'}
+                sourceName="Multi-Publisher RSS & Qryntex Desk"
+                lastObserved={items[0]?.publishedAt}
+                lastFetched={lastFetchedAt || undefined}
+                compact
+              />
             </div>
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
               Crypto News &amp; Research Intelligence Centre
@@ -317,25 +371,115 @@ export const ArticlesAcademy: React.FC<ArticlesAcademyProps> = ({
       {/* Filter & Search Bar */}
       <section className="space-y-3">
         {/* Category Tabs */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+            {CATEGORY_TABS.map((tab) => {
+              const active = activeCategory === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveCategory(tab.id)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 border transition-colors ${
+                    active
+                      ? 'bg-[#0052FF] border-[#0052FF] text-white'
+                      : 'bg-white dark:bg-[#0F1623] border-slate-200 dark:border-[#1E293B] text-slate-700 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-600'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setGroupByNativeCategory((prev) => !prev)}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold border whitespace-nowrap transition-colors ${
+              groupByNativeCategory
+                ? 'bg-slate-900 dark:bg-[#1E293B] border-slate-900 dark:border-[#38BDF8] text-white'
+                : 'bg-white dark:bg-[#0F1623] border-slate-200 dark:border-[#1E293B] text-slate-700 dark:text-slate-300 hover:border-[#0052FF]'
+            }`}
+          >
+            {groupByNativeCategory ? 'Grouped by Source Category' : 'Group by Source Category'}
+          </button>
+        </div>
+
+        {/* Exchange & Publisher Quick Shelf */}
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-          {CATEGORY_TABS.map((tab) => {
-            const active = activeCategory === tab.id;
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mr-1 shrink-0">
+            Exchanges &amp; Publishers:
+          </span>
+          {[
+            'All',
+            'Binance Announcements',
+            'Coinbase Blog',
+            'Kraken Blog',
+            'Bybit Announcements',
+            'Crypto.com Newsroom',
+            'CoinDesk',
+            'Cointelegraph',
+            'The Block',
+            'Blockworks',
+            'Messari',
+            'Glassnode Insights',
+            'Ethereum Foundation',
+            'Qryntex Research Desk',
+          ].map((pubName) => {
+            const active = publisherFilter === pubName;
             return (
               <button
-                key={tab.id}
+                key={pubName}
                 type="button"
-                onClick={() => setActiveCategory(tab.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 border transition-colors ${
+                onClick={() => setPublisherFilter(pubName)}
+                className={`px-2.5 py-1 rounded-md text-[11px] font-medium whitespace-nowrap shrink-0 border transition-colors ${
                   active
-                    ? 'bg-[#0052FF] border-[#0052FF] text-white'
-                    : 'bg-white dark:bg-[#0F1623] border-slate-200 dark:border-[#1E293B] text-slate-700 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-600'
+                    ? 'bg-[#0052FF]/15 border-[#0052FF] text-[#0052FF] dark:text-[#38BDF8] font-semibold'
+                    : 'bg-white dark:bg-[#0F1623] border-slate-200 dark:border-[#1E293B] text-slate-600 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-600'
                 }`}
               >
-                {tab.label}
+                {pubName === 'All' ? 'All Platforms' : pubName}
               </button>
             );
           })}
         </div>
+
+        {/* Native Source-Platform Category Shelf */}
+        {nativeCategoryCounts.length > 0 && (
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mr-1 shrink-0">
+              Source Category:
+            </span>
+            <button
+              type="button"
+              onClick={() => setNativeCategoryFilter('All')}
+              className={`px-2.5 py-1 rounded-md text-[11px] font-medium whitespace-nowrap shrink-0 border transition-colors ${
+                nativeCategoryFilter === 'All'
+                  ? 'bg-slate-900 dark:bg-[#1E293B] border-slate-900 dark:border-slate-600 text-white'
+                  : 'bg-slate-50 dark:bg-[#070B12] border-slate-200 dark:border-[#1E293B] text-slate-600 dark:text-slate-300 hover:border-[#0052FF]'
+              }`}
+            >
+              All Sections
+            </button>
+            {nativeCategoryCounts.map(([catName, count]) => {
+              const active = nativeCategoryFilter === catName;
+              return (
+                <button
+                  key={catName}
+                  type="button"
+                  onClick={() => setNativeCategoryFilter(catName)}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-medium whitespace-nowrap shrink-0 border transition-colors ${
+                    active
+                      ? 'bg-[#0052FF] border-[#0052FF] text-white'
+                      : 'bg-slate-50 dark:bg-[#070B12] border-slate-200 dark:border-[#1E293B] text-slate-600 dark:text-slate-300 hover:border-[#0052FF]'
+                  }`}
+                >
+                  {catName} <span className="opacity-70 font-mono">({count})</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         {/* Search + Dropdown Filters */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5">
@@ -406,6 +550,7 @@ export const ArticlesAcademy: React.FC<ArticlesAcademyProps> = ({
               setSearchQuery('');
               setActiveCategory('All');
               setPublisherFilter('All');
+              setNativeCategoryFilter('All');
               setEcosystemFilter('All');
               setDateFilter('all');
             }}
@@ -413,6 +558,85 @@ export const ArticlesAcademy: React.FC<ArticlesAcademyProps> = ({
           >
             Reset Filters
           </button>
+        </div>
+      ) : groupByNativeCategory ? (
+        <div className="space-y-6">
+          {groupedByNativeCategory.map(([sectionName, sectionItems]) => (
+            <section key={sectionName} className="space-y-3">
+              <div className="flex items-center justify-between border-b border-slate-200 dark:border-[#1E293B] pb-2">
+                <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                  {sectionName}
+                </h2>
+                <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
+                  {sectionItems.length} articles
+                </span>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                {sectionItems.map((item) => {
+                  const safeUrl = sanitizeExternalUrl(item.originalUrl);
+                  return (
+                    <article
+                      key={item.id}
+                      onClick={() => setSelectedArticle(item)}
+                      className="group p-4 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] dark:hover:border-[#38BDF8] transition-colors cursor-pointer flex flex-col justify-between gap-3"
+                    >
+                      <div className="space-y-3">
+                        <ArticleCardThumb
+                          thumbnailUrl={item.thumbnailUrl}
+                          headline={item.headline}
+                          sourceCategory={item.sourceCategory}
+                          isExternal={item.isExternal}
+                        />
+                        <div className="flex items-center justify-between gap-2">
+                          <span
+                            className={`px-2 py-0.5 rounded text-[11px] font-semibold border whitespace-nowrap shrink-0 ${
+                              item.isExternal
+                                ? 'bg-slate-100 dark:bg-[#161F30] border-slate-300 dark:border-[#243247] text-slate-700 dark:text-slate-200'
+                                : 'bg-[#0052FF]/10 border-[#0052FF]/35 text-[#0052FF] dark:text-[#38BDF8]'
+                            }`}
+                          >
+                            {item.nativeCategory || item.category}
+                          </span>
+                          <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap">
+                            {formatTimeAgo(item.publishedAt)}
+                          </span>
+                        </div>
+                        <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                          <span className="font-semibold text-slate-800 dark:text-slate-200">
+                            {item.sourceName}
+                          </span>
+                          {' · '}
+                          <span>{item.sourceCategory}</span>
+                        </div>
+                        <h3 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-white group-hover:text-[#0052FF] dark:group-hover:text-[#38BDF8] transition-colors line-clamp-2 leading-snug">
+                          {item.headline}
+                        </h3>
+                        <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400 line-clamp-3">
+                          {item.excerpt || 'Open brief or original article for details.'}
+                        </p>
+                      </div>
+                      <div className="pt-2 border-t border-slate-100 dark:border-[#1E293B] flex items-center justify-between gap-2 text-xs">
+                        <span className="inline-flex items-center gap-1 font-semibold text-[#0052FF] dark:text-[#38BDF8]">
+                          <Sparkles className="w-3.5 h-3.5" />
+                          <span>Open AI Brief</span>
+                        </span>
+                        <a
+                          href={safeUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => openExternalUrl(e, safeUrl)}
+                          className="inline-flex items-center gap-1 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white font-medium"
+                        >
+                          <span>Source</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -435,13 +659,13 @@ export const ArticlesAcademy: React.FC<ArticlesAcademyProps> = ({
                   {/* Publisher Badge + Category Metadata */}
                   <div className="flex items-center justify-between gap-2">
                     <span
-                      className={`px-2 py-0.5 rounded text-[11px] font-semibold border whitespace-nowrap shrink-0 ${
+                      className={`px-2 py-0.5 rounded text-[11px] font-semibold border whitespace-nowrap shrink-0 max-w-[65%] truncate ${
                         item.isExternal
                           ? 'bg-slate-100 dark:bg-[#161F30] border-slate-300 dark:border-[#243247] text-slate-700 dark:text-slate-200'
                           : 'bg-[#0052FF]/10 border-[#0052FF]/35 text-[#0052FF] dark:text-[#38BDF8]'
                       }`}
                     >
-                      {item.isExternal ? 'External Publisher' : 'Qryntex Original'}
+                      {item.nativeCategory || (item.isExternal ? 'External Publisher' : 'Qryntex Original')}
                     </span>
 
                     <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap">

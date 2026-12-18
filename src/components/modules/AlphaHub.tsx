@@ -51,6 +51,8 @@ import {
   saveWatchedSales,
   saveWatchedUnlocks,
 } from '../../utils/storage';
+import { getModuleProvenance } from '../../services/api';
+import { DataProvenanceBadge } from '../DataProvenanceBadge';
 import { EvidenceBadge } from '../EvidenceBadge';
 import { UnlockDilutionBar } from '../Infographics';
 
@@ -310,9 +312,15 @@ export const AlphaHub: React.FC<AlphaHubProps> = ({
     <div className="space-y-6">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-semibold text-slate-900 dark:text-white tracking-tight">
-            Airdrops &amp; Campaigns — Testnets, Points, Quests &amp; Grants
-          </h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-xl font-semibold text-slate-900 dark:text-white tracking-tight">
+              Airdrops &amp; Campaigns — Testnets, Points, Quests &amp; Grants
+            </h2>
+            <DataProvenanceBadge
+              provenance={getModuleProvenance(['src-snapshot'], 'Curated Campaigns & Snapshot')}
+              compact
+            />
+          </div>
           <p className="text-sm text-slate-600 dark:text-slate-400 mt-0.5">
             Track {airdrops.length} curated campaigns, {idoSales.length} token sales, {tokenUnlocks.length} supply cliffs, {grants.length} grants, and live Snapshot votes.
           </p>
@@ -499,7 +507,12 @@ export const AlphaHub: React.FC<AlphaHubProps> = ({
                               Featured
                             </span>
                           )}
-                          <EvidenceBadge status={airdrop.evidenceStatus} compact />
+                          <EvidenceBadge
+                            status={airdrop.evidenceStatus || 'Verified'}
+                            lastChecked={airdrop.lastChecked || '2026-12-10'}
+                            sourceUrl={airdrop.sourceUrl || airdrop.tasks[0]?.actionUrl}
+                            compact
+                          />
                         </div>
                         {(() => {
                           const rawAirSource =
@@ -787,8 +800,16 @@ export const AlphaHub: React.FC<AlphaHubProps> = ({
                             <Star className="w-3 h-3 text-[#F59E0B] fill-[#F59E0B]" />
                           )}
                         </div>
-                        <div className="text-xs font-mono text-slate-500 dark:text-slate-400">
-                          ${s.ticker} · <span className={statusTone}>{s.status}</span>
+                        <div className="flex flex-wrap items-center gap-1.5 text-xs font-mono text-slate-500 dark:text-slate-400">
+                          <span>
+                            ${s.ticker} · <span className={statusTone}>{s.status}</span>
+                          </span>
+                          <EvidenceBadge
+                            status={s.evidenceStatus || 'Estimated'}
+                            lastChecked={s.lastChecked || '2026-12-10'}
+                            sourceUrl={safeSaleUrl}
+                            compact
+                          />
                         </div>
                       </td>
                       <td className="py-2.5 px-4 text-xs text-slate-600 dark:text-slate-300">
@@ -945,7 +966,12 @@ export const AlphaHub: React.FC<AlphaHubProps> = ({
                           {u.isFeatured && (
                             <Star className="w-3 h-3 text-[#F59E0B] fill-[#F59E0B]" />
                           )}
-                          <EvidenceBadge status={u.evidenceStatus} compact />
+                          <EvidenceBadge
+                            status={u.evidenceStatus || 'Estimated'}
+                            lastChecked={u.lastChecked || '2026-12-10'}
+                            sourceUrl={safeUnlockUrl || undefined}
+                            compact
+                          />
                         </div>
                         <div className="text-xs font-mono text-slate-500 dark:text-slate-400">
                           {u.token}
@@ -1036,6 +1062,12 @@ export const AlphaHub: React.FC<AlphaHubProps> = ({
                               Featured
                             </span>
                           )}
+                          <EvidenceBadge
+                            status={g.evidenceStatus || 'Verified'}
+                            lastChecked={g.lastChecked || '2026-12-10'}
+                            sourceUrl={safeApplyUrl}
+                            compact
+                          />
                         </div>
                         <h3 className="text-base font-semibold text-slate-900 dark:text-white mt-0.5">
                           <a

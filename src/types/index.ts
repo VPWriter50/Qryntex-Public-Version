@@ -3,13 +3,22 @@ import type { ArticleSourceConfig } from './articles';
 export type ThemeMode = 'light' | 'dark';
 
 export type EvidenceStatus =
+  | 'Verified'
+  | 'Estimated'
+  | 'Disputed'
+  | 'Unavailable';
+
+export type LegacyEvidenceStatus =
   | 'Official Source'
   | 'Third-Party Verified'
   | 'Conflicting Data'
   | 'Unverified';
 
+export type AnyEvidenceStatus = EvidenceStatus | LegacyEvidenceStatus;
+
 export type ModuleId =
   | 'market'
+  | 'binance'
   | 'projects'
   | 'ecosystems'
   | 'defi'
@@ -116,11 +125,21 @@ export type AlphaSubTab = 'airdrops' | 'launchpads' | 'unlocks' | 'grants';
 
 export type DataSourceStatus = 'live' | 'cached' | 'loading';
 
+export type DataProvenanceState = 'live' | 'cached' | 'fallback' | 'unavailable';
+
+export interface DataProvenance {
+  state: DataProvenanceState;
+  sourceName: string;
+  lastObserved: string;
+  lastFetched: string;
+  note?: string;
+}
+
 export interface DataHealthLog {
   sourceId: string;
   sourceName: string;
   endpointUrl: string;
-  status: 'live' | 'cached' | 'fallback';
+  status: DataProvenanceState;
   lastFetched: string;
   lastObserved: string;
   recordCount?: number;
@@ -140,6 +159,7 @@ export interface FearGreedData {
   classification: string;
   timestamp: string;
   isFallback?: boolean;
+  provenance?: DataProvenance;
 }
 
 export interface GlobalMarketStats {
@@ -148,6 +168,7 @@ export interface GlobalMarketStats {
   btcDominance: number;
   marketCapChange24h: number;
   isFallback?: boolean;
+  provenance?: DataProvenance;
 }
 
 export interface CoinMarketItem {
@@ -217,7 +238,7 @@ export interface RwaAssetItem {
   tvlUsd: number;
   apyLabel: string;
   tokenTicker: string;
-  evidenceStatus: EvidenceStatus;
+  evidenceStatus: AnyEvidenceStatus;
   sourceUrl: string;
   lastChecked: string;
 }
@@ -235,7 +256,7 @@ export interface VcRaiseItem {
   dataReference?: string;
   sourceUrl?: string;
   source?: string;
-  evidenceStatus?: EvidenceStatus;
+  evidenceStatus?: AnyEvidenceStatus;
   lastChecked?: string;
   isFeatured?: boolean;
 }
@@ -314,8 +335,9 @@ export interface TokenSecurityReport {
   pairAddress: string;
   solanaExtras?: SolanaSecurityExtras;
   isFallback?: boolean;
-  evidenceStatus?: EvidenceStatus;
+  evidenceStatus?: AnyEvidenceStatus;
   lastChecked?: string;
+  provenance?: DataProvenance;
 }
 
 export interface AirdropTask {
@@ -345,7 +367,8 @@ export interface AirdropOpportunity {
   description: string;
   sourceUrl?: string;
   tasks: AirdropTask[];
-  evidenceStatus?: EvidenceStatus;
+  evidenceStatus?: AnyEvidenceStatus;
+  lastChecked?: string;
   isFeatured?: boolean;
 }
 
@@ -371,7 +394,8 @@ export interface TokenUnlockEvent {
   percentOfSupply: number;
   allocationType: string;
   sourceUrl?: string;
-  evidenceStatus?: EvidenceStatus;
+  evidenceStatus?: AnyEvidenceStatus;
+  lastChecked?: string;
   isFeatured?: boolean;
 }
 
@@ -385,6 +409,8 @@ export interface Web3Grant {
   deadline: string;
   focus: string;
   applyUrl: string;
+  evidenceStatus?: AnyEvidenceStatus;
+  lastChecked?: string;
   isFeatured?: boolean;
 }
 
@@ -451,6 +477,7 @@ export interface WalletProfileData {
   isFallback?: boolean;
   dataUnavailable?: boolean;
   errorMessage?: string;
+  provenance?: DataProvenance;
 }
 
 export interface SolanaTxSignature {
@@ -468,6 +495,7 @@ export interface SolanaWalletProfile {
   isFallback?: boolean;
   dataUnavailable?: boolean;
   errorMessage?: string;
+  provenance?: DataProvenance;
 }
 
 export interface ResolvedIdentity {
@@ -497,14 +525,14 @@ export interface VerifiedRouterItem {
   keyAdvantage: string;
   officialUrl: string;
   auditSourceUrl?: string;
-  evidenceStatus: EvidenceStatus;
+  evidenceStatus: AnyEvidenceStatus;
   isFeatured?: boolean;
 }
 
 export interface ProjectEvidenceSource {
   label: string;
   url: string;
-  status: EvidenceStatus;
+  status: AnyEvidenceStatus;
   lastChecked: string;
 }
 
@@ -537,7 +565,7 @@ export interface ProjectProfile {
   securityAudits: string[];
   governanceUrl: string;
   evidenceSources: ProjectEvidenceSource[];
-  primaryEvidenceStatus: EvidenceStatus;
+  primaryEvidenceStatus: AnyEvidenceStatus;
   lastChecked: string;
   isFeatured?: boolean;
 }
@@ -554,12 +582,19 @@ export interface EcosystemProfile {
   grantsProgram: string;
   topProtocols: string[];
   summary: string;
-  evidenceStatus: EvidenceStatus;
+  evidenceStatus: AnyEvidenceStatus;
 }
 
 export interface SubmissionQueueItem {
   id: string;
-  kind: 'New Project' | 'Funding Correction' | 'Tokenomics Update' | 'Bug / Broken Link';
+  kind:
+    | 'New Project'
+    | 'Funding Correction'
+    | 'Tokenomics Update'
+    | 'Bug / Broken Link'
+    | 'Bug Report'
+    | 'Feature Request'
+    | 'Pilot Suggestion';
   projectName: string;
   submitterEmail?: string;
   sourceUrl: string;
@@ -605,6 +640,8 @@ export interface IdoSaleItem {
   kycStatus: 'KYC Required' | 'Whitelist Only' | 'Permissionless';
   saleUrl: string;
   sourceUrl?: string;
+  evidenceStatus?: AnyEvidenceStatus;
+  lastChecked?: string;
   isFeatured?: boolean;
 }
 
@@ -620,6 +657,33 @@ export interface CexExchangeItem {
   image?: string;
 }
 
+export interface DerivativesExchangeItem {
+  id: string;
+  name: string;
+  open_interest_btc: number | null;
+  trade_volume_24h_btc: string | number;
+  number_of_perpetual_pairs: number;
+  number_of_futures_pairs: number;
+  image?: string;
+  year_established: number | null;
+  country: string | null;
+  url: string;
+}
+
+export interface DefiHackItem {
+  date: number;
+  name: string;
+  classification: string;
+  technique: string;
+  amount: number | null;
+  chain: string[];
+  bridgeHack: boolean;
+  targetType: string;
+  source: string;
+  returnedFunds: number | null;
+  description?: string;
+}
+
 export interface DexOverviewItem {
   name: string;
   displayName?: string;
@@ -627,6 +691,68 @@ export interface DexOverviewItem {
   change_1d: number | null;
   chains: string[];
   url?: string;
+}
+
+export interface TrendingCoinItem {
+  id: string;
+  name: string;
+  symbol: string;
+  marketCapRank: number | null;
+  priceUsd: number | null;
+  change24hPct: number | null;
+  url: string;
+}
+
+export interface BitcoinMempoolStats {
+  blockHeight: number;
+  fastestFeeSatVb: number;
+  halfHourFeeSatVb: number;
+  hourFeeSatVb: number;
+  economyFeeSatVb: number;
+  isLive: boolean;
+  fetchedAt: string;
+}
+
+export interface SolanaPerfStats {
+  slot: number;
+  tps: number;
+  samplePeriodSecs: number;
+  isLive: boolean;
+  fetchedAt: string;
+}
+
+export interface StablecoinChainSupplyItem {
+  name: string;
+  totalCirculatingUsd: number;
+  tokenSymbol?: string;
+}
+
+export interface DexAggregatorOverviewItem {
+  name: string;
+  displayName?: string;
+  total24h: number;
+  change_1d: number | null;
+  chains: string[];
+  slug?: string;
+}
+
+export interface LifiRoutingSummary {
+  chainsCount: number;
+  bridgesCount: number;
+  exchangesCount: number;
+  sampleBridgeNames: string[];
+  sampleExchangeNames: string[];
+  isLive: boolean;
+  fetchedAt: string;
+}
+
+export interface LaunchpadSpotBenchmark {
+  symbol: string;
+  baseAsset: string;
+  lastPrice: number;
+  priceChangePercent: number;
+  quoteVolume: number;
+  tradeUrl: string;
 }
 
 export interface CryptoNewsItem {

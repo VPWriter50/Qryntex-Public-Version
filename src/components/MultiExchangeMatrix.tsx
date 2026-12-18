@@ -1,0 +1,349 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  Activity,
+  CandlestickChart,
+  Database,
+  ExternalLink,
+  RefreshCw,
+} from 'lucide-react';
+import {
+  fetchMultiExchangeAssetMatrix,
+  MULTI_EXCHANGE_ASSETS,
+  type MultiExchangeAsset,
+  type MultiExchangeAssetMatrix,
+} from '../services/multiExchange';
+import { formatCompactNumber, formatPercent } from '../utils/format';
+import { openExternalUrl, sanitizeExternalUrl } from '../utils/links';
+
+import type { SpotVenueId } from '../types/venueTerminals';
+
+interface MultiExchangeMatrixProps {
+  onOpenBinanceModule?: (symbol?: string) => void;
+  onOpenVenueTerminal?: (venueId: SpotVenueId, asset: string) => void;
+  onOpenSourcesPage?: () => void;
+}
+
+function formatVenuePrice(val: number | null): string {
+  if (val === null || !Number.isFinite(val) || val <= 0) return '—';
+  if (val >= 1000) return `$${val.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  if (val >= 1) return `$${val.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 })}`;
+  return `$${val.toLocaleString('en-US', { minimumFractionDigits: 4, maximumFractionDigits: 6 })}`;
+}
+
+export const MultiExchangeMatrix: React.FC<MultiExchangeMatrixProps> = ({
+  onOpenBinanceModule,
+  onOpenVenueTerminal,
+  onOpenSourcesPage,
+}) => {
+  const [selectedAsset, setSelectedAsset] = useState<MultiExchangeAsset>('BTC');
+  const [matrix, setMatrix] = useState<MultiExchangeAssetMatrix | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const loadMatrix = useCallback(
+    async (asset: MultiExchangeAsset, forceRefresh = false, signal?: AbortSignal) => {
+      setLoading(true);
+      try {
+        const res = await fetchMultiExchangeAssetMatrix(asset, { forceRefresh, signal });
+        if (!signal?.aborted) {
+          setMatrix(res);
+        }
+      } finally {
+        if (!signal?.aborted) {
+          setLoading(false);
+        }
+      }
+    },
+    []
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadMatrix(selectedAsset, false, controller.signal);
+    const timer = window.setInterval(() => {
+      void loadMatrix(selectedAsset, true);
+    }, 20_000);
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+    };
+  }, [selectedAsset, loadMatrix]);
+
+  return (
+    <section className="rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] overflow-hidden shadow-sm dark:shadow-none">
+      {/* Header & Asset Picker */}
+      <div className="p-4 md:p-5 border-b border-slate-200 dark:border-[#1E293B] flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <Activity className="w-4 h-4 text-[#0052FF] dark:text-[#38BDF8]" />
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+              Multi-Exchange Live Spot Matrix · {selectedAsset} (6 Public Venues)
+            </h3>
+            <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+              {matrix ? `${matrix.liveVenueCount}/6 Live` : 'Syncing...'}
+            </span>
+          </div>
+          <p className="text-xs text-slate-600 dark:text-slate-400">
+            Real-time keyless public Spot quotes from Binance, Coinbase, Kraken, OKX, Crypto.com, and Bybit. Click any price or venue to open its official exchange market.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1 p-1 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
+            {MULTI_EXCHANGE_ASSETS.map((asset) => (
+              <button
+                key={asset}
+                type="button"
+                onClick={() => setSelectedAsset(asset)}
+                className={`px-2.5 py-1 rounded-md text-xs font-mono font-semibold transition-colors whitespace-nowrap ${
+                  selectedAsset === asset
+                    ? 'bg-[#0052FF] text-white'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                {asset}
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => void loadMatrix(selectedAsset, true)}
+            disabled={loading}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap disabled:opacity-60"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+            <span>Sync Venues</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Cross-Venue Best Bid / Ask / Dispersion Strip */}
+      {matrix && (
+        <div className="px-4 md:px-5 py-3 bg-slate-50/70 dark:bg-[#070B12] border-b border-slate-200 dark:border-[#1E293B] flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 font-mono tabular-nums">
+            <span className="text-slate-600 dark:text-slate-300">
+              Best Bid:{' '}
+              <strong className="text-teal-600 dark:text-[#14B8A6]">
+                {formatVenuePrice(matrix.bestBid)}
+              </strong>{' '}
+              {matrix.bestBidVenue && (
+                <span className="text-slate-500 font-sans">({matrix.bestBidVenue})</span>
+              )}
+            </span>
+            <span className="text-slate-600 dark:text-slate-300">
+              Best Ask:{' '}
+              <strong className="text-rose-600 dark:text-[#EF4444]">
+                {formatVenuePrice(matrix.bestAsk)}
+              </strong>{' '}
+              {matrix.bestAskVenue && (
+                <span className="text-slate-500 font-sans">({matrix.bestAskVenue})</span>
+              )}
+            </span>
+            <span className="text-slate-600 dark:text-slate-300">
+              Cross-Venue Spread:{' '}
+              <strong className="text-[#0052FF] dark:text-[#38BDF8]">
+                {matrix.dispersionUsd !== null ? formatVenuePrice(matrix.dispersionUsd) : '—'}
+              </strong>{' '}
+              {matrix.dispersionBps !== null && (
+                <span className="text-slate-500">({matrix.dispersionBps.toFixed(2)} bps)</span>
+              )}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {onOpenBinanceModule && (
+              <button
+                type="button"
+                onClick={() => onOpenBinanceModule(`${selectedAsset}USDT`)}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#0052FF]/10 hover:bg-[#0052FF] text-[#0052FF] dark:text-[#38BDF8] hover:text-white border border-[#0052FF]/30 text-[11px] font-semibold transition-colors whitespace-nowrap"
+              >
+                <CandlestickChart className="w-3.5 h-3.5" />
+                <span>Binance</span>
+              </button>
+            )}
+            {onOpenVenueTerminal && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => onOpenVenueTerminal('coinbase', selectedAsset)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-[11px] font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap"
+                >
+                  <CandlestickChart className="w-3 h-3 text-[#0052FF]" />
+                  <span>Coinbase</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onOpenVenueTerminal('kraken', selectedAsset)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-[11px] font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap"
+                >
+                  <CandlestickChart className="w-3 h-3 text-[#8B5CF6]" />
+                  <span>Kraken</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onOpenVenueTerminal('bybit', selectedAsset)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-[11px] font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap"
+                >
+                  <CandlestickChart className="w-3 h-3 text-[#F59E0B]" />
+                  <span>Bybit</span>
+                </button>
+              </>
+            )}
+            {onOpenSourcesPage && (
+              <button
+                type="button"
+                onClick={onOpenSourcesPage}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-[11px] font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap"
+              >
+                <Database className="w-3 h-3" />
+                <span>API Sources</span>
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Multi-Exchange Live Quote Table */}
+      <div className="overflow-x-auto">
+        <table className="w-full text-left border-collapse">
+          <thead>
+            <tr className="border-b border-slate-200 dark:border-[#1E293B] text-xs font-medium text-slate-500 dark:text-slate-400 bg-slate-50/70 dark:bg-transparent">
+              <th className="py-3 px-4">Exchange Venue</th>
+              <th className="py-3 px-4">Pair</th>
+              <th className="py-3 px-4 text-right">Last Price</th>
+              <th className="py-3 px-4 text-right hidden md:table-cell">Best Bid / Ask</th>
+              <th className="py-3 px-4 text-right">24h %</th>
+              <th className="py-3 px-4 text-right hidden sm:table-cell">24h Volume (Quote)</th>
+              <th className="py-3 px-4">Status</th>
+              <th className="py-3 px-4 text-right">Terminal / Official Page</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-200 dark:divide-[#1E293B] text-xs">
+            {(matrix?.quotes || []).map((q) => {
+              const safeUrl = sanitizeExternalUrl(q.officialUrl);
+              const isUp = (q.change24hPct ?? 0) >= 0;
+              const isTerminalVenue =
+                q.venueId === 'binance' ||
+                q.venueId === 'coinbase' ||
+                q.venueId === 'kraken' ||
+                q.venueId === 'bybit';
+              return (
+                <tr
+                  key={`${q.venueId}-${q.asset}`}
+                  className="hover:bg-slate-50 dark:hover:bg-[#1E293B]/40 transition-colors h-12"
+                >
+                  <td className="py-2.5 px-4 font-semibold text-slate-900 dark:text-white">
+                    <a
+                      href={safeUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => openExternalUrl(e, safeUrl)}
+                      className="inline-flex items-center gap-1.5 hover:text-[#0052FF] dark:hover:text-[#38BDF8] hover:underline"
+                    >
+                      <span>{q.venueName}</span>
+                      <ExternalLink className="w-3 h-3 opacity-60" />
+                    </a>
+                  </td>
+                  <td className="py-2.5 px-4 font-mono text-slate-600 dark:text-slate-300">
+                    {q.pairSymbol}
+                  </td>
+                  <td className="py-2.5 px-4 text-right font-mono tabular-nums font-bold text-slate-900 dark:text-white">
+                    {q.lastPrice !== null ? (
+                      <a
+                        href={safeUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => openExternalUrl(e, safeUrl)}
+                        className="hover:text-[#0052FF] dark:hover:text-[#38BDF8] hover:underline"
+                        title={`Open ${q.pairSymbol} on ${q.venueName}`}
+                      >
+                        {formatVenuePrice(q.lastPrice)}
+                      </a>
+                    ) : (
+                      <span className="text-slate-400 font-normal">Unavailable</span>
+                    )}
+                  </td>
+                  <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-600 dark:text-slate-300 hidden md:table-cell">
+                    {q.bidPrice && q.askPrice
+                      ? `${formatVenuePrice(q.bidPrice)} / ${formatVenuePrice(q.askPrice)}`
+                      : '—'}
+                  </td>
+                  <td
+                    className={`py-2.5 px-4 text-right font-mono tabular-nums font-semibold ${
+                      q.change24hPct === null
+                        ? 'text-slate-400'
+                        : isUp
+                        ? 'text-teal-600 dark:text-[#14B8A6]'
+                        : 'text-rose-600 dark:text-[#EF4444]'
+                    }`}
+                  >
+                    {q.change24hPct !== null ? formatPercent(q.change24hPct) : '—'}
+                  </td>
+                  <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-700 dark:text-slate-300 hidden sm:table-cell">
+                    {q.quoteVolume24hUsd ? `$${formatCompactNumber(q.quoteVolume24hUsd)}` : '—'}
+                  </td>
+                  <td className="py-2.5 px-4">
+                    <span
+                      title={q.errorDetail || `Fetched at ${new Date(q.updatedAt).toLocaleTimeString()}`}
+                      className={`font-mono font-medium capitalize ${
+                        q.status === 'live'
+                          ? 'text-teal-600 dark:text-[#14B8A6]'
+                          : q.status === 'cached'
+                          ? 'text-sky-600 dark:text-[#38BDF8]'
+                          : 'text-amber-600 dark:text-[#F59E0B]'
+                      }`}
+                    >
+                      {q.status}
+                    </span>
+                  </td>
+                  <td className="py-2.5 px-4 text-right">
+                    <div className="inline-flex items-center justify-end gap-1.5">
+                      {isTerminalVenue && (q.venueId === 'binance' ? onOpenBinanceModule : onOpenVenueTerminal) && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (q.venueId === 'binance') {
+                              onOpenBinanceModule?.(`${selectedAsset}USDT`);
+                            } else if (
+                              q.venueId === 'coinbase' ||
+                              q.venueId === 'kraken' ||
+                              q.venueId === 'bybit'
+                            ) {
+                              onOpenVenueTerminal?.(q.venueId, selectedAsset);
+                            }
+                          }}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[#0052FF]/10 hover:bg-[#0052FF] text-[#0052FF] dark:text-[#38BDF8] hover:text-white border border-[#0052FF]/30 text-[11px] font-semibold whitespace-nowrap transition-colors"
+                        >
+                          <CandlestickChart className="w-3 h-3" />
+                          <span>Chart</span>
+                        </button>
+                      )}
+                      <a
+                        href={safeUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => openExternalUrl(e, safeUrl)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-[11px] font-semibold text-[#0052FF] dark:text-[#38BDF8] whitespace-nowrap"
+                      >
+                        <span>Trade on {q.venueName}</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+
+            {!matrix && (
+              <tr>
+                <td colSpan={8} className="py-8 text-center text-xs text-slate-500 dark:text-slate-400">
+                  Fetching live Spot quotes from Binance, Coinbase, Kraken, OKX, Crypto.com &amp; Bybit...
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+};

@@ -7,13 +7,16 @@ import {
   Star,
 } from 'lucide-react';
 import { CHAIN_CONFIGS } from '../../data/chains';
-import type { ChainKey, EvidenceStatus, ProjectProfile } from '../../types';
+import type { ChainKey, CoinMarketItem, EvidenceStatus, ProjectProfile } from '../../types';
+import { formatPercent, formatUsd } from '../../utils/format';
 import { openExternalUrl, sanitizeExternalUrl } from '../../utils/links';
-import { EvidenceBadge } from '../EvidenceBadge';
+import { DataProvenanceBadge } from '../DataProvenanceBadge';
+import { EvidenceBadge, normalizeEvidenceStatus } from '../EvidenceBadge';
 import { PaginationBar } from '../PaginationBar';
 
 interface ProjectsDirectoryProps {
   projects: ProjectProfile[];
+  coins?: CoinMarketItem[];
   globalSelectedChain: ChainKey;
   onSelectProject: (project: ProjectProfile) => void;
   onOpenSubmitCorrection: () => void;
@@ -21,6 +24,7 @@ interface ProjectsDirectoryProps {
 
 export const ProjectsDirectory: React.FC<ProjectsDirectoryProps> = ({
   projects,
+  coins = [],
   globalSelectedChain,
   onSelectProject,
   onOpenSubmitCorrection,
@@ -31,6 +35,18 @@ export const ProjectsDirectory: React.FC<ProjectsDirectoryProps> = ({
   const [scopeToChain, setScopeToChain] = useState(false);
   const [page, setPage] = useState(1);
   const pageSize = 12;
+
+  const coinLookup = useMemo(() => {
+    const bySymbol = new Map<string, CoinMarketItem>();
+    const byName = new Map<string, CoinMarketItem>();
+    for (const c of coins) {
+      const sym = c.symbol.trim().toLowerCase();
+      const name = c.name.trim().toLowerCase();
+      if (sym && !bySymbol.has(sym)) bySymbol.set(sym, c);
+      if (name && !byName.has(name)) byName.set(name, c);
+    }
+    return { bySymbol, byName };
+  }, [coins]);
 
   const categories = useMemo(() => {
     const set = new Set<string>();
@@ -51,7 +67,7 @@ export const ProjectsDirectory: React.FC<ProjectsDirectoryProps> = ({
         if (categoryFilter !== 'All' && !p.category.toLowerCase().includes(categoryFilter.toLowerCase())) {
           return false;
         }
-        if (evidenceFilter !== 'All' && p.primaryEvidenceStatus !== evidenceFilter) {
+        if (evidenceFilter !== 'All' && normalizeEvidenceStatus(p.primaryEvidenceStatus) !== evidenceFilter) {
           return false;
         }
         if (scopeToChain && chainTarget) {
@@ -76,22 +92,44 @@ export const ProjectsDirectory: React.FC<ProjectsDirectoryProps> = ({
     return filtered.slice(start, start + pageSize);
   }, [filtered, page]);
 
+  const matchedLiveCount = useMemo(
+    () =>
+      projects.filter((p) => {
+        const ticker = p.ticker.trim().toLowerCase();
+        const name = p.name.trim().toLowerCase();
+        return Boolean(coinLookup.bySymbol.get(ticker) || coinLookup.byName.get(name));
+      }).length,
+    [projects, coinLookup]
+  );
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-semibold text-slate-900 dark:text-white tracking-tight">
-            Unified Web3 Projects Intelligence Directory
-          </h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-xl font-semibold text-slate-900 dark:text-white tracking-tight">
+              Unified Web3 Projects Intelligence Directory
+            </h2>
+            <DataProvenanceBadge
+              state={matchedLiveCount > 0 ? 'live' : 'cached'}
+              sourceName={
+                matchedLiveCount > 0
+                  ? `Live Coin Prices (${matchedLiveCount}) + Curated Profiles`
+                  : 'Curated Verified Registry'
+              }
+              lastObserved={matchedLiveCount > 0 ? new Date().toISOString() : '2026-12-10'}
+              compact
+            />
+          </div>
           <p className="text-sm text-slate-600 dark:text-slate-400 mt-0.5">
-            Click any project to open its 7-section 360° intelligence profile, funding provenance, audits, tokenomics, and workspace notes.
+            Click any project to open its 360° intelligence profile, live market quote, evidence scorecard, funding provenance, audits, tokenomics, and workspace notes.
           </p>
         </div>
 
         <button
           type="button"
           onClick={onOpenSubmitCorrection}
-          className="self-start lg:self-auto inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#0052FF] hover:bg-blue-600 text-xs font-semibold text-white transition-colors min-h-[38px]"
+          className="self-start lg:self-auto inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#0052FF] hover:bg-blue-600 text-xs font-semibold text-white transition-colors min-h-[38px] whitespace-nowrap"
         >
           <FileEdit className="w-3.5 h-3.5" />
           <span>Submit Project / Correction</span>
@@ -141,10 +179,10 @@ export const ProjectsDirectory: React.FC<ProjectsDirectoryProps> = ({
             className="px-3 py-2 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-[#0052FF]"
           >
             <option value="All">All Evidence Tiers</option>
-            <option value="Official Source">Official Source</option>
-            <option value="Third-Party Verified">Third-Party Verified</option>
-            <option value="Conflicting Data">Conflicting Data</option>
-            <option value="Unverified">Unverified</option>
+            <option value="Verified">Verified</option>
+            <option value="Estimated">Estimated</option>
+            <option value="Disputed">Disputed</option>
+            <option value="Unavailable">Unavailable</option>
           </select>
 
           {globalSelectedChain !== 'all' && (
@@ -174,6 +212,12 @@ export const ProjectsDirectory: React.FC<ProjectsDirectoryProps> = ({
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
         {paged.map((proj) => {
           const safeSite = sanitizeExternalUrl(proj.websiteUrl);
+          const matchedCoin =
+            coinLookup.bySymbol.get(proj.ticker.trim().toLowerCase()) ||
+            coinLookup.byName.get(proj.name.trim().toLowerCase());
+          const delta24h = matchedCoin?.price_change_percentage_24h;
+          const isUp = (delta24h ?? 0) >= 0;
+
           return (
             <div
               key={proj.id}
@@ -208,6 +252,36 @@ export const ProjectsDirectory: React.FC<ProjectsDirectoryProps> = ({
                 <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed line-clamp-2">
                   {proj.tagline}
                 </p>
+
+                {matchedCoin && (
+                  <a
+                    href={`https://www.coingecko.com/en/coins/${matchedCoin.id}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(e) =>
+                      openExternalUrl(e, `https://www.coingecko.com/en/coins/${matchedCoin.id}`)
+                    }
+                    className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-[11px] transition-colors"
+                  >
+                    <span className="text-slate-500 dark:text-slate-400">
+                      Spot <span className="text-[10px]">(CoinGecko)</span>
+                    </span>
+                    <span className="flex items-center gap-2 font-mono tabular-nums font-semibold">
+                      <span className="text-slate-900 dark:text-white">
+                        {formatUsd(matchedCoin.current_price)}
+                      </span>
+                      <span
+                        className={
+                          isUp
+                            ? 'text-emerald-600 dark:text-[#10B981]'
+                            : 'text-rose-600 dark:text-rose-400'
+                        }
+                      >
+                        {formatPercent(delta24h)}
+                      </span>
+                    </span>
+                  </a>
+                )}
 
                 <div className="grid grid-cols-2 gap-2 pt-1 text-[11px]">
                   <div className="p-2 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">

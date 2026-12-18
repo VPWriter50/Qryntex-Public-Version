@@ -9,6 +9,7 @@ import {
   LogOut,
   Moon,
   Search,
+  Share2,
   Sun,
   UserCircle2,
   Wallet,
@@ -49,10 +50,12 @@ interface HeaderProps {
   onOpenSponsorModal: () => void;
   onOpenCommandPalette: () => void;
   onOpenWatchlist: () => void;
+  onOpenShareModal: () => void;
 }
 
 const MODULE_TITLES: Record<ModuleId, string> = {
   market: 'Multi-Chain Market & Pulse',
+  binance: 'Binance Markets Intelligence',
   projects: 'Unified Projects Intelligence',
   ecosystems: 'Ecosystems & Chains Hub',
   defi: 'Multi-Chain DeFi, Yields & RWA',
@@ -91,6 +94,7 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenSponsorModal,
   onOpenCommandPalette,
   onOpenWatchlist,
+  onOpenShareModal,
 }) => {
   const [bannerDismissed, setBannerDismissed] = useState(false);
   const [walletMenuOpen, setWalletMenuOpen] = useState(false);
@@ -186,6 +190,18 @@ export const Header: React.FC<HeaderProps> = ({
           >
             <Bookmark className="w-3.5 h-3.5 text-[#F59E0B] shrink-0" />
             <span className="hidden 2xl:inline">Watchlist</span>
+          </button>
+
+          {/* Share & Launch Distribution Kit */}
+          <button
+            type="button"
+            onClick={onOpenShareModal}
+            className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg bg-slate-50 dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-medium text-slate-700 dark:text-slate-200 transition-colors min-h-[38px]"
+            title="Share deep link & growth kit"
+            aria-label="Share deep link"
+          >
+            <Share2 className="w-3.5 h-3.5 text-[#0052FF] dark:text-[#38BDF8] shrink-0" />
+            <span className="hidden 2xl:inline">Share</span>
           </button>
 
           {/* 1-Click Light / Dark Mode Toggle */}
@@ -322,7 +338,11 @@ export const Header: React.FC<HeaderProps> = ({
                 className="flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-50 dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] hover:border-slate-400 dark:hover:border-slate-600 text-xs font-medium text-slate-900 dark:text-slate-100 transition-colors min-h-[38px] whitespace-nowrap"
               >
                 <span className="hidden sm:inline font-mono tabular-nums text-slate-700 dark:text-slate-200">
-                  {formatNumber(wallet.ethBalance ?? 0, 4)} ETH
+                  {wallet.isDemo
+                    ? `Sample ${formatNumber(wallet.ethBalance ?? 0, 4)} ETH`
+                    : wallet.ethBalance !== null
+                    ? `${formatNumber(wallet.ethBalance, 4)} ETH`
+                    : 'Balance Unavailable'}
                 </span>
                 <span className="hidden sm:inline text-slate-300 dark:text-slate-600" aria-hidden="true">·</span>
                 <span className="font-mono tabular-nums text-slate-900 dark:text-white">

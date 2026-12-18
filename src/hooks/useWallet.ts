@@ -216,6 +216,26 @@ export function useWallet() {
     [getActiveProvider, wallet.address, wallet.isDemo]
   );
 
+  const signAdminChallenge = useCallback(
+    async (message: string): Promise<string> => {
+      const provider = getActiveProvider();
+      if (wallet.isDemo || !wallet.address || !provider) {
+        throw new Error(
+          'A real browser EVM wallet connection is required for cryptographic admin verification.'
+        );
+      }
+      const signature = (await provider.request({
+        method: 'personal_sign',
+        params: [message, wallet.address],
+      })) as string;
+      if (typeof signature !== 'string' || !/^0x[0-9a-fA-F]{130}$/.test(signature.trim())) {
+        throw new Error('Invalid EIP-191 cryptographic signature returned by wallet.');
+      }
+      return signature.trim();
+    },
+    [getActiveProvider, wallet.address, wallet.isDemo]
+  );
+
   useEffect(() => {
     const provider = getActiveProvider();
     if (!provider?.on) return;
@@ -255,6 +275,7 @@ export function useWallet() {
     disconnectWallet,
     switchToBase,
     signProofMessage,
+    signAdminChallenge,
     refreshBalance,
   };
 }

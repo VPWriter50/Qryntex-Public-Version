@@ -1,9 +1,11 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  Activity,
   BarChart2,
   Bookmark,
   ExternalLink,
   Layers,
+  RefreshCw,
   Rocket,
   Search,
   Star,
@@ -15,10 +17,20 @@ import type {
   ChainKey,
   IdoSaleItem,
   LaunchpadPlatformItem,
+  LaunchpadSpotBenchmark,
   ProjectProfile,
 } from '../../types';
+import {
+  fetchBinanceLaunchpadBenchmarks,
+  fetchLiveLaunchpadEcosystemTokens,
+  fetchLiveTokenLaunchNotices,
+  type LiveLaunchpadToken,
+  type LiveTokenLaunchNotice,
+} from '../../services/api';
+import { formatPercent, formatTimeAgo, formatUsd } from '../../utils/format';
 import { openExternalUrl, sanitizeExternalUrl } from '../../utils/links';
 import { loadWatchedSales, saveWatchedSales } from '../../utils/storage';
+import { DataProvenanceBadge } from '../DataProvenanceBadge';
 
 interface LaunchpadsTrackerProps {
   globalSelectedChain: ChainKey;
@@ -29,7 +41,7 @@ interface LaunchpadsTrackerProps {
   onSelectProject?: (project: ProjectProfile) => void;
 }
 
-type LaunchpadSubTab = 'platforms' | 'sales';
+type LaunchpadSubTab = 'platforms' | 'sales' | 'ecosystem';
 
 const PLATFORM_CATEGORIES = [
   'All',
@@ -48,6 +60,32 @@ export const LaunchpadsTracker: React.FC<LaunchpadsTrackerProps> = ({
   onSelectProject,
 }) => {
   const [subTab, setSubTab] = useState<LaunchpadSubTab>('platforms');
+  const [benchmarks, setBenchmarks] = useState<LaunchpadSpotBenchmark[]>([]);
+  const [ecosystemCoins, setEcosystemCoins] = useState<LiveLaunchpadToken[]>([]);
+  const [launchNotices, setLaunchNotices] = useState<LiveTokenLaunchNotice[]>([]);
+  const [benchmarksLive, setBenchmarksLive] = useState(false);
+  const [benchmarksLoading, setBenchmarksLoading] = useState(false);
+
+  const loadBenchmarks = useCallback(async () => {
+    setBenchmarksLoading(true);
+    try {
+      const [bncRes, ecoRes, noticeRes] = await Promise.all([
+        fetchBinanceLaunchpadBenchmarks(),
+        fetchLiveLaunchpadEcosystemTokens(),
+        fetchLiveTokenLaunchNotices(),
+      ]);
+      if (bncRes.data.length > 0) setBenchmarks(bncRes.data);
+      if (ecoRes.data.length > 0) setEcosystemCoins(ecoRes.data);
+      if (noticeRes.data.length > 0) setLaunchNotices(noticeRes.data);
+      setBenchmarksLive(bncRes.isLive || ecoRes.isLive || noticeRes.isLive);
+    } finally {
+      setBenchmarksLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadBenchmarks();
+  }, [loadBenchmarks]);
 
   const [platformCategory, setPlatformCategory] =
     useState<(typeof PLATFORM_CATEGORIES)[number]>('All');
@@ -136,20 +174,51 @@ export const LaunchpadsTracker: React.FC<LaunchpadsTrackerProps> = ({
     setSubTab('sales');
   };
 
+  const liveSpotByTicker = useMemo(() => {
+    const map = new Map<string, { price: number; change24h: number; url: string }>();
+    ecosystemCoins.forEach((c) => {
+      map.set(c.symbol.toUpperCase(), {
+        price: c.currentPrice,
+        change24h: c.change24hPct,
+        url: c.officialUrl,
+      });
+    });
+    benchmarks.forEach((b) => {
+      map.set(b.baseAsset.toUpperCase(), {
+        price: b.lastPrice,
+        change24h: b.priceChangePercent,
+        url: b.tradeUrl,
+      });
+    });
+    return map;
+  }, [ecosystemCoins, benchmarks]);
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-semibold text-slate-900 dark:text-white tracking-tight">
-            Launchpads &amp; IDO / ICO / IEO Hub
-          </h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-xl font-semibold text-slate-900 dark:text-white tracking-tight">
+              Launchpads &amp; IDO / ICO / IEO Hub
+            </h2>
+            <DataProvenanceBadge
+              state={benchmarksLive ? 'live' : 'cached'}
+              sourceName={
+                benchmarksLive
+                  ? 'CoinGecko Launchpad API + Binance + Bybit'
+                  : 'Curated Verified Registry'
+              }
+              lastObserved={benchmarksLive ? new Date().toISOString() : '2026-12-10'}
+              compact
+            />
+          </div>
           <p className="text-sm text-slate-600 dark:text-slate-400 mt-0.5">
-            Compare {launchpadPlatforms.length} leading launchpad platforms and track {idoSales.length} active, upcoming &amp; completed token sales with CryptoRank benchmarks.
+            Live launchpad tokens, exchange Launchpool/TGE announcements, {launchpadPlatforms.length} launchpad platforms, and {idoSales.length} token sales.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 text-xs">
-          <div className="flex items-center gap-1 p-1 rounded-lg bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B]">
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-1 p-1 rounded-lg bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B]">
             <button
               type="button"
               onClick={() => setSubTab('platforms')}
@@ -160,7 +229,19 @@ export const LaunchpadsTracker: React.FC<LaunchpadsTrackerProps> = ({
               }`}
             >
               <Layers className="w-3.5 h-3.5" />
-              <span>Launchpad Platforms ({launchpadPlatforms.length})</span>
+              <span>Launchpads ({launchpadPlatforms.length})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setSubTab('ecosystem')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
+                subTab === 'ecosystem'
+                  ? 'bg-[#0052FF] text-white'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+              }`}
+            >
+              <Activity className="w-3.5 h-3.5" />
+              <span>Live Tokens &amp; TGEs ({ecosystemCoins.length})</span>
             </button>
             <button
               type="button"
@@ -172,9 +253,19 @@ export const LaunchpadsTracker: React.FC<LaunchpadsTrackerProps> = ({
               }`}
             >
               <Rocket className="w-3.5 h-3.5" />
-              <span>Active &amp; Upcoming Sales ({idoSales.length})</span>
+              <span>IDO / ICO / IEO Sales ({idoSales.length})</span>
             </button>
           </div>
+
+          <button
+            type="button"
+            onClick={() => void loadBenchmarks()}
+            disabled={benchmarksLoading}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap disabled:opacity-60"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${benchmarksLoading ? 'animate-spin' : ''}`} />
+            <span>Sync Live</span>
+          </button>
 
           <div className="hidden sm:flex items-center gap-2 font-mono tabular-nums">
             <div className="px-3 py-2 rounded-lg bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B]">
@@ -192,6 +283,102 @@ export const LaunchpadsTracker: React.FC<LaunchpadsTrackerProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Live Binance Launchpool & Launchpad Post-TGE Spot Benchmarks */}
+      {benchmarks.length > 0 && (
+        <section className="p-4 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Activity className="w-4 h-4 text-[#0052FF] dark:text-[#38BDF8]" />
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                Live Launchpad &amp; Launchpool Token Spot Benchmarks
+              </h3>
+            </div>
+            <span className="text-[11px] font-mono text-teal-600 dark:text-[#14B8A6]">
+              Live · Binance Spot API ({benchmarks.length} Tokens)
+            </span>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 gap-2.5">
+            {benchmarks.slice(0, 12).map((b) => {
+              const isUp = b.priceChangePercent >= 0;
+              const safeTradeUrl = sanitizeExternalUrl(b.tradeUrl);
+              return (
+                <a
+                  key={b.symbol}
+                  href={safeTradeUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(e) => openExternalUrl(e, safeTradeUrl)}
+                  className="p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] transition-colors flex flex-col justify-between gap-1 group"
+                >
+                  <div className="flex items-center justify-between gap-1.5">
+                    <span className="text-xs font-mono font-bold text-slate-900 dark:text-white group-hover:text-[#0052FF] dark:group-hover:text-[#38BDF8]">
+                      {b.baseAsset}/USDT
+                    </span>
+                    <span
+                      className={`text-[11px] font-mono font-semibold tabular-nums ${
+                        isUp ? 'text-teal-600 dark:text-[#14B8A6]' : 'text-rose-600 dark:text-[#EF4444]'
+                      }`}
+                    >
+                      {formatPercent(b.priceChangePercent)}
+                    </span>
+                  </div>
+                  <div className="text-sm font-mono font-bold tabular-nums text-slate-900 dark:text-white">
+                    {formatUsd(b.lastPrice)}
+                  </div>
+                  <div className="text-[10px] font-mono text-slate-500 dark:text-slate-400 tabular-nums">
+                    24h Vol {formatUsd(b.quoteVolume, true)}
+                  </div>
+                </a>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* Live Exchange Token Launch & Launchpool Notices (Binance CMS & Bybit v5) */}
+      {launchNotices.length > 0 && (
+        <section className="p-4 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Rocket className="w-4 h-4 text-[#0052FF] dark:text-[#38BDF8]" />
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                Live Exchange Listings, Launchpools &amp; TGE Feeds
+              </h3>
+            </div>
+            <span className="text-[11px] font-mono text-teal-600 dark:text-[#14B8A6]">
+              Live · Binance CMS &amp; Bybit Announcements API ({launchNotices.length} Releases)
+            </span>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
+            {launchNotices.slice(0, 9).map((n) => {
+              const safeUrl = sanitizeExternalUrl(n.url);
+              return (
+                <a
+                  key={n.id}
+                  href={safeUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(e) => openExternalUrl(e, safeUrl)}
+                  className="p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] transition-colors flex flex-col justify-between gap-1.5 group"
+                >
+                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                    <span className="font-semibold text-[#0052FF] dark:text-[#38BDF8]">
+                      {n.venueName} · {n.categoryLabel}
+                    </span>
+                    <span className="font-mono text-slate-400">
+                      {formatTimeAgo(n.publishedAt)}
+                    </span>
+                  </div>
+                  <div className="text-xs font-medium text-slate-900 dark:text-slate-100 group-hover:text-[#0052FF] dark:group-hover:text-[#38BDF8] line-clamp-2">
+                    {n.title}
+                  </div>
+                </a>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* SUB-TAB 1: LAUNCHPAD PLATFORMS DIRECTORY */}
       {subTab === 'platforms' && (
@@ -380,6 +567,111 @@ export const LaunchpadsTracker: React.FC<LaunchpadsTrackerProps> = ({
         </div>
       )}
 
+      {/* SUB-TAB 2: LIVE COINGECKO LAUNCHPAD ECOSYSTEM TOKENS */}
+      {subTab === 'ecosystem' && (
+        <section className="rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] overflow-hidden shadow-sm dark:shadow-none">
+          <div className="p-4 border-b border-slate-200 dark:border-[#1E293B] flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                Live Launchpad Ecosystem Tokens · CoinGecko Market Category
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Real-time prices, 24h performance, market caps, and liquidity for top launchpad ecosystem tokens.
+              </p>
+            </div>
+            <span className="text-[11px] font-mono text-teal-600 dark:text-[#14B8A6]">
+              Live · CoinGecko /coins/markets (category=launchpad)
+            </span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-slate-200 dark:border-[#1E293B] text-xs font-medium text-slate-500 dark:text-slate-400 bg-slate-50/70 dark:bg-transparent">
+                  <th className="py-3 px-4">#</th>
+                  <th className="py-3 px-4">Launchpad Token</th>
+                  <th className="py-3 px-4 text-right">Spot Price</th>
+                  <th className="py-3 px-4 text-right">24h %</th>
+                  <th className="py-3 px-4 text-right">Market Cap</th>
+                  <th className="py-3 px-4 text-right hidden sm:table-cell">24h Volume</th>
+                  <th className="py-3 px-4 text-right">Official Page</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200 dark:divide-[#1E293B] text-xs">
+                {ecosystemCoins.map((c, idx) => {
+                  const safeUrl = sanitizeExternalUrl(c.officialUrl);
+                  const isUp = c.change24hPct >= 0;
+                  return (
+                    <tr
+                      key={c.id}
+                      className="hover:bg-slate-50 dark:hover:bg-[#1E293B]/40 transition-colors h-12"
+                    >
+                      <td className="py-2.5 px-4 font-mono tabular-nums text-slate-500">
+                        {c.marketCapRank || idx + 1}
+                      </td>
+                      <td className="py-2.5 px-4">
+                        <div className="flex items-center gap-2">
+                          {c.image && (
+                            <img
+                              src={c.image}
+                              alt={c.name}
+                              referrerPolicy="no-referrer"
+                              className="w-5 h-5 rounded-full bg-slate-100 dark:bg-[#1E293B]"
+                            />
+                          )}
+                          <span className="font-semibold text-slate-900 dark:text-white">
+                            {c.name}
+                          </span>
+                          <span className="font-mono text-slate-400">{c.symbol}</span>
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-4 text-right font-mono tabular-nums font-semibold text-slate-900 dark:text-white">
+                        {formatUsd(c.currentPrice)}
+                      </td>
+                      <td
+                        className={`py-2.5 px-4 text-right font-mono tabular-nums font-semibold ${
+                          isUp
+                            ? 'text-emerald-600 dark:text-[#10B981]'
+                            : 'text-rose-600 dark:text-[#EF4444]'
+                        }`}
+                      >
+                        {formatPercent(c.change24hPct)}
+                      </td>
+                      <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-800 dark:text-slate-200">
+                        {formatUsd(c.marketCap, true)}
+                      </td>
+                      <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-600 dark:text-slate-300 hidden sm:table-cell">
+                        {formatUsd(c.volume24h, true)}
+                      </td>
+                      <td className="py-2.5 px-4 text-right">
+                        <a
+                          href={safeUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => openExternalUrl(e, safeUrl)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-[11px] font-medium text-[#0052FF] dark:text-[#38BDF8]"
+                        >
+                          <span>CoinGecko</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                      </td>
+                    </tr>
+                  );
+                })}
+                {ecosystemCoins.length === 0 && (
+                  <tr>
+                    <td colSpan={7} className="py-8 text-center text-slate-500 dark:text-slate-400">
+                      {benchmarksLoading
+                        ? 'Fetching live CoinGecko Launchpad tokens...'
+                        : 'Click Sync Live to refresh CoinGecko launchpad ecosystem tokens.'}
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
       {/* SUB-TAB 2: ACTIVE & UPCOMING TOKEN SALES */}
       {subTab === 'sales' && (
         <div className="space-y-5">
@@ -543,7 +835,16 @@ export const LaunchpadsTracker: React.FC<LaunchpadsTrackerProps> = ({
                           {sale.chain}
                         </td>
                         <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-900 dark:text-white font-medium">
-                          {sale.tokenPrice}
+                          <div>{sale.tokenPrice}</div>
+                          {(() => {
+                            const liveSpot = liveSpotByTicker.get(sale.ticker.toUpperCase());
+                            if (!liveSpot) return null;
+                            return (
+                              <div className="text-[10px] text-teal-600 dark:text-[#14B8A6]">
+                                Live Spot: {formatUsd(liveSpot.price)} ({formatPercent(liveSpot.change24h)})
+                              </div>
+                            );
+                          })()}
                         </td>
                         <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-700 dark:text-slate-200">
                           {sale.fundraisingGoal}

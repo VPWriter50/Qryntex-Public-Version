@@ -2,7 +2,10 @@ import React, { useEffect, useState } from 'react';
 import {
   Bookmark,
   Calendar,
+  Check,
   Coins,
+  Copy,
+  Download,
   ExternalLink,
   Rocket,
   Sparkles,
@@ -12,6 +15,7 @@ import {
 } from 'lucide-react';
 import type { MasterConfig, ModuleId, SpecificChainKey } from '../types';
 import { formatUsd, shortenAddress } from '../utils/format';
+import { copyTextToClipboard } from '../utils/share';
 import {
   loadAirdropChecklists,
   loadBookmarkedEvents,
@@ -50,6 +54,7 @@ export const WatchlistDrawer: React.FC<WatchlistDrawerProps> = ({
   const [grantIds, setGrantIds] = useState<string[]>([]);
   const [eventIds, setEventIds] = useState<string[]>([]);
   const [airdropChecklists, setAirdropChecklists] = useState<Record<string, string[]>>({});
+  const [copiedSummary, setCopiedSummary] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -78,6 +83,43 @@ export const WatchlistDrawer: React.FC<WatchlistDrawerProps> = ({
     bookmarkedGrants.length +
     bookmarkedEvents.length +
     activeAirdrops.length;
+
+  const handleCopySummary = async () => {
+    const lines = [
+      'Qryntex Research Watchlist Summary',
+      ...wallets.map((w) => `- Wallet: ${w.label} (${w.chain.toUpperCase()} · ${w.address})`),
+      ...watchedSales.map((s) => `- Token Sale: ${s.projectName} ($${s.ticker}) via ${s.launchpad}`),
+      ...watchedUnlocks.map((u) => `- Unlock: ${u.name} (${u.token}) on ${u.unlockDate}`),
+      ...bookmarkedGrants.map((g) => `- Grant: ${g.program} (${g.poolSize})`),
+      ...bookmarkedEvents.map((e) => `- Event: ${e.name} (${e.dateRange})`),
+    ];
+    const ok = await copyTextToClipboard(lines.join('\n'));
+    if (ok) {
+      setCopiedSummary(true);
+      window.setTimeout(() => setCopiedSummary(false), 1800);
+    }
+  };
+
+  const handleExportJson = () => {
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      wallets,
+      watchedSales: watchedSales.map((s) => ({ id: s.id, projectName: s.projectName, ticker: s.ticker })),
+      watchedUnlocks: watchedUnlocks.map((u) => ({ id: u.id, name: u.name, token: u.token })),
+      bookmarkedGrants: bookmarkedGrants.map((g) => ({ id: g.id, program: g.program })),
+      bookmarkedEvents: bookmarkedEvents.map((e) => ({ id: e.id, name: e.name })),
+      airdropChecklists,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `qryntex-watchlist-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
 
   return (
     <div
@@ -363,6 +405,36 @@ export const WatchlistDrawer: React.FC<WatchlistDrawerProps> = ({
             </section>
           )}
         </div>
+
+        {totalCount > 0 && (
+          <div className="px-5 py-3 border-t border-slate-200 dark:border-[#1E293B] bg-slate-50 dark:bg-[#070B12] flex items-center justify-between gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleCopySummary}
+              className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-medium text-slate-800 dark:text-slate-200"
+            >
+              {copiedSummary ? (
+                <>
+                  <Check className="w-3.5 h-3.5 text-[#10B981]" />
+                  <span>Copied Summary</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-3.5 h-3.5 text-[#0052FF]" />
+                  <span>Copy Summary</span>
+                </>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={handleExportJson}
+              className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-[#0052FF] hover:bg-blue-600 text-xs font-semibold text-white"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Export JSON</span>
+            </button>
+          </div>
+        )}
       </aside>
     </div>
   );

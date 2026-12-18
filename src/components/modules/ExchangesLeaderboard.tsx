@@ -1,15 +1,26 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeftRight,
+  CandlestickChart,
   CreditCard,
   ExternalLink,
   RefreshCw,
   Search,
   ShieldCheck,
 } from 'lucide-react';
-import type { CexExchangeItem, DexOverviewItem } from '../../types';
+import {
+  fetchDerivativesExchanges,
+  getModuleProvenance,
+} from '../../services/api';
+import { EXCHANGE_VENUE_REGISTRY } from '../../services/multiExchange';
+import type {
+  CexExchangeItem,
+  DerivativesExchangeItem,
+  DexOverviewItem,
+} from '../../types';
 import { formatNumber, formatUsd } from '../../utils/format';
 import { openExternalUrl, sanitizeExternalUrl } from '../../utils/links';
+import { DataProvenanceBadge } from '../DataProvenanceBadge';
 import { PaginationBar } from '../PaginationBar';
 
 interface ExchangesLeaderboardProps {
@@ -20,6 +31,8 @@ interface ExchangesLeaderboardProps {
   fiatOnRampUrl: string;
   isLoading: boolean;
   onRefresh: () => void;
+  onOpenBinanceModule?: () => void;
+  onOpenSourcesPage?: () => void;
 }
 
 const PAGE_SIZE = 20;
@@ -32,14 +45,31 @@ export const ExchangesLeaderboard: React.FC<ExchangesLeaderboardProps> = ({
   fiatOnRampUrl,
   isLoading,
   onRefresh,
+  onOpenBinanceModule,
+  onOpenSourcesPage,
 }) => {
-  const [venueMode, setVenueMode] = useState<'cex' | 'dex'>('cex');
+  const [venueMode, setVenueMode] = useState<'cex' | 'dex' | 'derivatives'>('cex');
+  const [derivatives, setDerivatives] = useState<DerivativesExchangeItem[]>([]);
+  const [derivativesLoading, setDerivativesLoading] = useState(false);
+  const [derivativesError, setDerivativesError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [page, setPage] = useState(1);
 
   useEffect(() => {
     setPage(1);
   }, [venueMode, searchQuery]);
+
+  useEffect(() => {
+    if (venueMode === 'derivatives' && derivatives.length === 0 && !derivativesLoading) {
+      setDerivativesLoading(true);
+      setDerivativesError(null);
+      void fetchDerivativesExchanges().then((res) => {
+        setDerivatives(res.data);
+        if (!res.isLive && res.error) setDerivativesError(res.error);
+        setDerivativesLoading(false);
+      });
+    }
+  }, [venueMode, derivatives.length, derivativesLoading]);
 
   const filteredCex = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -71,6 +101,21 @@ export const ExchangesLeaderboard: React.FC<ExchangesLeaderboardProps> = ({
     return filteredDex.slice(start, start + PAGE_SIZE);
   }, [filteredDex, page]);
 
+  const filteredDerivatives = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return derivatives;
+    return derivatives.filter(
+      (d) =>
+        d.name.toLowerCase().includes(q) ||
+        (d.country || '').toLowerCase().includes(q)
+    );
+  }, [derivatives, searchQuery]);
+
+  const pagedDerivatives = useMemo(() => {
+    const start = (page - 1) * PAGE_SIZE;
+    return filteredDerivatives.slice(start, start + PAGE_SIZE);
+  }, [filteredDerivatives, page]);
+
   const effectiveBtcPrice = btcPriceUsd > 0 ? btcPriceUsd : 96400;
   const safeOnRampUrl = sanitizeExternalUrl(fiatOnRampUrl);
 
@@ -78,11 +123,27 @@ export const ExchangesLeaderboard: React.FC<ExchangesLeaderboardProps> = ({
     <div className="space-y-6">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-semibold text-slate-900 dark:text-white tracking-tight">
-            Crypto Exchanges Leaderboard (CEX &amp; DEX)
-          </h2>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h2 className="text-xl font-semibold text-slate-900 dark:text-white tracking-tight">
+              Crypto Exchanges Leaderboard (Spot, DEX &amp; Derivatives)
+            </h2>
+            <DataProvenanceBadge
+              provenance={getModuleProvenance(
+                venueMode === 'cex'
+                  ? ['src-coingecko-exchanges']
+                  : venueMode === 'derivatives'
+                  ? ['src-coingecko-derivatives']
+                  : ['src-defillama-dex'],
+                venueMode === 'cex'
+                  ? 'CoinGecko Exchanges'
+                  : venueMode === 'derivatives'
+                  ? 'CoinGecko Derivatives'
+                  : 'DefiLlama DEXs'
+              )}
+            />
+          </div>
           <p className="text-sm text-slate-600 dark:text-slate-400 mt-0.5">
-            Compare top {cexExchanges.length} centralized exchanges against {dexOverview.length} decentralized on-chain DEX protocols.
+            Compare top {cexExchanges.length} Spot CEXs, {dexOverview.length} DEX protocols, and global Perpetual/Derivatives venues with direct official links.
           </p>
         </div>
 
@@ -97,7 +158,18 @@ export const ExchangesLeaderboard: React.FC<ExchangesLeaderboardProps> = ({
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
               }`}
             >
-              Centralized ({cexExchanges.length})
+              Spot CEX ({cexExchanges.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setVenueMode('derivatives')}
+              className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
+                venueMode === 'derivatives'
+                  ? 'bg-[#0052FF] text-white'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+              }`}
+            >
+              Derivatives ({derivatives.length || '25'})
             </button>
             <button
               type="button"
@@ -108,7 +180,7 @@ export const ExchangesLeaderboard: React.FC<ExchangesLeaderboardProps> = ({
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
               }`}
             >
-              Decentralized ({dexOverview.length})
+              DEX Protocols ({dexOverview.length})
             </button>
           </div>
 
@@ -129,6 +201,8 @@ export const ExchangesLeaderboard: React.FC<ExchangesLeaderboardProps> = ({
         <div className="text-xs text-slate-500 dark:text-slate-400">
           {venueMode === 'cex'
             ? 'Live rankings via CoinGecko Public Exchanges API · Trust Score rated 1–10'
+            : venueMode === 'derivatives'
+            ? 'Live open interest & 24h futures/perps volume via CoinGecko Public Derivatives API'
             : 'Live 24h on-chain volume rankings via DefiLlama DEX Overview API'}
         </div>
         <div className="relative w-full sm:w-64">
@@ -138,10 +212,58 @@ export const ExchangesLeaderboard: React.FC<ExchangesLeaderboardProps> = ({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={
-              venueMode === 'cex' ? 'Search exchange or country...' : 'Search DEX or chain...'
+              venueMode === 'dex' ? 'Search DEX or chain...' : 'Search exchange or country...'
             }
             className="w-full pl-8 pr-3 py-2 rounded-lg bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#0052FF]"
           />
+        </div>
+      </div>
+
+      {/* Live Public API Exchange Portals Strip */}
+      <div className="p-4 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] flex flex-col lg:flex-row lg:items-center justify-between gap-3 shadow-sm dark:shadow-none">
+        <div className="space-y-1">
+          <div className="text-xs font-semibold text-slate-900 dark:text-white">
+            Direct Public Spot Venue Terminals &amp; Official Portals
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {Object.values(EXCHANGE_VENUE_REGISTRY).map((v) => {
+              const safeHome = sanitizeExternalUrl(v.officialHomeUrl);
+              return (
+                <a
+                  key={v.id}
+                  href={safeHome}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(e) => openExternalUrl(e, safeHome)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-[11px] font-medium text-slate-700 dark:text-slate-200"
+                >
+                  <span>{v.name}</span>
+                  <ExternalLink className="w-3 h-3 text-[#0052FF] dark:text-[#38BDF8]" />
+                </a>
+              );
+            })}
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {onOpenBinanceModule && (
+            <button
+              type="button"
+              onClick={onOpenBinanceModule}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#0052FF] hover:bg-blue-600 text-xs font-semibold text-white whitespace-nowrap"
+            >
+              <CandlestickChart className="w-3.5 h-3.5" />
+              <span>Binance Live Order Book &amp; Charts</span>
+            </button>
+          )}
+          {onOpenSourcesPage && (
+            <button
+              type="button"
+              onClick={onOpenSourcesPage}
+              className="px-3 py-2 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap"
+            >
+              View API Credits
+            </button>
+          )}
         </div>
       </div>
 
@@ -221,9 +343,15 @@ export const ExchangesLeaderboard: React.FC<ExchangesLeaderboardProps> = ({
                               {ex.name.slice(0, 1)}
                             </div>
                           )}
-                          <span className="font-semibold text-slate-900 dark:text-white">
+                          <a
+                            href={tradeUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) => openExternalUrl(e, tradeUrl)}
+                            className="font-semibold text-slate-900 dark:text-white hover:text-[#0052FF] dark:hover:text-[#38BDF8] hover:underline"
+                          >
                             {ex.name}
-                          </span>
+                          </a>
                         </div>
                       </td>
                       <td className="py-2.5 px-4">
@@ -274,6 +402,105 @@ export const ExchangesLeaderboard: React.FC<ExchangesLeaderboardProps> = ({
             pageSize={PAGE_SIZE}
             onPageChange={setPage}
             itemLabel="exchanges"
+          />
+        </section>
+      ) : venueMode === 'derivatives' ? (
+        <section className="rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] overflow-hidden shadow-sm dark:shadow-none">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-slate-200 dark:border-[#1E293B] text-xs font-medium text-slate-500 dark:text-slate-400 bg-slate-50/70 dark:bg-transparent">
+                  <th className="py-3 px-4">Rank</th>
+                  <th className="py-3 px-4">Derivatives Exchange</th>
+                  <th className="py-3 px-4 text-right">Open Interest (BTC)</th>
+                  <th className="py-3 px-4 text-right">24h Vol (BTC)</th>
+                  <th className="py-3 px-4 text-right">Perps / Futures</th>
+                  <th className="py-3 px-4 hidden sm:table-cell">Jurisdiction</th>
+                  <th className="py-3 px-4 text-right">Official Portal</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200 dark:divide-[#1E293B] text-sm">
+                {pagedDerivatives.map((d, idx) => {
+                  const safeDerivUrl = sanitizeExternalUrl(d.url);
+                  const volBtc = Number(d.trade_volume_24h_btc || 0);
+                  return (
+                    <tr
+                      key={`${d.id}-${idx}`}
+                      className="hover:bg-slate-50 dark:hover:bg-[#1E293B]/40 transition-colors h-12"
+                    >
+                      <td className="py-2.5 px-4 font-mono tabular-nums text-xs text-slate-500 dark:text-slate-400">
+                        #{(page - 1) * PAGE_SIZE + idx + 1}
+                      </td>
+                      <td className="py-2.5 px-4">
+                        <div className="flex items-center gap-2.5">
+                          {d.image ? (
+                            <img
+                              src={d.image}
+                              alt={d.name}
+                              referrerPolicy="no-referrer"
+                              className="w-5 h-5 rounded-full bg-slate-100 dark:bg-slate-800 shrink-0"
+                            />
+                          ) : null}
+                          <a
+                            href={safeDerivUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) => openExternalUrl(e, safeDerivUrl)}
+                            className="font-semibold text-slate-900 dark:text-white hover:text-[#0052FF] dark:hover:text-[#38BDF8] hover:underline"
+                          >
+                            {d.name}
+                          </a>
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-4 text-right font-mono tabular-nums text-xs text-slate-900 dark:text-white font-semibold">
+                        {typeof d.open_interest_btc === 'number'
+                          ? `${formatNumber(d.open_interest_btc, 0)} BTC`
+                          : '—'}
+                      </td>
+                      <td className="py-2.5 px-4 text-right font-mono tabular-nums text-xs text-slate-700 dark:text-slate-200">
+                        {Number.isFinite(volBtc) ? `${formatNumber(volBtc, 0)} BTC` : '—'}
+                      </td>
+                      <td className="py-2.5 px-4 text-right font-mono tabular-nums text-xs text-slate-600 dark:text-slate-300">
+                        {d.number_of_perpetual_pairs} / {d.number_of_futures_pairs}
+                      </td>
+                      <td className="py-2.5 px-4 text-xs text-slate-500 dark:text-slate-400 hidden sm:table-cell">
+                        {d.country || 'Global'} · {d.year_established || 'N/A'}
+                      </td>
+                      <td className="py-2.5 px-4 text-right">
+                        <a
+                          href={safeDerivUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => openExternalUrl(e, safeDerivUrl)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#0052FF] hover:bg-blue-600 text-xs font-semibold text-white transition-colors"
+                        >
+                          <span>Visit</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                      </td>
+                    </tr>
+                  );
+                })}
+                {pagedDerivatives.length === 0 && (
+                  <tr>
+                    <td colSpan={7} className="py-8 text-center text-xs text-slate-500 dark:text-slate-400">
+                      {derivativesLoading
+                        ? 'Loading CoinGecko Derivatives exchanges...'
+                        : derivativesError
+                        ? `Derivatives feed unavailable: ${derivativesError}`
+                        : 'No derivatives exchanges matched your search.'}
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+          <PaginationBar
+            currentPage={page}
+            totalItems={filteredDerivatives.length}
+            pageSize={PAGE_SIZE}
+            onPageChange={setPage}
+            itemLabel="derivatives venues"
           />
         </section>
       ) : (

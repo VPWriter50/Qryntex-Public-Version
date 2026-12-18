@@ -14,7 +14,11 @@ import {
   X,
 } from 'lucide-react';
 import { CHAIN_CONFIGS, HEADER_CHAIN_LIST } from '../../data/chains';
-import { fetchDefiFeesOverview, fetchGitHubRepoActivity } from '../../services/api';
+import {
+  fetchDefiFeesOverview,
+  fetchGitHubRepoActivity,
+  getModuleProvenance,
+} from '../../services/api';
 import type {
   ChainKey,
   ChainTvlItem,
@@ -29,6 +33,7 @@ import { downloadCsvFile } from '../../utils/csv';
 import { formatPercent, formatUsd } from '../../utils/format';
 import { openExternalUrl, sanitizeExternalUrl } from '../../utils/links';
 import { AiBriefPanel } from '../AiBriefPanel';
+import { DataProvenanceBadge } from '../DataProvenanceBadge';
 import { EvidenceBadge } from '../EvidenceBadge';
 import { ChainTvlDominanceBar } from '../Infographics';
 import { PaginationBar } from '../PaginationBar';
@@ -339,9 +344,17 @@ export const DefiExplorer: React.FC<DefiExplorerProps> = ({
     <div className="space-y-6">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-semibold text-slate-900 dark:text-white tracking-tight">
-            Multi-Chain DeFi TVL, Yield, Fees &amp; RWA Explorer
-          </h2>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h2 className="text-xl font-semibold text-slate-900 dark:text-white tracking-tight">
+              Multi-Chain DeFi TVL, Yield, Fees &amp; RWA Explorer
+            </h2>
+            <DataProvenanceBadge
+              provenance={getModuleProvenance(
+                ['src-defillama-protocols', 'src-defillama-yields', 'src-defillama', 'src-defillama-fees'],
+                'DefiLlama'
+              )}
+            />
+          </div>
           <p className="text-sm text-slate-600 dark:text-slate-400 mt-0.5">
             Explore {protocols.length} protocols, {yields.length} live yield pools, protocol fees/revenue, RWA instruments, and {chainTvls.length} chains.
           </p>
@@ -692,8 +705,24 @@ export const DefiExplorer: React.FC<DefiExplorerProps> = ({
                       <td className="py-2.5 px-4 text-xs font-medium text-slate-600 dark:text-slate-300">
                         {pool.chain}
                       </td>
-                      <td className="py-2.5 px-4 text-sm font-medium text-slate-900 dark:text-white capitalize">
-                        {pool.project.replace(/-/g, ' ')}
+                      <td className="py-2.5 px-4 text-sm font-medium capitalize">
+                        <a
+                          href={sanitizeExternalUrl(
+                            `https://defillama.com/yields?project=${encodeURIComponent(pool.project)}`
+                          )}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) =>
+                            openExternalUrl(
+                              e,
+                              `https://defillama.com/yields?project=${encodeURIComponent(pool.project)}`
+                            )
+                          }
+                          className="inline-flex items-center gap-1.5 text-slate-900 dark:text-white hover:text-[#0052FF] dark:hover:text-[#38BDF8] transition-colors"
+                        >
+                          <span>{pool.project.replace(/-/g, ' ')}</span>
+                          <ExternalLink className="w-3 h-3 text-slate-400" />
+                        </a>
                       </td>
                       <td className="py-2.5 px-4">
                         <span className="font-mono text-xs text-slate-800 dark:text-slate-200">
@@ -806,8 +835,28 @@ export const DefiExplorer: React.FC<DefiExplorerProps> = ({
                     <td className="py-2.5 px-4 text-xs font-mono text-slate-500 tabular-nums">
                       {(feesPage - 1) * PAGE_SIZE + idx + 1}
                     </td>
-                    <td className="py-2.5 px-4 font-semibold text-slate-900 dark:text-white">
-                      {f.displayName || f.name}
+                    <td className="py-2.5 px-4 font-semibold">
+                      <a
+                        href={sanitizeExternalUrl(
+                          `https://defillama.com/protocol/${encodeURIComponent(
+                            f.name.toLowerCase().replace(/\s+/g, '-')
+                          )}`
+                        )}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) =>
+                          openExternalUrl(
+                            e,
+                            `https://defillama.com/protocol/${encodeURIComponent(
+                              f.name.toLowerCase().replace(/\s+/g, '-')
+                            )}`
+                          )
+                        }
+                        className="inline-flex items-center gap-1.5 text-slate-900 dark:text-white hover:text-[#0052FF] dark:hover:text-[#38BDF8] transition-colors"
+                      >
+                        <span>{f.displayName || f.name}</span>
+                        <ExternalLink className="w-3 h-3 text-slate-400" />
+                      </a>
                     </td>
                     <td className="py-2.5 px-4 text-xs text-slate-600 dark:text-slate-300">
                       {f.category || 'Protocol'}
@@ -1027,8 +1076,24 @@ export const DefiExplorer: React.FC<DefiExplorerProps> = ({
                         <td className="py-2.5 px-4 text-xs font-mono text-slate-500 tabular-nums">
                           {(chainPage - 1) * PAGE_SIZE + idx + 1}
                         </td>
-                        <td className="py-2.5 px-4 font-medium text-slate-900 dark:text-white">
-                          {c.name}
+                        <td className="py-2.5 px-4 font-medium">
+                          <a
+                            href={sanitizeExternalUrl(
+                              `https://defillama.com/chain/${encodeURIComponent(c.name)}`
+                            )}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) =>
+                              openExternalUrl(
+                                e,
+                                `https://defillama.com/chain/${encodeURIComponent(c.name)}`
+                              )
+                            }
+                            className="inline-flex items-center gap-1.5 text-slate-900 dark:text-white hover:text-[#0052FF] dark:hover:text-[#38BDF8] transition-colors"
+                          >
+                            <span>{c.name}</span>
+                            <ExternalLink className="w-3 h-3 text-slate-400" />
+                          </a>
                         </td>
                         <td className="py-2.5 px-4 font-mono text-xs text-slate-500 dark:text-slate-400">
                           {c.tokenSymbol || '—'}

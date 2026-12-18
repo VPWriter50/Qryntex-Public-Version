@@ -99,11 +99,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         </div>
 
         <div className="p-5 space-y-4">
-          {/* Dual Account + Wallet Side-by-Side Status Banner */}
+          {/* Standalone Email Account + Optional Read-Only Wallet */}
           <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] space-y-2.5 text-xs">
             <div className="flex items-center justify-between gap-2">
               <span className="font-semibold text-slate-800 dark:text-slate-200">
-                1. Email Account (Bookmarks &amp; Notes)
+                1. Standalone Email Account (No Wallet Needed)
               </span>
               <span
                 className={`font-medium ${
@@ -115,7 +115,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             </div>
             <div className="flex items-center justify-between gap-2">
               <span className="font-semibold text-slate-800 dark:text-slate-200">
-                2. Web3 Wallet (On-Chain Tools)
+                2. Read-Only Web3 Wallet (Optional)
               </span>
               {wallet.isConnected && wallet.address ? (
                 <span className="font-mono text-[#10B981]">
@@ -128,13 +128,22 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   className="inline-flex items-center gap-1 font-semibold text-[#0052FF] hover:underline"
                 >
                   <Wallet className="w-3 h-3" />
-                  <span>Connect Wallet Required</span>
+                  <span>Connect Read-Only Wallet (Optional)</span>
                 </button>
               )}
             </div>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-              Your local workspace account stores watchlists and project due diligence notes in your browser via SHA-256 credentials. Keep a Web3 wallet connected alongside your account to sign Proof-of-Activity receipts and run wallet diagnostics.
+              Your workspace email account works completely independently without connecting a wallet, storing watchlists and project notes locally in this browser. Connecting a read-only wallet is strictly optional for portfolio diagnostics or signed check-in receipts.{' '}
+              <strong className="text-slate-700 dark:text-slate-200">
+                Qryntex never requests seed phrases or private keys.
+              </strong>
             </p>
+          </div>
+
+          <div className="p-3 rounded-lg bg-amber-50 dark:bg-[#F59E0B]/10 border border-amber-200 dark:border-[#F59E0B]/30 text-[11px] leading-relaxed text-amber-800 dark:text-amber-200">
+            <em>
+              Pilot Notice: Qryntex is an early-stage pilot. Features, supported chains, and data availability may evolve or change during testing.
+            </em>
           </div>
 
           {userAccount ? (

@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  Activity,
   Calculator,
   Compass,
   CreditCard,
@@ -7,18 +8,27 @@ import {
   FileEdit,
   HardDrive,
   Megaphone,
+  RefreshCw,
   Search,
   ShieldCheck,
   ShieldOff,
   Star,
 } from 'lucide-react';
 import type {
+  DexAggregatorOverviewItem,
   FeaturedCatalogItem,
+  LifiRoutingSummary,
   MasterConfig,
   VerifiedRouterItem,
 } from '../../types';
-import { formatUsd } from '../../utils/format';
+import {
+  fetchDexAggregatorsOverview,
+  fetchLifiLiveRoutingSummary,
+  getModuleProvenance,
+} from '../../services/api';
+import { formatPercent, formatUsd } from '../../utils/format';
 import { openExternalUrl, sanitizeExternalUrl } from '../../utils/links';
+import { DataProvenanceBadge } from '../DataProvenanceBadge';
 import { EvidenceBadge } from '../EvidenceBadge';
 
 export const PARTNER_LINKS = {
@@ -62,6 +72,31 @@ export const SwapTerminal: React.FC<SwapTerminalProps> = ({
 }) => {
   const [categoryTab, setCategoryTab] = useState<CategoryTab>('All');
   const [searchQuery, setSearchQuery] = useState('');
+  const [aggregators, setAggregators] = useState<DexAggregatorOverviewItem[]>([]);
+  const [aggTotal24h, setAggTotal24h] = useState(0);
+  const [lifiSummary, setLifiSummary] = useState<LifiRoutingSummary | null>(null);
+  const [liveSyncing, setLiveSyncing] = useState(false);
+
+  const loadRoutingTelemetry = useCallback(async () => {
+    setLiveSyncing(true);
+    try {
+      const [aggRes, lifiRes] = await Promise.all([
+        fetchDexAggregatorsOverview().catch(() => ({ data: [], total24h: 0, isLive: false })),
+        fetchLifiLiveRoutingSummary().catch(() => null),
+      ]);
+      if (aggRes.data.length > 0) {
+        setAggregators(aggRes.data);
+        setAggTotal24h(aggRes.total24h);
+      }
+      if (lifiRes) setLifiSummary(lifiRes);
+    } finally {
+      setLiveSyncing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadRoutingTelemetry();
+  }, [loadRoutingTelemetry]);
 
   const hwUrl = monetization?.hardwareWalletUrl || PARTNER_LINKS.hardwareWallet.url;
   const onRampUrl = monetization?.fiatOnRampUrl || PARTNER_LINKS.fiatOnRamp.url;
@@ -160,19 +195,37 @@ export const SwapTerminal: React.FC<SwapTerminalProps> = ({
     <div className="space-y-6">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-semibold text-slate-900 dark:text-white tracking-tight">
-            Verified Swap &amp; Bridge Routers Directory
-          </h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-xl font-semibold text-slate-900 dark:text-white tracking-tight">
+              Verified Swap &amp; Bridge Routers Directory
+            </h2>
+            <DataProvenanceBadge
+              provenance={getModuleProvenance(
+                ['src-defillama-aggregators', 'src-lifi-routing'],
+                aggregators.length > 0 ? 'DefiLlama & LI.FI Live' : 'Curated Verified Registry'
+              )}
+              compact
+            />
+          </div>
           <p className="text-sm text-slate-600 dark:text-slate-400 mt-0.5">
-            Strict non-custodial research directory: compare reputable DEX aggregators, native DEXs, and cross-chain bridges across 30+ networks with zero on-site trade execution.
+            Strict non-custodial research directory: live DEX aggregator volume, LI.FI cross-chain routing mesh, and audited bridges with zero on-site execution.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
+            onClick={() => void loadRoutingTelemetry()}
+            disabled={liveSyncing}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-medium text-slate-700 dark:text-slate-200 min-h-[38px] whitespace-nowrap disabled:opacity-60"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${liveSyncing ? 'animate-spin' : ''}`} />
+            <span>Sync Routing</span>
+          </button>
+          <button
+            type="button"
             onClick={onOpenSubmitCorrection}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-medium text-slate-700 dark:text-slate-200 min-h-[38px]"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-medium text-slate-700 dark:text-slate-200 min-h-[38px] whitespace-nowrap"
           >
             <FileEdit className="w-3.5 h-3.5 text-[#0052FF]" />
             <span>Submit Router</span>
@@ -180,10 +233,10 @@ export const SwapTerminal: React.FC<SwapTerminalProps> = ({
           <button
             type="button"
             onClick={onOpenSponsorModal}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-medium text-slate-700 dark:text-slate-200 min-h-[38px]"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-medium text-slate-700 dark:text-slate-200 min-h-[38px] whitespace-nowrap"
           >
             <Megaphone className="w-3.5 h-3.5 text-[#0052FF]" />
-            <span>Partner Listing</span>
+            <span>Contact Us</span>
           </button>
         </div>
       </div>
@@ -196,6 +249,107 @@ export const SwapTerminal: React.FC<SwapTerminalProps> = ({
           Qryntex does not process swap transactions, collect bridge fees, or touch wallet funds. Clicking any official link opens the independent external protocol directly in a new tab—always verify URLs and token contracts before signing.
         </p>
       </div>
+
+      {/* Live DEX Aggregators & Cross-Chain Routing Volume Telemetry */}
+      {(aggregators.length > 0 || lifiSummary) && (
+        <section className="rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] overflow-hidden shadow-sm dark:shadow-none">
+          <div className="p-4 border-b border-slate-200 dark:border-[#1E293B] flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div className="space-y-0.5">
+              <div className="flex items-center gap-2">
+                <Activity className="w-4 h-4 text-[#0052FF] dark:text-[#38BDF8]" />
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                  Live DEX Aggregator 24h Volume &amp; Cross-Chain Routing Mesh
+                </h3>
+                <span className="text-[11px] font-mono text-teal-600 dark:text-[#14B8A6]">
+                  Live · DefiLlama + LI.FI
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Real-time 24h DEX aggregator settlement volume plus active bridge/DEX router endpoints via keyless public APIs.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 text-xs font-mono tabular-nums">
+              {aggTotal24h > 0 && (
+                <div className="px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
+                  <span className="text-slate-500 dark:text-slate-400">24h Aggregator Vol: </span>
+                  <strong className="text-slate-900 dark:text-white">{formatUsd(aggTotal24h, true)}</strong>
+                </div>
+              )}
+              {lifiSummary && (
+                <div className="px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
+                  <span className="text-[#0052FF] dark:text-[#38BDF8] font-semibold">
+                    LI.FI: {lifiSummary.chainsCount} Chains · {lifiSummary.bridgesCount} Bridges · {lifiSummary.exchangesCount} DEXs
+                  </span>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {aggregators.length > 0 && (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-slate-200 dark:border-[#1E293B] text-xs font-medium text-slate-500 dark:text-slate-400 bg-slate-50/70 dark:bg-transparent">
+                    <th className="py-2.5 px-4">Rank</th>
+                    <th className="py-2.5 px-4">Aggregator Protocol</th>
+                    <th className="py-2.5 px-4 text-right">24h Routed Volume</th>
+                    <th className="py-2.5 px-4 text-right">1d Change</th>
+                    <th className="py-2.5 px-4 hidden sm:table-cell">Active Chains</th>
+                    <th className="py-2.5 px-4 text-right">Source</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200 dark:divide-[#1E293B] text-xs">
+                  {aggregators.slice(0, 8).map((agg, idx) => {
+                    const chg = agg.change_1d ?? 0;
+                    const aggUrl = sanitizeExternalUrl(
+                      `https://defillama.com/protocol/${encodeURIComponent(agg.slug || agg.name.toLowerCase())}`
+                    );
+                    return (
+                      <tr key={agg.name} className="hover:bg-slate-50 dark:hover:bg-[#1E293B]/40 h-11">
+                        <td className="py-2 px-4 font-mono text-slate-500">#{idx + 1}</td>
+                        <td className="py-2 px-4 font-semibold text-slate-900 dark:text-white">
+                          {agg.displayName || agg.name}
+                        </td>
+                        <td className="py-2 px-4 text-right font-mono tabular-nums font-bold text-slate-900 dark:text-white">
+                          {formatUsd(agg.total24h, true)}
+                        </td>
+                        <td
+                          className={`py-2 px-4 text-right font-mono tabular-nums font-semibold ${
+                            agg.change_1d === null
+                              ? 'text-slate-400'
+                              : chg >= 0
+                              ? 'text-teal-600 dark:text-[#14B8A6]'
+                              : 'text-rose-600 dark:text-[#EF4444]'
+                          }`}
+                        >
+                          {agg.change_1d !== null ? formatPercent(chg) : '—'}
+                        </td>
+                        <td className="py-2 px-4 text-slate-500 dark:text-slate-400 hidden sm:table-cell max-w-[220px] truncate">
+                          {agg.chains.slice(0, 4).join(' · ')}
+                          {agg.chains.length > 4 ? ` +${agg.chains.length - 4}` : ''}
+                        </td>
+                        <td className="py-2 px-4 text-right">
+                          <a
+                            href={aggUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) => openExternalUrl(e, aggUrl)}
+                            className="inline-flex items-center gap-1 text-[#0052FF] dark:text-[#38BDF8] hover:underline font-medium"
+                          >
+                            <span>DefiLlama</span>
+                            <ExternalLink className="w-3 h-3" />
+                          </a>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Filter Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">

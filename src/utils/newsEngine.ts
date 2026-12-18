@@ -1,3 +1,4 @@
+import { recordHealthLog } from '../services/healthRegistry';
 import type { ProjectProfile, ResearchArticle } from '../types';
 import type {
   ArticleFreshness,
@@ -11,34 +12,36 @@ import type {
   SourceFetchTelemetry,
 } from '../types/articles';
 
-const NEWS_ENGINE_CACHE_KEY = 'qryntex_news_intel_cache_v1';
+const NEWS_ENGINE_CACHE_KEY = 'qryntex_news_intel_cache_v2';
 const CACHE_FRESH_TTL_MS = 5 * 60 * 1000; // 5 minutes fresh cache
 const CACHE_STALE_MAX_MS = 6 * 60 * 60 * 1000; // 6 hours stale fallback limit
-const FETCH_TIMEOUT_MS = 8500;
+const FETCH_TIMEOUT_MS = 9500;
 
 export const DEFAULT_ARTICLE_SOURCE_REGISTRY: ArticleSourceConfig[] = [
-  // Exchanges
+  // Official Exchange Portals (Categorized by Native Exchange Taxonomies)
+  {
+    id: 'src-binance-cms',
+    name: 'Binance Announcements',
+    sourceCategory: 'Exchange',
+    feedType: 'binance_cms',
+    feedUrl:
+      'https://www.binance.com/bapi/apex/v1/public/apex/cms/article/list/query?type=1&pageNo=1&pageSize=15',
+    siteUrl: 'https://www.binance.com/en/support/announcement',
+    enabled: true,
+    defaultCategory: 'Announcements',
+    notes:
+      'Official Binance CMS catalogs: New Cryptocurrency Listing, Latest Binance News, Latest Activities, Crypto Airdrop, Delisting, API & Maintenance Updates.',
+  },
   {
     id: 'src-coinbase-blog',
     name: 'Coinbase Blog',
     sourceCategory: 'Exchange',
     feedType: 'rss',
-    feedUrl: 'https://www.coinbase.com/blog/rss',
+    feedUrl: 'https://medium.com/feed/the-coinbase-blog',
     siteUrl: 'https://www.coinbase.com/blog',
     enabled: true,
     defaultCategory: 'Announcements',
-    notes: 'Official exchange announcements, policy briefings, and institutional updates.',
-  },
-  {
-    id: 'src-binance-blog',
-    name: 'Binance Newsroom / Blog',
-    sourceCategory: 'Exchange',
-    feedType: 'rss',
-    feedUrl: 'https://www.binance.com/en/blog/rss',
-    siteUrl: 'https://www.binance.com/en/blog',
-    enabled: true,
-    defaultCategory: 'Announcements',
-    notes: 'Official Binance ecosystem, research, and exchange notices (subject to upstream bot protection).',
+    notes: 'Official Coinbase announcements, engineering notes, policy updates, and product launches.',
   },
   {
     id: 'src-kraken-blog',
@@ -49,21 +52,33 @@ export const DEFAULT_ARTICLE_SOURCE_REGISTRY: ArticleSourceConfig[] = [
     siteUrl: 'https://blog.kraken.com',
     enabled: true,
     defaultCategory: 'Announcements',
-    notes: 'Kraken product notices, security engineering posts, and market notes.',
+    notes: 'Kraken Pro product launches, listings, security engineering posts, and market notes.',
   },
   {
-    id: 'src-cmc-editorial',
-    name: 'CoinMarketCap Editorial',
+    id: 'src-bybit-announcements',
+    name: 'Bybit Announcements',
+    sourceCategory: 'Exchange',
+    feedType: 'bybit_announcements',
+    feedUrl: 'https://api.bybit.com/v5/announcements/index?locale=en-US&limit=25',
+    siteUrl: 'https://announcements.bybit.com',
+    enabled: true,
+    defaultCategory: 'Announcements',
+    notes:
+      'Official Bybit v5 announcement center: New Listings, Latest Bybit News, Latest Activities, and Maintenance Updates.',
+  },
+  {
+    id: 'src-cryptocom-news',
+    name: 'Crypto.com Newsroom',
     sourceCategory: 'Exchange',
     feedType: 'rss',
-    feedUrl: 'https://coinmarketcap.com/academy/rss',
-    siteUrl: 'https://coinmarketcap.com/academy',
+    feedUrl: 'https://news.google.com/rss/search?q=site:crypto.com&hl=en-US&gl=US&ceid=US:en',
+    siteUrl: 'https://crypto.com/en/company-news',
     enabled: true,
-    defaultCategory: 'Education',
-    notes: 'CoinMarketCap Academy & market editorial briefings.',
+    defaultCategory: 'Announcements',
+    notes: 'Crypto.com exchange, regulatory, and research releases indexed from crypto.com.',
   },
 
-  // Publications
+  // Primary Publications
   {
     id: 'src-coindesk',
     name: 'CoinDesk',
@@ -152,17 +167,6 @@ export const DEFAULT_ARTICLE_SOURCE_REGISTRY: ArticleSourceConfig[] = [
     defaultCategory: 'Latest',
     notes: 'Bitcoin protocol engineering, Lightning, and sovereign macro coverage.',
   },
-  {
-    id: 'src-cryptocompare-wire',
-    name: 'CryptoCompare News Wire',
-    sourceCategory: 'Publication',
-    feedType: 'cryptocompare',
-    feedUrl: 'https://min-api.cryptocompare.com/data/v2/news/?lang=EN',
-    siteUrl: 'https://www.cryptocompare.com',
-    enabled: true,
-    defaultCategory: 'Latest',
-    notes: 'Keyless aggregated news API supplementing publisher RSS coverage.',
-  },
 
   // Research & Ecosystem
   {
@@ -174,7 +178,7 @@ export const DEFAULT_ARTICLE_SOURCE_REGISTRY: ArticleSourceConfig[] = [
     siteUrl: 'https://messari.io/research',
     enabled: true,
     defaultCategory: 'Research',
-    notes: 'Institutional protocol research and sector reports (gated reports remain external).',
+    notes: 'Institutional protocol research and sector reports.',
   },
   {
     id: 'src-glassnode',
@@ -197,17 +201,6 @@ export const DEFAULT_ARTICLE_SOURCE_REGISTRY: ArticleSourceConfig[] = [
     enabled: true,
     defaultCategory: 'Announcements',
     notes: 'Core protocol upgrades, EF research grants, and roadmap milestones.',
-  },
-  {
-    id: 'src-solana-foundation',
-    name: 'Solana Foundation',
-    sourceCategory: 'Research',
-    feedType: 'rss',
-    feedUrl: 'https://solana.com/news/rss.xml',
-    siteUrl: 'https://solana.com/news',
-    enabled: true,
-    defaultCategory: 'Announcements',
-    notes: 'Solana ecosystem upgrades, validator releases, and ecosystem grants.',
   },
 
   // First-Party Qryntex Original
@@ -515,10 +508,57 @@ interface Rss2JsonResponse {
     pubDate?: string;
     author?: string;
     thumbnail?: string;
+    categories?: string[];
     enclosure?: { link?: string; type?: string };
     description?: string;
     content?: string;
   }>;
+}
+
+interface BinanceCmsResponse {
+  code?: string;
+  data?: {
+    catalogs?: Array<{
+      catalogId?: number;
+      catalogName?: string;
+      articles?: Array<{
+        id?: number;
+        code?: string;
+        title?: string;
+        type?: number;
+        releaseDate?: number;
+      }>;
+    }>;
+  };
+}
+
+interface BybitAnnouncementResponse {
+  retCode?: number;
+  result?: {
+    list?: Array<{
+      title?: string;
+      description?: string;
+      type?: { title?: string; key?: string };
+      tags?: string[];
+      url?: string;
+      dateTimestamp?: number;
+      publishTime?: number;
+    }>;
+  };
+}
+
+function normalizeNativeCategory(raw: string | undefined, fallback: string): string {
+  if (!raw || !raw.trim()) return fallback;
+  const clean = stripHtml(raw)
+    .replace(/[-_]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!clean) return fallback;
+  // Convert slug-cased Medium tags like "company news" to Title Case
+  return clean
+    .split(' ')
+    .map((w) => (w.length <= 3 && w === w.toUpperCase() ? w : w.charAt(0).toUpperCase() + w.slice(1)))
+    .join(' ');
 }
 
 interface CryptoCompareResponse {
@@ -769,7 +809,10 @@ export async function fetchIntelligenceFeeds(
       }
 
       if (source.feedType === 'internal') {
-        const localItems = convertCuratedOriginalsToItems(curatedOriginals, fetchedAt);
+        const localItems = convertCuratedOriginalsToItems(curatedOriginals, fetchedAt).map((it) => ({
+          ...it,
+          nativeCategory: 'Qryntex Research Desk',
+        }));
         collectedItems.push(...localItems);
         const latestDate = localItems.reduce<string | null>(
           (best, cur) => (!best || cur.publishedAt > best ? cur.publishedAt : best),
@@ -789,6 +832,205 @@ export async function fetchIntelligenceFeeds(
           duplicatesRemoved: 0,
           checkedAt: fetchedAt,
         });
+        recordHealthLog({
+          sourceId: source.id,
+          sourceName: source.name,
+          endpointUrl: source.feedUrl,
+          status: 'live',
+          lastObserved: latestDate || fetchedAt,
+          recordCount: localItems.length,
+        });
+        return;
+      }
+
+      if (source.feedType === 'binance_cms') {
+        try {
+          const res = await fetchJsonWithTimeout<BinanceCmsResponse>(
+            source.feedUrl,
+            FETCH_TIMEOUT_MS
+          );
+          const catalogs = Array.isArray(res?.data?.catalogs) ? res.data.catalogs : [];
+          const parsed: ArticleItem[] = [];
+          for (const catalog of catalogs) {
+            const catalogName = (catalog.catalogName || 'Binance Announcements').trim();
+            const arts = Array.isArray(catalog.articles) ? catalog.articles : [];
+            for (const art of arts.slice(0, 8)) {
+              if (!art.title || !art.code) continue;
+              const cleanHeadline = stripHtml(art.title);
+              const publishedAt = parseIsoTimestamp(art.releaseDate);
+              const articleUrl = `https://www.binance.com/en/support/announcement/${encodeURIComponent(
+                art.code
+              )}`;
+              const tags = extractTags(`${cleanHeadline} ${catalogName}`);
+              const category: ArticleIntelligenceCategory =
+                catalogName.toLowerCase().includes('airdrop') ||
+                catalogName.toLowerCase().includes('listing')
+                  ? 'Announcements'
+                  : classifyArticleCategory(cleanHeadline, catalogName, source);
+              parsed.push({
+                id: `bnc-${art.id || art.code}`,
+                headline: cleanHeadline,
+                sourceId: source.id,
+                sourceName: source.name,
+                sourceCategory: 'Exchange',
+                originalUrl: articleUrl,
+                publishedAt,
+                fetchedAt,
+                category,
+                nativeCategory: catalogName,
+                tags: Array.from(new Set(['Binance', catalogName, ...tags])).slice(0, 5),
+                excerpt: `Official Binance Support notice under "${catalogName}". Click to inspect full release parameters and supported assets.`,
+                isExternal: true,
+                summaryStatus: 'excerpt-only',
+                freshness: 'live',
+              });
+            }
+          }
+          if (parsed.length === 0) {
+            throw new Error('Binance CMS returned 0 articles');
+          }
+          collectedItems.push(...parsed);
+          const latestDate = parsed.reduce<string | null>(
+            (best, cur) => (!best || cur.publishedAt > best ? cur.publishedAt : best),
+            null
+          );
+          telemetryMap.set(source.id, {
+            sourceId: source.id,
+            sourceName: source.name,
+            sourceCategory: source.sourceCategory,
+            feedUrl: source.feedUrl,
+            siteUrl: source.siteUrl,
+            enabled: true,
+            status: 'live',
+            lastSuccessfulFetch: fetchedAt,
+            latestPublishedAt: latestDate,
+            retrievedCount: parsed.length,
+            duplicatesRemoved: 0,
+            checkedAt: fetchedAt,
+          });
+          recordHealthLog({
+            sourceId: source.id,
+            sourceName: source.name,
+            endpointUrl: source.feedUrl,
+            status: 'live',
+            lastObserved: latestDate || fetchedAt,
+            recordCount: parsed.length,
+          });
+        } catch (err) {
+          const failure = classifyFailureNote(err);
+          telemetryMap.set(source.id, {
+            sourceId: source.id,
+            sourceName: source.name,
+            sourceCategory: source.sourceCategory,
+            feedUrl: source.feedUrl,
+            siteUrl: source.siteUrl,
+            enabled: true,
+            status: failure.status,
+            lastSuccessfulFetch: null,
+            latestPublishedAt: null,
+            retrievedCount: 0,
+            duplicatesRemoved: 0,
+            errorNote: failure.note,
+            checkedAt: fetchedAt,
+          });
+        }
+        return;
+      }
+
+      if (source.feedType === 'bybit_announcements') {
+        try {
+          const res = await fetchJsonWithTimeout<BybitAnnouncementResponse>(
+            source.feedUrl,
+            FETCH_TIMEOUT_MS
+          );
+          const list = Array.isArray(res?.result?.list) ? res.result.list : [];
+          if (list.length === 0) {
+            throw new Error('Bybit announcements returned 0 items');
+          }
+          const parsed: ArticleItem[] = list
+            .filter((it) => Boolean(it.title && it.url))
+            .slice(0, 20)
+            .map((it, idx) => {
+              const cleanHeadline = stripHtml(it.title || '');
+              const nativeCat = normalizeNativeCategory(it.type?.title, 'Latest Bybit News');
+              const { summaryStatus, cleanExcerpt } = makeShortSummaryFromExcerpt(
+                it.description || '',
+                source.name
+              );
+              const publishedAt = parseIsoTimestamp(it.dateTimestamp || it.publishTime);
+              const rawTags = Array.isArray(it.tags) ? it.tags : [];
+              const tags = Array.from(
+                new Set([
+                  'Bybit',
+                  nativeCat,
+                  ...rawTags.slice(0, 2),
+                  ...extractTags(`${cleanHeadline} ${cleanExcerpt}`),
+                ])
+              ).slice(0, 5);
+              return {
+                id: `bybit-ann-${idx}-${cleanHeadline.slice(0, 10).replace(/[^a-z0-9]/gi, '')}`,
+                headline: cleanHeadline,
+                sourceId: source.id,
+                sourceName: source.name,
+                sourceCategory: 'Exchange',
+                originalUrl: it.url || source.siteUrl,
+                publishedAt,
+                fetchedAt,
+                category: classifyArticleCategory(cleanHeadline, cleanExcerpt, source),
+                nativeCategory: nativeCat,
+                tags,
+                excerpt: cleanExcerpt,
+                isExternal: true,
+                summaryStatus,
+                freshness: 'live',
+              };
+            });
+
+          collectedItems.push(...parsed);
+          const latestDate = parsed.reduce<string | null>(
+            (best, cur) => (!best || cur.publishedAt > best ? cur.publishedAt : best),
+            null
+          );
+          telemetryMap.set(source.id, {
+            sourceId: source.id,
+            sourceName: source.name,
+            sourceCategory: source.sourceCategory,
+            feedUrl: source.feedUrl,
+            siteUrl: source.siteUrl,
+            enabled: true,
+            status: 'live',
+            lastSuccessfulFetch: fetchedAt,
+            latestPublishedAt: latestDate,
+            retrievedCount: parsed.length,
+            duplicatesRemoved: 0,
+            checkedAt: fetchedAt,
+          });
+          recordHealthLog({
+            sourceId: source.id,
+            sourceName: source.name,
+            endpointUrl: source.feedUrl,
+            status: 'live',
+            lastObserved: latestDate || fetchedAt,
+            recordCount: parsed.length,
+          });
+        } catch (err) {
+          const failure = classifyFailureNote(err);
+          telemetryMap.set(source.id, {
+            sourceId: source.id,
+            sourceName: source.name,
+            sourceCategory: source.sourceCategory,
+            feedUrl: source.feedUrl,
+            siteUrl: source.siteUrl,
+            enabled: true,
+            status: failure.status,
+            lastSuccessfulFetch: null,
+            latestPublishedAt: null,
+            retrievedCount: 0,
+            duplicatesRemoved: 0,
+            errorNote: failure.note,
+            checkedAt: fetchedAt,
+          });
+        }
         return;
       }
 
@@ -828,6 +1070,7 @@ export async function fetchIntelligenceFeeds(
                 publishedAt,
                 fetchedAt,
                 category,
+                nativeCategory: r.categories?.split('|')[0] || category,
                 tags: tags.length > 0 ? tags : ['Market Wire'],
                 excerpt: cleanExcerpt,
                 thumbnailUrl: pickThumbnailUrl(r.imageurl),
@@ -908,6 +1151,19 @@ export async function fetchIntelligenceFeeds(
             const publishedAt = parseIsoTimestamp(it.pubDate);
             const tags = extractTags(`${cleanHeadline} ${cleanExcerpt}`);
             const category = classifyArticleCategory(cleanHeadline, cleanExcerpt, source);
+            const firstNative =
+              Array.isArray(it.categories) && it.categories.length > 0
+                ? it.categories.find((c) => c && c.trim() && !/^(article|post|news)$/i.test(c.trim())) ||
+                  it.categories[0]
+                : undefined;
+            const nativeCat = normalizeNativeCategory(
+              firstNative,
+              source.sourceCategory === 'Exchange'
+                ? 'Company & Product Updates'
+                : source.sourceCategory === 'Research'
+                ? 'Research & Analysis'
+                : category
+            );
             return {
               id: `rss-${source.id}-${idx}-${cleanHeadline.slice(0, 12).replace(/[^a-z0-9]/gi, '')}`,
               headline: cleanHeadline,
@@ -918,6 +1174,7 @@ export async function fetchIntelligenceFeeds(
               publishedAt,
               fetchedAt,
               category,
+              nativeCategory: nativeCat,
               tags: tags.length > 0 ? tags : [source.sourceCategory],
               excerpt: cleanExcerpt,
               thumbnailUrl: pickThumbnailUrl(it.thumbnail, it.enclosure),
@@ -946,6 +1203,14 @@ export async function fetchIntelligenceFeeds(
           retrievedCount: parsed.length,
           duplicatesRemoved: 0,
           checkedAt: fetchedAt,
+        });
+        recordHealthLog({
+          sourceId: source.id,
+          sourceName: source.name,
+          endpointUrl: source.feedUrl,
+          status: 'live',
+          lastObserved: latestDate || fetchedAt,
+          recordCount: parsed.length,
         });
       } catch (err) {
         const failure = classifyFailureNote(err);
@@ -1056,11 +1321,7 @@ export function buildDeterministicArticleBrief(
     ? sentences.slice(0, 2).join(' ')
     : `Publisher excerpt unavailable or truncated in feed for "${item.headline}". Open the original publisher article to inspect full reporting.`;
 
-  const disclosureNote = !item.isExternal
-    ? 'Original Qryntex Research Desk publication. All claims cross-referenced with primary protocol documentation.'
-    : item.summaryStatus === 'generated'
-    ? 'Generated by Qryntex AI from available RSS/API excerpt only; not written, reviewed, or endorsed by the original publisher.'
-    : 'Full publisher text is not mirrored client-side (excerpt unavailable or truncated). Read the original source directly via the link below.';
+  const disclosureNote = 'Generated by Qryntex AI; not endorsed by original publisher.';
 
   const keyDevelopments: string[] = [];
   if (!item.isExternal && Array.isArray(item.keyTakeaways) && item.keyTakeaways.length > 0) {
@@ -1084,6 +1345,13 @@ export function buildDeterministicArticleBrief(
       );
     }
   }
+
+  const verifiedFacts: Array<{ text: string; sourceLabel: string; sourceUrl: string }> =
+    keyDevelopments.map((fact) => ({
+      text: fact,
+      sourceLabel: item.sourceName || 'Original Publisher',
+      sourceUrl: item.originalUrl,
+    }));
 
   const matchedProjects = projects
     .filter((p) => {
@@ -1112,9 +1380,9 @@ export function buildDeterministicArticleBrief(
       'Foundational explainer supporting risk-aware onchain participation and security hygiene.',
   };
 
-  const whyItMatters = `${categoryContextMap[item.category]} Context provided strictly for neutral informational awareness — not financial or investment advice.`;
+  const interpretation = `${categoryContextMap[item.category]} Provided strictly for neutral informational awareness — not financial or investment advice.`;
 
-  const risksAndQuestions: string[] = [
+  const risksAndUncertainties: string[] = [
     item.isExternal
       ? 'Feed excerpts may omit caveats, primary-source links, or post-publication corrections present in the full article.'
       : 'Verify live protocol parameters directly against onchain contracts and governance proposals before execution.',
@@ -1122,21 +1390,40 @@ export function buildDeterministicArticleBrief(
   ];
 
   if (item.tags.includes('Security')) {
-    risksAndQuestions.push(
+    risksAndUncertainties.push(
       'Treat security advisories as active risk signals: inspect contract permissions and revoke stale approvals before transacting.'
     );
   } else if (item.tags.includes('Policy & Macro')) {
-    risksAndQuestions.push(
+    risksAndUncertainties.push(
       'Regulatory rulings and macro policy timelines remain subject to jurisdictional appeals and revised guidance.'
     );
   }
 
+  const furtherResearch: Array<{ text: string; linkLabel: string; url: string }> = [
+    {
+      text: item.isExternal
+        ? 'Read the full primary article on the original publisher portal for complete citations and tables.'
+        : 'Inspect primary protocol documentation and governance proposals linked to this topic.',
+      linkLabel: `Open ${item.sourceName || 'Original Source'}`,
+      url: item.originalUrl,
+    },
+    ...(item.relatedCoverage || []).slice(0, 2).map((cov) => ({
+      text: `Compare concurrent coverage from ${cov.sourceName} (${cov.sourceCategory}).`,
+      linkLabel: `View ${cov.sourceName}`,
+      url: cov.originalUrl,
+    })),
+  ];
+
   return {
     summaryText,
     disclosureNote,
+    verifiedFacts,
+    interpretation,
+    risksAndUncertainties,
+    furtherResearch,
     keyDevelopments,
     involvedEntities: involvedEntities.length > 0 ? involvedEntities : [item.sourceCategory],
-    whyItMatters,
-    risksAndQuestions,
+    whyItMatters: interpretation,
+    risksAndQuestions: risksAndUncertainties,
   };
 }

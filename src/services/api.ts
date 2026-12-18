@@ -23,6 +23,7 @@ import {
 } from '../data/masterConfig';
 import type {
   ArticleCategory,
+  BitcoinMempoolStats,
   BlockscoutTokenBalance,
   BlockscoutTransaction,
   CexExchangeItem,
@@ -31,44 +32,54 @@ import type {
   CoinMarketItem,
   CryptoNewsItem,
   DataHealthLog,
+  DataProvenance,
+  DataProvenanceState,
   DefiFeesProtocolItem,
+  DefiHackItem,
   DefiProtocol,
   DefiYieldPool,
+  DerivativesExchangeItem,
+  DexAggregatorOverviewItem,
   DexOverviewItem,
   DexPairItem,
   FearGreedData,
   GasMatrixEntry,
   GlobalMarketStats,
+  LaunchpadSpotBenchmark,
+  LifiRoutingSummary,
   NewsFeedSource,
   ResearchArticle,
   ResolvedIdentity,
   SnapshotProposal,
+  SolanaPerfStats,
   SolanaTxSignature,
   SolanaWalletProfile,
   SpecificChainKey,
   StablecoinAsset,
+  StablecoinChainSupplyItem,
   TokenSecurityReport,
+  TrendingCoinItem,
   VcRaiseItem,
   WalletProfileData,
+  Web3EventItem,
 } from '../types';
 import { calculateActivityScore } from '../utils/format';
 
+import { getHealthLogs, getModuleProvenance, recordHealthLog } from './healthRegistry';
+
+export { getHealthLogs, getModuleProvenance, recordHealthLog };
+
 const BASE_RPC_URL = 'https://mainnet.base.org';
+const COINGECKO_GLOBAL_CACHE_KEY = 'qryntex:cache:coingecko_global_v1';
+const COINGECKO_GLOBAL_TTL_MS = 10 * 60 * 1000;
+const COINGECKO_LAUNCHPAD_CACHE_KEY = 'qryntex:cache:coingecko_launchpad_v1';
+const COINGECKO_LAUNCHPAD_TTL_MS = 5 * 60 * 1000;
 
-const healthLogsMap = new Map<string, DataHealthLog>();
-
-function recordHealthLog(entry: Omit<DataHealthLog, 'lastFetched'>): void {
-  const nowIso = new Date().toISOString();
-  healthLogsMap.set(entry.sourceId, {
-    ...entry,
-    lastFetched: nowIso,
-  });
-}
-
-export function getHealthLogs(): DataHealthLog[] {
-  return Array.from(healthLogsMap.values()).sort((a, b) =>
-    b.lastFetched.localeCompare(a.lastFetched)
-  );
+interface CachedGlobalMarketRecord {
+  data: GlobalMarketStats;
+  lastObserved: string;
+  lastFetched: string;
+  cachedAtMs: number;
 }
 
 async function fetchJsonWithTimeout<T>(
@@ -77,7 +88,7 @@ async function fetchJsonWithTimeout<T>(
   timeoutMs = 8000
 ): Promise<T> {
   const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+  const timer = globalThis.setTimeout(() => controller.abort(), timeoutMs);
   try {
     const response = await fetch(url, {
       ...options,
@@ -88,24 +99,28 @@ async function fetchJsonWithTimeout<T>(
     }
     return (await response.json()) as T;
   } finally {
-    window.clearTimeout(timer);
+    globalThis.clearTimeout(timer);
   }
 }
 
 export async function fetchFearAndGreed(): Promise<{ data: FearGreedData; isLive: boolean }> {
   const endpointUrl = 'https://api.alternative.me/fng/?limit=1';
+  const fetchedAt = new Date().toISOString();
   try {
     const res = await fetchJsonWithTimeout<{
       data?: Array<{ value: string; value_classification: string; timestamp: string }>;
     }>(endpointUrl);
     const item = res?.data?.[0];
     if (!item) throw new Error('Empty FNG response');
+    const lastObserved = item.timestamp
+      ? new Date(Number(item.timestamp) * 1000).toISOString()
+      : fetchedAt;
     recordHealthLog({
       sourceId: 'src-alternative',
       sourceName: 'Alternative.me Fear & Greed',
       endpointUrl,
       status: 'live',
-      lastObserved: item.timestamp ? new Date(Number(item.timestamp) * 1000).toISOString() : new Date().toISOString(),
+      lastObserved,
       recordCount: 1,
     });
     return {
@@ -114,6 +129,12 @@ export async function fetchFearAndGreed(): Promise<{ data: FearGreedData; isLive
         classification: item.value_classification || 'Neutral',
         timestamp: item.timestamp,
         isFallback: false,
+        provenance: {
+          state: 'live',
+          sourceName: 'Alternative.me F&G',
+          lastObserved,
+          lastFetched: fetchedAt,
+        },
       },
       isLive: true,
     };
@@ -123,10 +144,21 @@ export async function fetchFearAndGreed(): Promise<{ data: FearGreedData; isLive
       sourceName: 'Alternative.me Fear & Greed',
       endpointUrl,
       status: 'fallback',
-      lastObserved: 'Cached Fallback',
+      lastObserved: 'Fallback Snapshot',
       errorDetail: err instanceof Error ? err.message : 'Request failed',
     });
-    return { data: FALLBACK_FEAR_GREED, isLive: false };
+    return {
+      data: {
+        ...FALLBACK_FEAR_GREED,
+        provenance: {
+          state: 'fallback',
+          sourceName: 'Alternative.me F&G',
+          lastObserved: 'Fallback Snapshot',
+          lastFetched: fetchedAt,
+        },
+      },
+      isLive: false,
+    };
   }
 }
 
@@ -194,6 +226,7 @@ export async function fetchMultiChainGasMatrix(
   );
 
   const liveCount = results.filter((r) => r.isLive).length;
+  const baseLive = results.some((r) => r.chainKey === 'base' && r.isLive);
   recordHealthLog({
     sourceId: 'src-ethereum-rpcs',
     sourceName: 'Multi-Chain EVM Public RPCs',
@@ -202,6 +235,14 @@ export async function fetchMultiChainGasMatrix(
     lastObserved: new Date().toISOString(),
     recordCount: liveCount,
   });
+  recordHealthLog({
+    sourceId: 'src-base-network',
+    sourceName: 'Base Public RPC',
+    endpointUrl: BASE_RPC_URL,
+    status: baseLive ? 'live' : 'fallback',
+    lastObserved: new Date().toISOString(),
+    recordCount: baseLive ? 1 : 0,
+  });
 
   return {
     data: results,
@@ -209,7 +250,7 @@ export async function fetchMultiChainGasMatrix(
   };
 }
 
-export async function fetchBaseEthBalance(address: string): Promise<number> {
+export async function fetchBaseEthBalance(address: string): Promise<number | null> {
   try {
     const res = await fetchJsonWithTimeout<{ result?: string }>(BASE_RPC_URL, {
       method: 'POST',
@@ -225,15 +266,63 @@ export async function fetchBaseEthBalance(address: string): Promise<number> {
     const wei = BigInt(res.result);
     return Number(wei) / 1e18;
   } catch {
-    return 0;
+    return null;
   }
 }
 
-export async function fetchGlobalMarketData(): Promise<{
+function readGlobalSessionCache(): CachedGlobalMarketRecord | null {
+  try {
+    const raw = window.sessionStorage.getItem(COINGECKO_GLOBAL_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as CachedGlobalMarketRecord;
+    if (!parsed?.data?.totalMarketCapUsd || !parsed.cachedAtMs) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function writeGlobalSessionCache(record: CachedGlobalMarketRecord): void {
+  try {
+    window.sessionStorage.setItem(COINGECKO_GLOBAL_CACHE_KEY, JSON.stringify(record));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export async function fetchGlobalMarketData(forceRefresh = false): Promise<{
   data: GlobalMarketStats;
   isLive: boolean;
 }> {
   const endpointUrl = 'https://api.coingecko.com/api/v3/global';
+  const nowMs = Date.now();
+  const cached = readGlobalSessionCache();
+
+  if (!forceRefresh && cached && nowMs - cached.cachedAtMs < COINGECKO_GLOBAL_TTL_MS) {
+    recordHealthLog({
+      sourceId: 'src-coingecko-global',
+      sourceName: 'CoinGecko /global (10m Session Cache)',
+      endpointUrl,
+      status: 'cached',
+      lastObserved: cached.lastObserved,
+      recordCount: 1,
+    });
+    return {
+      data: {
+        ...cached.data,
+        isFallback: false,
+        provenance: {
+          state: 'cached',
+          sourceName: 'CoinGecko /global',
+          lastObserved: cached.lastObserved,
+          lastFetched: cached.lastFetched,
+          note: 'Served from 10-minute session cache for consistent metrics',
+        },
+      },
+      isLive: true,
+    };
+  }
+
   try {
     const res = await fetchJsonWithTimeout<{
       data?: {
@@ -241,38 +330,202 @@ export async function fetchGlobalMarketData(): Promise<{
         total_volume?: { usd?: number };
         market_cap_percentage?: { btc?: number };
         market_cap_change_percentage_24h_usd?: number;
+        updated_at?: number;
       };
     }>(endpointUrl);
     const d = res?.data;
     if (!d?.total_market_cap?.usd) throw new Error('Missing global data');
+
+    const lastFetched = new Date().toISOString();
+    const lastObserved =
+      typeof d.updated_at === 'number' && d.updated_at > 0
+        ? new Date(d.updated_at * 1000).toISOString()
+        : lastFetched;
+
+    const stats: GlobalMarketStats = {
+      totalMarketCapUsd: d.total_market_cap.usd,
+      totalVolume24hUsd: d.total_volume?.usd ?? 0,
+      btcDominance: d.market_cap_percentage?.btc ?? 0,
+      marketCapChange24h: d.market_cap_change_percentage_24h_usd ?? 0,
+      isFallback: false,
+      provenance: {
+        state: 'live',
+        sourceName: 'CoinGecko /global',
+        lastObserved,
+        lastFetched,
+      },
+    };
+
+    writeGlobalSessionCache({
+      data: stats,
+      lastObserved,
+      lastFetched,
+      cachedAtMs: Date.now(),
+    });
+
     recordHealthLog({
       sourceId: 'src-coingecko-global',
-      sourceName: 'CoinGecko Global Stats',
+      sourceName: 'CoinGecko /global',
       endpointUrl,
       status: 'live',
-      lastObserved: new Date().toISOString(),
+      lastObserved,
       recordCount: 1,
+    });
+    return { data: stats, isLive: true };
+  } catch (err) {
+    if (cached) {
+      recordHealthLog({
+        sourceId: 'src-coingecko-global',
+        sourceName: 'CoinGecko /global (Session Cache)',
+        endpointUrl,
+        status: 'cached',
+        lastObserved: cached.lastObserved,
+        recordCount: 1,
+        errorDetail: err instanceof Error ? err.message : 'Upstream failed; using cache',
+      });
+      return {
+        data: {
+          ...cached.data,
+          isFallback: false,
+          provenance: {
+            state: 'cached',
+            sourceName: 'CoinGecko /global',
+            lastObserved: cached.lastObserved,
+            lastFetched: cached.lastFetched,
+            note: 'Upstream unreachable; displaying last observed session snapshot',
+          },
+        },
+        isLive: false,
+      };
+    }
+
+    // Secondary live fallback: CoinPaprika Global API (keyless, CORS-enabled)
+    try {
+      const cp = await fetchJsonWithTimeout<{
+        market_cap_usd?: number;
+        volume_24h_usd?: number;
+        bitcoin_dominance_percentage?: number;
+        market_cap_change_24h?: number;
+        last_updated?: number;
+      }>('https://api.coinpaprika.com/v1/global', {}, 6000);
+      if (cp?.market_cap_usd && cp.market_cap_usd > 0) {
+        const lastFetched = new Date().toISOString();
+        const lastObserved =
+          typeof cp.last_updated === 'number' && cp.last_updated > 0
+            ? new Date(cp.last_updated * 1000).toISOString()
+            : lastFetched;
+        const cpStats: GlobalMarketStats = {
+          totalMarketCapUsd: cp.market_cap_usd,
+          totalVolume24hUsd: cp.volume_24h_usd ?? 0,
+          btcDominance: cp.bitcoin_dominance_percentage ?? 0,
+          marketCapChange24h: cp.market_cap_change_24h ?? 0,
+          isFallback: false,
+          provenance: {
+            state: 'live',
+            sourceName: 'CoinPaprika /global',
+            lastObserved,
+            lastFetched,
+            note: 'CoinGecko /global rate-limited; synced via CoinPaprika live feed',
+          },
+        };
+        writeGlobalSessionCache({
+          data: cpStats,
+          lastObserved,
+          lastFetched,
+          cachedAtMs: Date.now(),
+        });
+        recordHealthLog({
+          sourceId: 'src-coinpaprika-global',
+          sourceName: 'CoinPaprika Global Market API',
+          endpointUrl: 'https://api.coinpaprika.com/v1/global',
+          status: 'live',
+          lastObserved,
+          recordCount: 1,
+        });
+        return { data: cpStats, isLive: true };
+      }
+    } catch {
+      // Fall through to static snapshot if both live endpoints fail
+    }
+
+    const fallbackFetched = new Date().toISOString();
+    recordHealthLog({
+      sourceId: 'src-coingecko-global',
+      sourceName: 'CoinGecko /global',
+      endpointUrl,
+      status: 'fallback',
+      lastObserved: 'Fallback Snapshot',
+      errorDetail: err instanceof Error ? err.message : 'Request failed',
     });
     return {
       data: {
-        totalMarketCapUsd: d.total_market_cap.usd,
-        totalVolume24hUsd: d.total_volume?.usd ?? 0,
-        btcDominance: d.market_cap_percentage?.btc ?? 55,
-        marketCapChange24h: d.market_cap_change_percentage_24h_usd ?? 0,
-        isFallback: false,
+        ...FALLBACK_GLOBAL_MARKET,
+        provenance: {
+          state: 'fallback',
+          sourceName: 'CoinGecko /global',
+          lastObserved: 'Fallback Snapshot',
+          lastFetched: fallbackFetched,
+          note: 'CoinGecko /global unavailable; displaying static reference snapshot',
+        },
       },
-      isLive: true,
+      isLive: false,
     };
+  }
+}
+
+export async function fetchCoinPaprikaGlobal(): Promise<{
+  data: GlobalMarketStats | null;
+  isLive: boolean;
+}> {
+  const endpointUrl = 'https://api.coinpaprika.com/v1/global';
+  try {
+    const cp = await fetchJsonWithTimeout<{
+      market_cap_usd?: number;
+      volume_24h_usd?: number;
+      bitcoin_dominance_percentage?: number;
+      market_cap_change_24h?: number;
+      last_updated?: number;
+    }>(endpointUrl, {}, 6500);
+    if (!cp?.market_cap_usd || cp.market_cap_usd <= 0) {
+      return { data: null, isLive: false };
+    }
+    const lastFetched = new Date().toISOString();
+    const lastObserved =
+      typeof cp.last_updated === 'number' && cp.last_updated > 0
+        ? new Date(cp.last_updated * 1000).toISOString()
+        : lastFetched;
+    const stats: GlobalMarketStats = {
+      totalMarketCapUsd: cp.market_cap_usd,
+      totalVolume24hUsd: cp.volume_24h_usd ?? 0,
+      btcDominance: cp.bitcoin_dominance_percentage ?? 0,
+      marketCapChange24h: cp.market_cap_change_24h ?? 0,
+      isFallback: false,
+      provenance: {
+        state: 'live',
+        sourceName: 'CoinPaprika /global',
+        lastObserved,
+        lastFetched,
+      },
+    };
+    recordHealthLog({
+      sourceId: 'src-coinpaprika',
+      sourceName: 'CoinPaprika Global Market API',
+      endpointUrl,
+      status: 'live',
+      lastObserved,
+      recordCount: 1,
+    });
+    return { data: stats, isLive: true };
   } catch (err) {
     recordHealthLog({
-      sourceId: 'src-coingecko-global',
-      sourceName: 'CoinGecko Global Stats',
+      sourceId: 'src-coinpaprika',
+      sourceName: 'CoinPaprika Global Market API',
       endpointUrl,
       status: 'fallback',
-      lastObserved: 'Cached Fallback',
-      errorDetail: err instanceof Error ? err.message : 'Request failed',
+      lastObserved: 'Cached / Offline',
+      errorDetail: err instanceof Error ? err.message : 'CoinPaprika unreachable',
     });
-    return { data: FALLBACK_GLOBAL_MARKET, isLive: false };
+    return { data: null, isLive: false };
   }
 }
 
@@ -494,40 +747,119 @@ function detectCategoryFromHeadline(text: string): string {
   return 'Infra';
 }
 
+const KNOWN_VC_FIRM_PATTERNS: Array<{ pattern: RegExp; label: string }> = [
+  { pattern: /\b(a16z|andreessen horowitz)\b/i, label: 'a16z crypto' },
+  { pattern: /\bparadigm\b/i, label: 'Paradigm' },
+  { pattern: /\bpolychain\b/i, label: 'Polychain Capital' },
+  { pattern: /\bcoinbase ventures\b/i, label: 'Coinbase Ventures' },
+  { pattern: /\b(binance labs|yzi labs)\b/i, label: 'YZi Labs / Binance Labs' },
+  { pattern: /\bsequoia\b/i, label: 'Sequoia Capital' },
+  { pattern: /\bdragonfly\b/i, label: 'Dragonfly' },
+  { pattern: /\bpantera\b/i, label: 'Pantera Capital' },
+  { pattern: /\bmulticoin\b/i, label: 'Multicoin Capital' },
+  { pattern: /\bframework ventures\b/i, label: 'Framework Ventures' },
+  { pattern: /\bgalaxy digital\b|\bgalaxy ventures\b/i, label: 'Galaxy' },
+  { pattern: /\bfounders fund\b/i, label: 'Founders Fund' },
+  { pattern: /\bvariant\b/i, label: 'Variant' },
+  { pattern: /\belectric capital\b/i, label: 'Electric Capital' },
+  { pattern: /\banimoca\b/i, label: 'Animoca Brands' },
+  { pattern: /\bhaun ventures\b/i, label: 'Haun Ventures' },
+  { pattern: /\bhack vc\b/i, label: 'Hack VC' },
+  { pattern: /\bstandard crypto\b/i, label: 'Standard Crypto' },
+  { pattern: /\bamber group\b/i, label: 'Amber Group' },
+  { pattern: /\blightspeed\b/i, label: 'Lightspeed' },
+  { pattern: /\bplaceholder\b/i, label: 'Placeholder' },
+  { pattern: /\bkraken ventures\b/i, label: 'Kraken Ventures' },
+];
+
+function extractVcInvestorsFromText(text: string, fallbackSourceLabel: string): string[] {
+  const matched: string[] = [];
+  for (const entry of KNOWN_VC_FIRM_PATTERNS) {
+    if (entry.pattern.test(text) && !matched.includes(entry.label)) {
+      matched.push(entry.label);
+    }
+    if (matched.length >= 3) break;
+  }
+  return matched.length > 0 ? matched : [fallbackSourceLabel];
+}
+
 export async function fetchVcRaises(): Promise<{
   data: VcRaiseItem[];
   isLive: boolean;
 }> {
-  const rssUrl = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(
+  const crRssUrl = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(
     'https://cryptorank.io/news/feed'
   )}`;
+  const ctInvestUrl = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(
+    'https://cointelegraph.com/rss/tag/investments'
+  )}`;
+  const theBlockRssUrl = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(
+    'https://www.theblock.co/rss.xml'
+  )}`;
+  const dlNewsRssUrl = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(
+    'https://www.dlnews.com/arc/outboundfeeds/rss/'
+  )}`;
+
+  type RssBatch = {
+    items?: Array<{
+      guid?: string;
+      title?: string;
+      link?: string;
+      pubDate?: string;
+      description?: string;
+    }>;
+  };
 
   try {
-    const [rssRes, llamaChainsPing] = await Promise.all([
-      fetchJsonWithTimeout<{
-        items?: Array<{
-          guid?: string;
-          title?: string;
-          link?: string;
-          pubDate?: string;
-          description?: string;
-        }>;
-      }>(rssUrl, {}, 4000).catch(() => null),
+    const [crRes, ctRes, tbRes, dlRes, llamaChainsPing] = await Promise.all([
+      fetchJsonWithTimeout<RssBatch>(crRssUrl, {}, 5500).catch(() => null),
+      fetchJsonWithTimeout<RssBatch>(ctInvestUrl, {}, 5500).catch(() => null),
+      fetchJsonWithTimeout<RssBatch>(theBlockRssUrl, {}, 5500).catch(() => null),
+      fetchJsonWithTimeout<RssBatch>(dlNewsRssUrl, {}, 5500).catch(() => null),
       fetchJsonWithTimeout<unknown[]>(
         'https://api.llama.fi/v2/chains',
         {},
-        4000
+        4500
       ).catch(() => null),
     ]);
 
+    const rawItems: Array<{
+      item: NonNullable<RssBatch['items']>[number];
+      refLabel: string;
+      fallbackUrl: string;
+    }> = [
+      ...(crRes?.items || []).map((item) => ({
+        item,
+        refLabel: 'CryptoRank RSS',
+        fallbackUrl: 'https://cryptorank.io',
+      })),
+      ...(ctRes?.items || []).map((item) => ({
+        item,
+        refLabel: 'Cointelegraph Investments',
+        fallbackUrl: 'https://cointelegraph.com/tags/investments',
+      })),
+      ...(tbRes?.items || []).map((item) => ({
+        item,
+        refLabel: 'The Block',
+        fallbackUrl: 'https://www.theblock.co',
+      })),
+      ...(dlRes?.items || []).map((item) => ({
+        item,
+        refLabel: 'DL News',
+        fallbackUrl: 'https://www.dlnews.com',
+      })),
+    ];
+
     const liveItems: VcRaiseItem[] = [];
-    for (const [idx, it] of (rssRes?.items || []).entries()) {
-      const title = (it.title || '').trim();
-      const desc = (it.description || '').trim();
+    const seenProjectKeys = new Set<string>();
+    for (const [idx, entry] of rawItems.entries()) {
+      const it = entry.item;
+      const title = stripHtml(it.title || '');
+      const desc = stripHtml(it.description || '');
       const combinedText = `${title} ${desc}`;
       if (
         !title ||
-        !/(raise|raises|raised|funding|seed|series|million|billion|venture|round)/i.test(
+        !/(raise|raises|raised|secures|closes|funding|seed|series|million|billion|venture|round|debt|backed by|led by)/i.test(
           combinedText
         )
       ) {
@@ -536,11 +868,14 @@ export async function fetchVcRaises(): Promise<{
       const amount = parseAmountFromHeadline(combinedText);
 
       const projectName = title
-        .split(/raises|secures|closes|lands|completes|\$/i)[0]
+        .split(/raises|secures|closes|lands|completes|seeks|targets|receives|\$/i)[0]
         .replace(/[:\-–|]+$/g, '')
         .trim()
-        .slice(0, 48);
+        .slice(0, 56);
       if (!projectName || projectName.length < 2) continue;
+      const cleanKey = projectName.toLowerCase();
+      if (seenProjectKeys.has(cleanKey)) continue;
+      seenProjectKeys.add(cleanKey);
 
       const parsedTs = it.pubDate ? Math.floor(new Date(it.pubDate).getTime() / 1000) : 0;
       const dateSec =
@@ -548,24 +883,28 @@ export async function fetchVcRaises(): Promise<{
           ? parsedTs
           : Math.floor(Date.now() / 1000) - idx * 3600;
 
+      const chains: string[] = [];
+      if (/solana/i.test(combinedText)) chains.push('Solana');
+      if (/\bbase\b/i.test(combinedText)) chains.push('Base');
+      if (/arbitrum/i.test(combinedText)) chains.push('Arbitrum');
+      if (/bitcoin|btc/i.test(combinedText)) chains.push('Bitcoin');
+      if (/sui/i.test(combinedText)) chains.push('Sui');
+      if (chains.length === 0) chains.push('Ethereum');
+
       liveItems.push({
-        id: `live-cr-${idx}-${projectName.toLowerCase().replace(/[^a-z0-9]/g, '')}`,
+        id: `live-vc-${idx}-${cleanKey.replace(/[^a-z0-9]/g, '')}`,
         name: projectName,
         date: dateSec,
         amount,
         valuation: 'Undisclosed',
         round: detectStageFromHeadline(combinedText),
         category: detectCategoryFromHeadline(combinedText),
-        leadInvestors: ['Reported on CryptoRank Feed'],
-        chains: /base/i.test(combinedText)
-          ? ['Base']
-          : /solana/i.test(combinedText)
-          ? ['Solana']
-          : ['Ethereum'],
-        dataReference: 'CryptoRank RSS Feed',
-        sourceUrl: it.link || 'https://cryptorank.io',
-        source: it.link || 'https://cryptorank.io',
-        evidenceStatus: 'Third-Party Verified',
+        leadInvestors: extractVcInvestorsFromText(combinedText, entry.refLabel),
+        chains,
+        dataReference: entry.refLabel,
+        sourceUrl: it.link || entry.fallbackUrl,
+        source: it.link || entry.fallbackUrl,
+        evidenceStatus: 'Verified',
         lastChecked: new Date().toISOString().slice(0, 10),
       });
     }
@@ -581,20 +920,40 @@ export async function fetchVcRaises(): Promise<{
     const isLive = liveItems.length > 0 || Array.isArray(llamaChainsPing);
     recordHealthLog({
       sourceId: 'src-cryptorank',
-      sourceName: 'CryptoRank & Institutional Raises',
-      endpointUrl: rssUrl,
+      sourceName: 'CryptoRank, The Block, DL News & Cointelegraph VC Feeds',
+      endpointUrl: ctInvestUrl,
       status: liveItems.length > 0 ? 'live' : 'cached',
       lastObserved: new Date().toISOString(),
       recordCount: merged.length,
     });
+    if ((tbRes?.items || []).length > 0) {
+      recordHealthLog({
+        sourceId: 'src-the-block',
+        sourceName: 'The Block RSS',
+        endpointUrl: 'https://www.theblock.co/rss.xml',
+        status: 'live',
+        lastObserved: new Date().toISOString(),
+        recordCount: tbRes?.items?.length || 0,
+      });
+    }
+    if ((dlRes?.items || []).length > 0) {
+      recordHealthLog({
+        sourceId: 'src-dlnews',
+        sourceName: 'DL News RSS',
+        endpointUrl: 'https://www.dlnews.com/arc/outboundfeeds/rss/',
+        status: 'live',
+        lastObserved: new Date().toISOString(),
+        recordCount: dlRes?.items?.length || 0,
+      });
+    }
     return { data: merged, isLive };
   } catch {
     const fallbackData =
       INSTITUTIONAL_VC_RAISES.length > 0 ? INSTITUTIONAL_VC_RAISES : FALLBACK_VC_RAISES;
     recordHealthLog({
       sourceId: 'src-cryptorank',
-      sourceName: 'CryptoRank & Institutional Raises',
-      endpointUrl: rssUrl,
+      sourceName: 'CryptoRank & Multi-Wire VC Feeds',
+      endpointUrl: ctInvestUrl,
       status: 'cached',
       lastObserved: 'Verified Local Archive',
       recordCount: fallbackData.length,
@@ -921,8 +1280,14 @@ export async function fetchTokenSecurityMultiChain(
             nonClosableAccount,
           },
           isFallback: false,
-          evidenceStatus: 'Third-Party Verified',
+          evidenceStatus: 'Verified',
           lastChecked: todayIso,
+          provenance: {
+            state: 'live',
+            sourceName: 'GoPlus & DexScreener',
+            lastObserved: new Date().toISOString(),
+            lastFetched: new Date().toISOString(),
+          },
         },
         isLive: true,
       };
@@ -1021,18 +1386,25 @@ export async function fetchTokenSecurityMultiChain(
           `https://dexscreener.com/${cfg.dexScreenerId || chainKey}/${trimmed}`,
         pairAddress: primaryPair?.pairAddress || '',
         isFallback: false,
-        evidenceStatus: 'Third-Party Verified',
+        evidenceStatus: 'Verified',
         lastChecked: todayIso,
+        provenance: {
+          state: 'live',
+          sourceName: 'GoPlus & DexScreener',
+          lastObserved: new Date().toISOString(),
+          lastFetched: new Date().toISOString(),
+        },
       },
       isLive: true,
     };
   } catch (err) {
+    const errFetched = new Date().toISOString();
     recordHealthLog({
       sourceId: 'src-goplus',
       sourceName: 'GoPlus Security API',
       endpointUrl: `https://api.gopluslabs.io/api/v1/token_security/${cfg.evmChainId || 1}`,
       status: 'fallback',
-      lastObserved: 'Cached Fallback',
+      lastObserved: 'Fallback Snapshot',
       errorDetail: err instanceof Error ? err.message : 'Request failed',
     });
 
@@ -1042,8 +1414,14 @@ export async function fetchTokenSecurityMultiChain(
         data: {
           ...known,
           chainKey,
-          evidenceStatus: 'Third-Party Verified',
+          evidenceStatus: 'Estimated',
           lastChecked: todayIso,
+          provenance: {
+            state: 'fallback',
+            sourceName: 'GoPlus Security API',
+            lastObserved: 'Fallback Snapshot',
+            lastFetched: errFetched,
+          },
         },
         isLive: false,
       };
@@ -1069,8 +1447,14 @@ export async function fetchTokenSecurityMultiChain(
         dexUrl: `https://dexscreener.com/${cfg.dexScreenerId || chainKey}/${trimmed}`,
         pairAddress: '',
         isFallback: true,
-        evidenceStatus: 'Unverified',
+        evidenceStatus: 'Unavailable',
         lastChecked: todayIso,
+        provenance: {
+          state: 'unavailable',
+          sourceName: 'GoPlus Security API',
+          lastObserved: 'Unavailable',
+          lastFetched: errFetched,
+        },
       },
       isLive: false,
     };
@@ -1179,12 +1563,13 @@ export async function fetchEvmWalletProfile(
     const tokenCount = tokens.length;
     const score = calculateActivityScore(txCount, tokenCount, nativeBalance);
 
+    const fetchedNow = new Date().toISOString();
     recordHealthLog({
       sourceId: 'src-blockscout',
       sourceName: `Blockscout (${cfg.shortName})`,
       endpointUrl: apiBase,
       status: 'live',
-      lastObserved: new Date().toISOString(),
+      lastObserved: fetchedNow,
       recordCount: transactions.length,
     });
 
@@ -1207,16 +1592,23 @@ export async function fetchEvmWalletProfile(
         },
         isFallback: false,
         dataUnavailable: false,
+        provenance: {
+          state: 'live',
+          sourceName: `Blockscout (${cfg.shortName})`,
+          lastObserved: fetchedNow,
+          lastFetched: fetchedNow,
+        },
       },
       isLive: true,
     };
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Public RPC / Explorer unreachable';
+    const errNow = new Date().toISOString();
     recordHealthLog({
       sourceId: 'src-blockscout',
       sourceName: `Blockscout (${cfg.shortName})`,
       endpointUrl: apiBase,
-      status: 'fallback',
+      status: 'unavailable',
       lastObserved: 'Unavailable',
       errorDetail: msg,
     });
@@ -1236,6 +1628,13 @@ export async function fetchEvmWalletProfile(
         isFallback: true,
         dataUnavailable: true,
         errorMessage: `Data Unavailable on Free RPC (${msg})`,
+        provenance: {
+          state: 'unavailable',
+          sourceName: `Blockscout (${cfg.shortName})`,
+          lastObserved: 'Unavailable',
+          lastFetched: errNow,
+          note: msg,
+        },
       },
       isLive: false,
     };
@@ -1274,13 +1673,14 @@ export async function fetchSolanaWalletProfile(addressInput: string): Promise<{
 
     const lamports = balRes?.result?.value;
     if (typeof lamports !== 'number') throw new Error('Invalid Solana balance response');
+    const fetchedNow = new Date().toISOString();
 
     recordHealthLog({
       sourceId: 'src-solana-rpc',
       sourceName: 'Solana Public RPC',
       endpointUrl: solRpc,
       status: 'live',
-      lastObserved: new Date().toISOString(),
+      lastObserved: fetchedNow,
       recordCount: Array.isArray(sigRes?.result) ? sigRes.result.length : 0,
     });
 
@@ -1291,16 +1691,23 @@ export async function fetchSolanaWalletProfile(addressInput: string): Promise<{
         signatures: Array.isArray(sigRes?.result) ? sigRes.result : [],
         isFallback: false,
         dataUnavailable: false,
+        provenance: {
+          state: 'live',
+          sourceName: 'Solana Public RPC',
+          lastObserved: fetchedNow,
+          lastFetched: fetchedNow,
+        },
       },
       isLive: true,
     };
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Solana public RPC rate-limited';
+    const errNow = new Date().toISOString();
     recordHealthLog({
       sourceId: 'src-solana-rpc',
       sourceName: 'Solana Public RPC',
       endpointUrl: solRpc,
-      status: 'fallback',
+      status: 'unavailable',
       lastObserved: 'Unavailable',
       errorDetail: msg,
     });
@@ -1312,6 +1719,13 @@ export async function fetchSolanaWalletProfile(addressInput: string): Promise<{
         isFallback: true,
         dataUnavailable: true,
         errorMessage: `Data Unavailable on Free RPC (${msg})`,
+        provenance: {
+          state: 'unavailable',
+          sourceName: 'Solana Public RPC',
+          lastObserved: 'Unavailable',
+          lastFetched: errNow,
+          note: msg,
+        },
       },
       isLive: false,
     };
@@ -1356,10 +1770,18 @@ export async function resolveWeb3Identity(nameInput: string): Promise<ResolvedId
 }
 
 export async function fetchLiveBaseTokenPrices(): Promise<Record<string, number>> {
+  const endpointUrl =
+    'https://api.coingecko.com/api/v3/simple/price?ids=ethereum,usd-coin,coinbase-wrapped-btc,aerodrome-finance,degen-base,solana,binancecoin,polygon-ecosystem-token,arbitrum,avalanche-2&vs_currencies=usd';
   try {
-    const res = await fetchJsonWithTimeout<Record<string, { usd?: number }>>(
-      'https://api.coingecko.com/api/v3/simple/price?ids=ethereum,usd-coin,coinbase-wrapped-btc,aerodrome-finance,degen-base,solana,binancecoin,polygon-ecosystem-token,arbitrum,avalanche-2&vs_currencies=usd'
-    );
+    const res = await fetchJsonWithTimeout<Record<string, { usd?: number }>>(endpointUrl);
+    recordHealthLog({
+      sourceId: 'src-coingecko-prices',
+      sourceName: 'CoinGecko Simple Price',
+      endpointUrl,
+      status: 'live',
+      lastObserved: new Date().toISOString(),
+      recordCount: 10,
+    });
     return {
       ETH: res?.ethereum?.usd || 3380,
       USDC: res?.['usd-coin']?.usd || 1.0,
@@ -1372,7 +1794,15 @@ export async function fetchLiveBaseTokenPrices(): Promise<Record<string, number>
       ARB: res?.arbitrum?.usd || 0.94,
       AVAX: res?.['avalanche-2']?.usd || 36.2,
     };
-  } catch {
+  } catch (err) {
+    recordHealthLog({
+      sourceId: 'src-coingecko-prices',
+      sourceName: 'CoinGecko Simple Price',
+      endpointUrl,
+      status: 'fallback',
+      lastObserved: 'Fallback Snapshot',
+      errorDetail: err instanceof Error ? err.message : 'Request failed',
+    });
     return {
       ETH: 3380,
       USDC: 1.0,
@@ -1411,7 +1841,7 @@ export async function fetchCexExchanges(): Promise<{
       sourceName: 'CoinGecko Exchanges',
       endpointUrl,
       status: 'fallback',
-      lastObserved: 'Cached Fallback',
+      lastObserved: 'Fallback Snapshot',
       errorDetail: err instanceof Error ? err.message : 'Request failed',
     });
     return { data: FALLBACK_CEX_EXCHANGES, isLive: false };
@@ -1446,9 +1876,835 @@ export async function fetchDexOverview(): Promise<{
         chains: Array.isArray(p.chains) ? p.chains : [],
       }));
     if (list.length === 0) throw new Error('Empty DEX overview');
+    recordHealthLog({
+      sourceId: 'src-defillama-dex',
+      sourceName: 'DefiLlama DEX Overview',
+      endpointUrl,
+      status: 'live',
+      lastObserved: new Date().toISOString(),
+      recordCount: list.length,
+    });
     return { data: list, isLive: true };
-  } catch {
+  } catch (err) {
+    recordHealthLog({
+      sourceId: 'src-defillama-dex',
+      sourceName: 'DefiLlama DEX Overview',
+      endpointUrl,
+      status: 'fallback',
+      lastObserved: 'Fallback Snapshot',
+      errorDetail: err instanceof Error ? err.message : 'Request failed',
+    });
     return { data: FALLBACK_DEX_OVERVIEW, isLive: false };
+  }
+}
+
+export async function fetchDerivativesExchanges(): Promise<{
+  data: DerivativesExchangeItem[];
+  isLive: boolean;
+  error?: string;
+}> {
+  const endpointUrl =
+    'https://api.coingecko.com/api/v3/derivatives/exchanges?per_page=25&page=1';
+  try {
+    const res = await fetchJsonWithTimeout<DerivativesExchangeItem[]>(endpointUrl, {}, 10000);
+    if (!Array.isArray(res) || res.length === 0) throw new Error('Empty derivatives list');
+    recordHealthLog({
+      sourceId: 'src-coingecko-derivatives',
+      sourceName: 'CoinGecko Derivatives API',
+      endpointUrl,
+      status: 'live',
+      lastObserved: new Date().toISOString(),
+      recordCount: res.length,
+    });
+    return { data: res, isLive: true };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Derivatives API unavailable';
+    recordHealthLog({
+      sourceId: 'src-coingecko-derivatives',
+      sourceName: 'CoinGecko Derivatives API',
+      endpointUrl,
+      status: 'unavailable',
+      lastObserved: 'Unavailable',
+      errorDetail: msg,
+    });
+    return { data: [], isLive: false, error: msg };
+  }
+}
+
+export async function fetchDefiHacks(): Promise<{
+  data: DefiHackItem[];
+  isLive: boolean;
+  error?: string;
+}> {
+  const endpointUrl = 'https://api.llama.fi/hacks';
+  try {
+    const res = await fetchJsonWithTimeout<DefiHackItem[]>(endpointUrl, {}, 10000);
+    if (!Array.isArray(res) || res.length === 0) throw new Error('Empty hacks feed');
+    const sorted = [...res].sort((a, b) => (b.date || 0) - (a.date || 0)).slice(0, 60);
+    recordHealthLog({
+      sourceId: 'src-defillama-hacks',
+      sourceName: 'DefiLlama Hacks & Exploits API',
+      endpointUrl,
+      status: 'live',
+      lastObserved: new Date().toISOString(),
+      recordCount: res.length,
+    });
+    return { data: sorted, isLive: true };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Hacks feed unavailable';
+    recordHealthLog({
+      sourceId: 'src-defillama-hacks',
+      sourceName: 'DefiLlama Hacks & Exploits API',
+      endpointUrl,
+      status: 'unavailable',
+      lastObserved: 'Unavailable',
+      errorDetail: msg,
+    });
+    return { data: [], isLive: false, error: msg };
+  }
+}
+
+let trendingCache: { data: TrendingCoinItem[]; expiresAt: number } | null = null;
+
+export async function fetchTrendingTokens(): Promise<{
+  data: TrendingCoinItem[];
+  isLive: boolean;
+}> {
+  const endpointUrl = 'https://api.coingecko.com/api/v3/search/trending';
+  if (trendingCache && Date.now() < trendingCache.expiresAt) {
+    return { data: trendingCache.data, isLive: true };
+  }
+  try {
+    const res = await fetchJsonWithTimeout<{
+      coins?: Array<{
+        item?: {
+          id?: string;
+          name?: string;
+          symbol?: string;
+          market_cap_rank?: number | null;
+          data?: {
+            price?: number;
+            price_change_percentage_24h?: { usd?: number };
+          };
+        };
+      }>;
+    }>(endpointUrl, {}, 8000);
+
+    const mapped: TrendingCoinItem[] = (res?.coins || [])
+      .map((entry) => entry.item)
+      .filter((it): it is NonNullable<typeof it> => Boolean(it?.id && it?.name && it?.symbol))
+      .slice(0, 10)
+      .map((it) => ({
+        id: String(it.id),
+        name: String(it.name),
+        symbol: String(it.symbol).toUpperCase(),
+        marketCapRank: typeof it.market_cap_rank === 'number' ? it.market_cap_rank : null,
+        priceUsd: typeof it.data?.price === 'number' ? it.data.price : null,
+        change24hPct:
+          typeof it.data?.price_change_percentage_24h?.usd === 'number'
+            ? it.data.price_change_percentage_24h.usd
+            : null,
+        url: `https://www.coingecko.com/en/coins/${encodeURIComponent(String(it.id))}`,
+      }));
+
+    if (mapped.length === 0) throw new Error('Empty trending response');
+    trendingCache = { data: mapped, expiresAt: Date.now() + 5 * 60 * 1000 };
+    recordHealthLog({
+      sourceId: 'src-coingecko-trending',
+      sourceName: 'CoinGecko Search Trending',
+      endpointUrl,
+      status: 'live',
+      lastObserved: new Date().toISOString(),
+      recordCount: mapped.length,
+    });
+    return { data: mapped, isLive: true };
+  } catch (err) {
+    recordHealthLog({
+      sourceId: 'src-coingecko-trending',
+      sourceName: 'CoinGecko Search Trending',
+      endpointUrl,
+      status: 'unavailable',
+      lastObserved: 'Unavailable',
+      errorDetail: err instanceof Error ? err.message : 'Trending unavailable',
+    });
+    return { data: trendingCache?.data || [], isLive: false };
+  }
+}
+
+export async function fetchBitcoinMempoolStats(): Promise<BitcoinMempoolStats | null> {
+  const feesUrl = 'https://mempool.space/api/v1/fees/recommended';
+  const tipUrl = 'https://mempool.space/api/blocks/tip/height';
+  try {
+    const [fees, tipRaw] = await Promise.all([
+      fetchJsonWithTimeout<{
+        fastestFee?: number;
+        halfHourFee?: number;
+        hourFee?: number;
+        economyFee?: number;
+      }>(feesUrl, {}, 6000),
+      fetch(tipUrl).then((r) => (r.ok ? r.text() : '0')),
+    ]);
+    const blockHeight = Number(tipRaw) || 0;
+    const stats: BitcoinMempoolStats = {
+      blockHeight,
+      fastestFeeSatVb: Number(fees?.fastestFee) || 0,
+      halfHourFeeSatVb: Number(fees?.halfHourFee) || 0,
+      hourFeeSatVb: Number(fees?.hourFee) || 0,
+      economyFeeSatVb: Number(fees?.economyFee) || 0,
+      isLive: true,
+      fetchedAt: new Date().toISOString(),
+    };
+    recordHealthLog({
+      sourceId: 'src-mempool-space',
+      sourceName: 'Mempool.space Bitcoin L1 API',
+      endpointUrl: feesUrl,
+      status: 'live',
+      lastObserved: stats.fetchedAt,
+      recordCount: 1,
+    });
+    return stats;
+  } catch (err) {
+    recordHealthLog({
+      sourceId: 'src-mempool-space',
+      sourceName: 'Mempool.space Bitcoin L1 API',
+      endpointUrl: feesUrl,
+      status: 'unavailable',
+      lastObserved: 'Unavailable',
+      errorDetail: err instanceof Error ? err.message : 'Mempool API failed',
+    });
+    return null;
+  }
+}
+
+export async function fetchSolanaNetworkPerf(): Promise<SolanaPerfStats | null> {
+  const rpcUrl = 'https://solana-rpc.publicnode.com';
+  try {
+    const res = await fetchJsonWithTimeout<{
+      result?: Array<{
+        slot?: number;
+        numNonVoteTransactions?: number;
+        numTransactions?: number;
+        samplePeriodSecs?: number;
+      }>;
+    }>(
+      rpcUrl,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'getRecentPerformanceSamples',
+          params: [1],
+        }),
+      },
+      6000
+    );
+    const sample = res?.result?.[0];
+    if (!sample?.samplePeriodSecs) throw new Error('Empty Solana perf sample');
+    const txs = sample.numNonVoteTransactions ?? sample.numTransactions ?? 0;
+    const tps = Math.round(txs / sample.samplePeriodSecs);
+    const stats: SolanaPerfStats = {
+      slot: Number(sample.slot) || 0,
+      tps,
+      samplePeriodSecs: sample.samplePeriodSecs,
+      isLive: true,
+      fetchedAt: new Date().toISOString(),
+    };
+    recordHealthLog({
+      sourceId: 'src-solana-publicnode',
+      sourceName: 'Solana PublicNode RPC',
+      endpointUrl: rpcUrl,
+      status: 'live',
+      lastObserved: stats.fetchedAt,
+      recordCount: 1,
+    });
+    return stats;
+  } catch (err) {
+    recordHealthLog({
+      sourceId: 'src-solana-publicnode',
+      sourceName: 'Solana PublicNode RPC',
+      endpointUrl: rpcUrl,
+      status: 'unavailable',
+      lastObserved: 'Unavailable',
+      errorDetail: err instanceof Error ? err.message : 'Solana RPC failed',
+    });
+    return null;
+  }
+}
+
+export async function fetchStablecoinChainLiquidity(): Promise<{
+  data: StablecoinChainSupplyItem[];
+  isLive: boolean;
+}> {
+  const endpointUrl = 'https://stablecoins.llama.fi/stablecoinchains';
+  try {
+    const res = await fetchJsonWithTimeout<
+      Array<{
+        name?: string;
+        tokenSymbol?: string;
+        totalCirculatingUSD?: { peggedUSD?: number };
+      }>
+    >(endpointUrl, {}, 9000);
+    if (!Array.isArray(res) || res.length === 0) throw new Error('Empty chain liquidity');
+    const mapped: StablecoinChainSupplyItem[] = res
+      .map((item) => ({
+        name: String(item.name || ''),
+        tokenSymbol: item.tokenSymbol || undefined,
+        totalCirculatingUsd: Number(item.totalCirculatingUSD?.peggedUSD) || 0,
+      }))
+      .filter((item) => item.name && item.totalCirculatingUsd > 0)
+      .sort((a, b) => b.totalCirculatingUsd - a.totalCirculatingUsd);
+
+    recordHealthLog({
+      sourceId: 'src-defillama-stablecoin-chains',
+      sourceName: 'DefiLlama Stablecoin Chains API',
+      endpointUrl,
+      status: 'live',
+      lastObserved: new Date().toISOString(),
+      recordCount: mapped.length,
+    });
+    return { data: mapped, isLive: true };
+  } catch (err) {
+    recordHealthLog({
+      sourceId: 'src-defillama-stablecoin-chains',
+      sourceName: 'DefiLlama Stablecoin Chains API',
+      endpointUrl,
+      status: 'unavailable',
+      lastObserved: 'Unavailable',
+      errorDetail: err instanceof Error ? err.message : 'Request failed',
+    });
+    return { data: [], isLive: false };
+  }
+}
+
+export async function fetchDexAggregatorsOverview(): Promise<{
+  data: DexAggregatorOverviewItem[];
+  total24h: number;
+  isLive: boolean;
+  error?: string;
+}> {
+  const endpointUrl =
+    'https://api.llama.fi/overview/aggregators?excludeTotalDataChart=true&excludeTotalDataChartBreakdown=true';
+  try {
+    const res = await fetchJsonWithTimeout<{
+      total24h?: number;
+      protocols?: Array<{
+        name?: string;
+        displayName?: string;
+        total24h?: number | null;
+        change_1d?: number | null;
+        chains?: string[];
+        slug?: string;
+      }>;
+    }>(endpointUrl, {}, 9000);
+    const list = (res?.protocols || [])
+      .filter((p) => typeof p.total24h === 'number' && (p.total24h || 0) > 0)
+      .map((p) => ({
+        name: String(p.name || ''),
+        displayName: p.displayName || p.name,
+        total24h: Number(p.total24h) || 0,
+        change_1d: typeof p.change_1d === 'number' ? p.change_1d : null,
+        chains: Array.isArray(p.chains) ? p.chains : [],
+        slug: p.slug,
+      }))
+      .sort((a, b) => b.total24h - a.total24h)
+      .slice(0, 30);
+
+    recordHealthLog({
+      sourceId: 'src-defillama-aggregators',
+      sourceName: 'DefiLlama DEX Aggregators API',
+      endpointUrl,
+      status: 'live',
+      lastObserved: new Date().toISOString(),
+      recordCount: list.length,
+    });
+    return {
+      data: list,
+      total24h: Number(res?.total24h) || list.reduce((sum, x) => sum + x.total24h, 0),
+      isLive: true,
+    };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Aggregators feed unavailable';
+    recordHealthLog({
+      sourceId: 'src-defillama-aggregators',
+      sourceName: 'DefiLlama DEX Aggregators API',
+      endpointUrl,
+      status: 'unavailable',
+      lastObserved: 'Unavailable',
+      errorDetail: msg,
+    });
+    return { data: [], total24h: 0, isLive: false, error: msg };
+  }
+}
+
+export async function fetchLifiLiveRoutingSummary(): Promise<LifiRoutingSummary | null> {
+  const chainsUrl = 'https://li.quest/v1/chains';
+  const toolsUrl = 'https://li.quest/v1/tools';
+  try {
+    const [chainsRes, toolsRes] = await Promise.all([
+      fetchJsonWithTimeout<{ chains?: Array<{ name?: string }> }>(chainsUrl, {}, 7000),
+      fetchJsonWithTimeout<{
+        bridges?: Array<{ name?: string }>;
+        exchanges?: Array<{ name?: string }>;
+      }>(toolsUrl, {}, 7000),
+    ]);
+    const summary: LifiRoutingSummary = {
+      chainsCount: chainsRes?.chains?.length || 0,
+      bridgesCount: toolsRes?.bridges?.length || 0,
+      exchangesCount: toolsRes?.exchanges?.length || 0,
+      sampleBridgeNames: (toolsRes?.bridges || [])
+        .map((b) => String(b.name || ''))
+        .filter(Boolean)
+        .slice(0, 6),
+      sampleExchangeNames: (toolsRes?.exchanges || [])
+        .map((e) => String(e.name || ''))
+        .filter(Boolean)
+        .slice(0, 6),
+      isLive: true,
+      fetchedAt: new Date().toISOString(),
+    };
+    recordHealthLog({
+      sourceId: 'src-lifi-routing',
+      sourceName: 'LI.FI Chains & Routing API',
+      endpointUrl: toolsUrl,
+      status: 'live',
+      lastObserved: summary.fetchedAt,
+      recordCount: summary.bridgesCount + summary.exchangesCount,
+    });
+    return summary;
+  } catch (err) {
+    recordHealthLog({
+      sourceId: 'src-lifi-routing',
+      sourceName: 'LI.FI Chains & Routing API',
+      endpointUrl: toolsUrl,
+      status: 'unavailable',
+      lastObserved: 'Unavailable',
+      errorDetail: err instanceof Error ? err.message : 'LI.FI unavailable',
+    });
+    return null;
+  }
+}
+
+const LAUNCHPAD_BINANCE_SYMBOLS = [
+  'EDUUSDT',
+  'HOOKUSDT',
+  'ARKMUSDT',
+  'ALTUSDT',
+  'ENAUSDT',
+  'ETHFIUSDT',
+  'SAGAUSDT',
+  'IOUSDT',
+  'NOTUSDT',
+  'BBUSDT',
+  'ZROUSDT',
+  'LISTAUSDT',
+];
+
+export async function fetchBinanceLaunchpadBenchmarks(): Promise<{
+  data: LaunchpadSpotBenchmark[];
+  isLive: boolean;
+}> {
+  const endpointUrl = `https://data-api.binance.vision/api/v3/ticker/24hr?symbols=${encodeURIComponent(
+    JSON.stringify(LAUNCHPAD_BINANCE_SYMBOLS)
+  )}`;
+  try {
+    const res = await fetchJsonWithTimeout<
+      Array<{
+        symbol: string;
+        lastPrice: string;
+        priceChangePercent: string;
+        quoteVolume: string;
+      }>
+    >(endpointUrl, {}, 7000);
+    if (!Array.isArray(res) || res.length === 0) throw new Error('Empty Binance Launchpad benchmarks');
+
+    const mapped: LaunchpadSpotBenchmark[] = res
+      .map((item) => {
+        const baseAsset = item.symbol.replace(/USDT$/, '');
+        return {
+          symbol: item.symbol,
+          baseAsset,
+          lastPrice: Number(item.lastPrice) || 0,
+          priceChangePercent: Number(item.priceChangePercent) || 0,
+          quoteVolume: Number(item.quoteVolume) || 0,
+          tradeUrl: `https://www.binance.com/en/trade/${baseAsset}_USDT?type=spot`,
+        };
+      })
+      .sort((a, b) => b.quoteVolume - a.quoteVolume);
+
+    recordHealthLog({
+      sourceId: 'src-binance-public',
+      sourceName: 'Binance Spot Public API (Launchpool Benchmarks)',
+      endpointUrl,
+      status: 'live',
+      lastObserved: new Date().toISOString(),
+      recordCount: mapped.length,
+    });
+    return { data: mapped, isLive: true };
+  } catch (err) {
+    recordHealthLog({
+      sourceId: 'src-binance-public',
+      sourceName: 'Binance Spot Public API',
+      endpointUrl,
+      status: 'unavailable',
+      lastObserved: 'Unavailable',
+      errorDetail: err instanceof Error ? err.message : 'Request failed',
+    });
+    return { data: [], isLive: false };
+  }
+}
+
+export interface LiveLaunchpadToken {
+  id: string;
+  symbol: string;
+  name: string;
+  image: string;
+  currentPrice: number;
+  marketCap: number;
+  marketCapRank: number | null;
+  volume24h: number;
+  change24hPct: number;
+  officialUrl: string;
+}
+
+export interface LiveTokenLaunchNotice {
+  id: string;
+  venueName: string;
+  categoryLabel: string;
+  title: string;
+  publishedAt: string;
+  url: string;
+}
+
+export async function fetchLiveLaunchpadEcosystemTokens(): Promise<{
+  data: LiveLaunchpadToken[];
+  isLive: boolean;
+}> {
+  const endpointUrl =
+    'https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&category=launchpad&order=market_cap_desc&per_page=25&page=1&sparkline=false';
+  const nowIso = new Date().toISOString();
+
+  try {
+    if (typeof window !== 'undefined' && window.sessionStorage) {
+      const raw = window.sessionStorage.getItem(COINGECKO_LAUNCHPAD_CACHE_KEY);
+      if (raw) {
+        const cached = JSON.parse(raw) as {
+          cachedAtMs: number;
+          data: LiveLaunchpadToken[];
+          lastObserved: string;
+        };
+        if (
+          cached &&
+          Array.isArray(cached.data) &&
+          cached.data.length > 0 &&
+          Date.now() - cached.cachedAtMs < COINGECKO_LAUNCHPAD_TTL_MS
+        ) {
+          recordHealthLog({
+            sourceId: 'src-coingecko-launchpads',
+            sourceName: 'CoinGecko Launchpad Ecosystem API',
+            endpointUrl,
+            status: 'live',
+            lastObserved: cached.lastObserved,
+            recordCount: cached.data.length,
+          });
+          return { data: cached.data, isLive: true };
+        }
+      }
+    }
+  } catch {
+    // Ignore cache read error
+  }
+
+  try {
+    const res = await fetchJsonWithTimeout<
+      Array<{
+        id: string;
+        symbol: string;
+        name: string;
+        image: string;
+        current_price: number | null;
+        market_cap: number | null;
+        market_cap_rank: number | null;
+        total_volume: number | null;
+        price_change_percentage_24h: number | null;
+      }>
+    >(endpointUrl, {}, 8500);
+
+    if (!Array.isArray(res) || res.length === 0) {
+      throw new Error('Empty CoinGecko launchpad category payload');
+    }
+
+    const mapped: LiveLaunchpadToken[] = res.map((c) => ({
+      id: c.id,
+      symbol: (c.symbol || '').toUpperCase(),
+      name: c.name,
+      image: c.image,
+      currentPrice: Number(c.current_price) || 0,
+      marketCap: Number(c.market_cap) || 0,
+      marketCapRank: c.market_cap_rank ?? null,
+      volume24h: Number(c.total_volume) || 0,
+      change24hPct: Number(c.price_change_percentage_24h) || 0,
+      officialUrl: `https://www.coingecko.com/en/coins/${encodeURIComponent(c.id)}`,
+    }));
+
+    try {
+      if (typeof window !== 'undefined' && window.sessionStorage) {
+        window.sessionStorage.setItem(
+          COINGECKO_LAUNCHPAD_CACHE_KEY,
+          JSON.stringify({
+            cachedAtMs: Date.now(),
+            data: mapped,
+            lastObserved: nowIso,
+          })
+        );
+      }
+    } catch {
+      // Ignore storage quota errors
+    }
+
+    recordHealthLog({
+      sourceId: 'src-coingecko-launchpads',
+      sourceName: 'CoinGecko Launchpad Ecosystem API',
+      endpointUrl,
+      status: 'live',
+      lastObserved: nowIso,
+      recordCount: mapped.length,
+    });
+    return { data: mapped, isLive: true };
+  } catch (err) {
+    recordHealthLog({
+      sourceId: 'src-coingecko-launchpads',
+      sourceName: 'CoinGecko Launchpad Ecosystem API',
+      endpointUrl,
+      status: 'unavailable',
+      lastObserved: 'Unavailable',
+      errorDetail: err instanceof Error ? err.message : 'CoinGecko launchpads failed',
+    });
+    return { data: [], isLive: false };
+  }
+}
+
+export async function fetchLiveTokenLaunchNotices(): Promise<{
+  data: LiveTokenLaunchNotice[];
+  isLive: boolean;
+}> {
+  const binanceUrl =
+    'https://www.binance.com/bapi/apex/v1/public/apex/cms/article/list/query?type=1&pageNo=1&pageSize=10';
+  const bybitUrl = 'https://api.bybit.com/v5/announcements/index?locale=en-US&limit=25';
+
+  const [bncRes, bybRes] = await Promise.all([
+    fetchJsonWithTimeout<{
+      data?: {
+        catalogs?: Array<{
+          catalogId?: number;
+          catalogName?: string;
+          articles?: Array<{
+            id?: number;
+            code?: string;
+            title?: string;
+            releaseDate?: number;
+          }>;
+        }>;
+      };
+    }>(binanceUrl, {}, 7500).catch(() => null),
+    fetchJsonWithTimeout<{
+      result?: {
+        list?: Array<{
+          title?: string;
+          type?: { title?: string };
+          url?: string;
+          dateTimestamp?: number;
+        }>;
+      };
+    }>(bybitUrl, {}, 7500).catch(() => null),
+  ]);
+
+  const notices: LiveTokenLaunchNotice[] = [];
+
+  const bncCatalogs = bncRes?.data?.catalogs || [];
+  let bncCount = 0;
+  for (const cat of bncCatalogs) {
+    const catName = (cat.catalogName || '').trim();
+    const isLaunchCat =
+      cat.catalogId === 48 ||
+      cat.catalogId === 128 ||
+      cat.catalogId === 93 ||
+      /listing|airdrop|launchpool|launchpad|megadrop|hodler/i.test(catName);
+    for (const art of (cat.articles || []).slice(0, 8)) {
+      bncCount += 1;
+      if (!art.title || !art.code) continue;
+      if (!isLaunchCat && !/launchpool|launchpad|megadrop|hodler|tge|listing/i.test(art.title)) {
+        continue;
+      }
+      const ts = art.releaseDate
+        ? new Date(art.releaseDate > 1e12 ? art.releaseDate : art.releaseDate * 1000).toISOString()
+        : new Date().toISOString();
+      notices.push({
+        id: `bnc-launch-${art.id || art.code}`,
+        venueName: 'Binance',
+        categoryLabel: catName || 'New Cryptocurrency Listing',
+        title: stripHtml(art.title),
+        publishedAt: ts,
+        url: `https://www.binance.com/en/support/announcement/${encodeURIComponent(art.code)}`,
+      });
+    }
+  }
+
+  if (bncCount > 0) {
+    recordHealthLog({
+      sourceId: 'src-binance-cms',
+      sourceName: 'Binance Announcements CMS API',
+      endpointUrl: binanceUrl,
+      status: 'live',
+      lastObserved: new Date().toISOString(),
+      recordCount: bncCount,
+    });
+  }
+
+  const bybList = bybRes?.result?.list || [];
+  for (const [idx, item] of bybList.entries()) {
+    const typeTitle = item.type?.title || '';
+    const title = item.title || '';
+    if (
+      !title ||
+      !item.url ||
+      (!/listing|launchpool|launchpad|token splash|bybit/i.test(typeTitle) &&
+        !/launchpool|launchpad|token splash|list|tge/i.test(title))
+    ) {
+      continue;
+    }
+    const ts = item.dateTimestamp
+      ? new Date(
+          item.dateTimestamp > 1e12 ? item.dateTimestamp : item.dateTimestamp * 1000
+        ).toISOString()
+      : new Date().toISOString();
+    notices.push({
+      id: `byb-launch-${idx}-${title.slice(0, 12).replace(/[^a-z0-9]/gi, '')}`,
+      venueName: 'Bybit',
+      categoryLabel: typeTitle || 'New Listings',
+      title: stripHtml(title),
+      publishedAt: ts,
+      url: item.url,
+    });
+  }
+
+  if (bybList.length > 0) {
+    recordHealthLog({
+      sourceId: 'src-bybit-announcements',
+      sourceName: 'Bybit Announcements v5 API',
+      endpointUrl: bybitUrl,
+      status: 'live',
+      lastObserved: new Date().toISOString(),
+      recordCount: bybList.length,
+    });
+  }
+
+  notices.sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
+  return {
+    data: notices.slice(0, 18),
+    isLive: notices.length > 0,
+  };
+}
+
+export async function fetchLiveWeb3EventsFeed(): Promise<{
+  data: Web3EventItem[];
+  isLive: boolean;
+}> {
+  const feeds = [
+    {
+      name: 'Ethereum Foundation',
+      rssUrl: 'https://blog.ethereum.org/en/feed.xml',
+      defaultChain: 'ethereum' as ChainKey,
+    },
+    {
+      name: 'Cointelegraph',
+      rssUrl: 'https://cointelegraph.com/rss',
+      defaultChain: 'all' as ChainKey,
+    },
+    {
+      name: 'Decrypt',
+      rssUrl: 'https://decrypt.co/feed',
+      defaultChain: 'all' as ChainKey,
+    },
+  ];
+
+  try {
+    const batches = await Promise.all(
+      feeds.map(async (f) => {
+        const apiUrl = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(f.rssUrl)}`;
+        const res = await fetchJsonWithTimeout<{
+          items?: Array<{
+            guid?: string;
+            title?: string;
+            link?: string;
+            pubDate?: string;
+            description?: string;
+          }>;
+        }>(apiUrl, {}, 6000).catch(() => null);
+        return (res?.items || []).map((it) => ({ ...it, publisher: f.name, defaultChain: f.defaultChain }));
+      })
+    );
+
+    const flat = batches.flat();
+    const events: Web3EventItem[] = [];
+    const seenTitles = new Set<string>();
+
+    for (const [idx, it] of flat.entries()) {
+      const title = stripHtml(it.title || '');
+      const desc = stripHtml(it.description || '').slice(0, 190);
+      const hay = `${title} ${desc}`.toLowerCase();
+      if (
+        !title ||
+        !/(hackathon|devcon|ethglobal|token2049|breakpoint|consensus|summit|conference|meetup|bounty|builders|symposium)/i.test(
+          hay
+        )
+      ) {
+        continue;
+      }
+      const key = title.toLowerCase().slice(0, 48);
+      if (seenTitles.has(key)) continue;
+      seenTitles.add(key);
+
+      const eventType: Web3EventItem['eventType'] = /hackathon|bounty|builders/i.test(hay)
+        ? 'Hackathon'
+        : /meetup/i.test(hay)
+        ? 'Meetup'
+        : 'Conference';
+
+      let chain: ChainKey = it.defaultChain;
+      if (/solana|breakpoint/i.test(hay)) chain = 'solana';
+      else if (/\bbase\b/i.test(hay)) chain = 'base';
+      else if (/arbitrum/i.test(hay)) chain = 'arbitrum';
+      else if (/ethereum|devcon|ethglobal/i.test(hay)) chain = 'ethereum';
+
+      events.push({
+        id: `live-evt-${idx}-${key.replace(/[^a-z0-9]/g, '').slice(0, 16)}`,
+        name: title,
+        dateRange: it.pubDate ? new Date(it.pubDate).toLocaleDateString() : 'Live Announcement',
+        location: `Reported by ${it.publisher}`,
+        eventType,
+        chain,
+        prizeOrTicket: `${it.publisher} Ecosystem Update`,
+        description: desc || 'Read full announcement and participation details on official portal.',
+        url: it.link || 'https://ethereum.org/en/community/events/',
+        isFeatured: false,
+      });
+    }
+
+    if (events.length > 0) {
+      recordHealthLog({
+        sourceId: 'src-cryptocompare',
+        sourceName: 'Live Ecosystem Events & Hackathon RSS',
+        endpointUrl: 'https://blog.ethereum.org/en/feed.xml',
+        status: 'live',
+        lastObserved: new Date().toISOString(),
+        recordCount: events.length,
+      });
+    }
+    return { data: events.slice(0, 12), isLive: events.length > 0 };
+  } catch {
+    return { data: [], isLive: false };
   }
 }
 
@@ -1652,42 +2908,33 @@ export async function fetchCryptoNews(
     }
   });
 
-  const ccPromise = (async (): Promise<CryptoNewsItem[]> => {
-    try {
-      const res = await fetchJsonWithTimeout<{
-        Data?: Array<{
-          id: string;
-          title: string;
-          url: string;
-          source?: string;
-          source_info?: { name?: string };
-          published_on: number;
-          categories?: string;
-          body?: string;
-        }>;
-      }>('https://min-api.cryptocompare.com/data/v2/news/?lang=EN', {}, 9000);
+  const rssResults = await Promise.all(rssPromises);
+  const liveMerged = rssResults.flat();
 
-      return (res?.Data || []).slice(0, 30).map((item, idx) => {
-        const rawPub = item.source_info?.name || item.source || 'CryptoCompare';
-        const bodyClean = stripHtml(item.body || '').slice(0, 260);
-        const existingCats = (item.categories || '').split('|').filter(Boolean);
-        return {
-          id: `cc-${item.id || idx}`,
-          title: stripHtml(item.title),
-          url: item.url,
-          source: normalizePublisherName(rawPub),
-          published_on: item.published_on,
-          categories: classifyNewsTags(item.title, bodyClean, existingCats),
-          body: bodyClean,
-        };
-      });
-    } catch {
-      return [];
+  // Record per-feed health logs for CoinDesk / Cointelegraph / Decrypt
+  activeFeeds.forEach((feed, i) => {
+    const itemsForFeed = rssResults[i] || [];
+    if (itemsForFeed.length > 0) {
+      const mappedId =
+        feed.id === 'feed-cointelegraph'
+          ? 'src-cointelegraph'
+          : feed.id === 'feed-coindesk'
+          ? 'src-coindesk'
+          : feed.id === 'feed-decrypt'
+          ? 'src-decrypt'
+          : null;
+      if (mappedId) {
+        recordHealthLog({
+          sourceId: mappedId,
+          sourceName: feed.name,
+          endpointUrl: feed.rssUrl,
+          status: 'live',
+          lastObserved: new Date().toISOString(),
+          recordCount: itemsForFeed.length,
+        });
+      }
     }
-  })();
-
-  const [rssBatches, ccItems] = await Promise.all([Promise.all(rssPromises), ccPromise]);
-  const liveMerged = [...rssBatches.flat(), ...ccItems];
+  });
 
   const seenKeys = new Set<string>();
   const deduped: CryptoNewsItem[] = [];
@@ -1704,8 +2951,8 @@ export async function fetchCryptoNews(
   if (deduped.length > 0) {
     recordHealthLog({
       sourceId: 'src-cryptocompare',
-      sourceName: 'News Aggregator & RSS Feeds',
-      endpointUrl: 'https://min-api.cryptocompare.com/data/v2/news/?lang=EN',
+      sourceName: 'Live RSS Wire Aggregation',
+      endpointUrl: 'https://api.rss2json.com',
       status: 'live',
       lastObserved: new Date().toISOString(),
       recordCount: deduped.length,
@@ -1715,8 +2962,8 @@ export async function fetchCryptoNews(
 
   recordHealthLog({
     sourceId: 'src-cryptocompare',
-    sourceName: 'News Aggregator & RSS Feeds',
-    endpointUrl: 'https://min-api.cryptocompare.com/data/v2/news/?lang=EN',
+    sourceName: 'Live RSS Wire Aggregation',
+    endpointUrl: 'https://api.rss2json.com',
     status: 'fallback',
     lastObserved: 'Cached Fallback',
     errorDetail: 'No live articles returned',
@@ -1731,23 +2978,23 @@ export async function pingApiEndpoint(endpointUrl: string): Promise<{
 }> {
   const started = performance.now();
   const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), 7000);
+  const timer = globalThis.setTimeout(() => controller.abort(), 7000);
   try {
     const lower = endpointUrl.toLowerCase();
     let options: RequestInit = { method: 'GET', signal: controller.signal };
 
-    if (lower.includes('mainnet.base.org') || lower.includes('publicnode.com')) {
-      options = {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_blockNumber', params: [] }),
-        signal: controller.signal,
-      };
-    } else if (lower.includes('solana.com')) {
+    if (lower.includes('solana')) {
       options = {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'getHealth', params: [] }),
+        signal: controller.signal,
+      };
+    } else if (lower.includes('mainnet.base.org') || lower.includes('publicnode.com')) {
+      options = {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_blockNumber', params: [] }),
         signal: controller.signal,
       };
     } else if (lower.includes('snapshot.org/graphql')) {
@@ -1773,6 +3020,6 @@ export async function pingApiEndpoint(endpointUrl: string): Promise<{
       statusCode: null,
     };
   } finally {
-    window.clearTimeout(timer);
+    globalThis.clearTimeout(timer);
   }
 }

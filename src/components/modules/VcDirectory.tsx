@@ -11,11 +11,13 @@ import {
   X,
 } from 'lucide-react';
 import { DEFAULT_VC_INVESTORS } from '../../data/institutionalData';
-import type { VcInvestorProfile } from '../../types';
+import type { VcInvestorProfile, VcRaiseItem } from '../../types';
 import { openExternalUrl, sanitizeExternalUrl } from '../../utils/links';
+import { DataProvenanceBadge } from '../DataProvenanceBadge';
 
 interface VcDirectoryProps {
   vcInvestors?: VcInvestorProfile[];
+  liveRaises?: VcRaiseItem[];
   initialSearch?: string | null;
   onClearInitialSearch?: () => void;
   onViewPortfolioRounds: (vcName: string) => void;
@@ -26,6 +28,7 @@ const TIER_OPTIONS = ['All', 'Tier-1', 'Ecosystem Fund'] as const;
 
 export const VcDirectory: React.FC<VcDirectoryProps> = ({
   vcInvestors = DEFAULT_VC_INVESTORS,
+  liveRaises = [],
   initialSearch,
   onClearInitialSearch,
   onViewPortfolioRounds,
@@ -51,6 +54,23 @@ export const VcDirectory: React.FC<VcDirectoryProps> = ({
       }
     }
   }, [initialSearch, vcInvestors]);
+
+  const liveMatchesByVcId = useMemo(() => {
+    const map = new Map<string, number>();
+    if (liveRaises.length === 0) return map;
+    for (const vc of vcInvestors) {
+      const token = vc.name.toLowerCase().split(' ')[0];
+      const fullLower = vc.name.toLowerCase();
+      const count = liveRaises.filter((r) =>
+        r.leadInvestors.some((inv) => {
+          const invLower = inv.toLowerCase();
+          return invLower.includes(fullLower) || (token.length >= 3 && invLower.includes(token));
+        })
+      ).length;
+      map.set(vc.id, count);
+    }
+    return map;
+  }, [vcInvestors, liveRaises]);
 
   const filteredInvestors = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -88,11 +108,23 @@ export const VcDirectory: React.FC<VcDirectoryProps> = ({
     <div className="space-y-6">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-semibold text-slate-900 dark:text-white tracking-tight">
-            Web3 VCs &amp; Institutional Investors Directory
-          </h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-xl font-semibold text-slate-900 dark:text-white tracking-tight">
+              Web3 VCs &amp; Institutional Investors Directory
+            </h2>
+            <DataProvenanceBadge
+              state={liveRaises.length > 0 ? 'live' : 'cached'}
+              sourceName={
+                liveRaises.length > 0
+                  ? `CryptoRank / Cointelegraph + Curated Registry`
+                  : 'Curated Verified Registry'
+              }
+              lastObserved={liveRaises.length > 0 ? new Date().toISOString() : '2026-12-10'}
+              compact
+            />
+          </div>
           <p className="text-sm text-slate-600 dark:text-slate-400 mt-0.5">
-            Track {vcInvestors.length} Tier-1 crypto funds &amp; ecosystem venture arms with portfolio highlights, sector focus, and RootData/CryptoRank references.
+            Track {vcInvestors.length} Tier-1 crypto funds &amp; ecosystem venture arms with portfolio highlights, sector focus, live indexed deals, and RootData/CryptoRank references.
           </p>
         </div>
 
@@ -107,6 +139,7 @@ export const VcDirectory: React.FC<VcDirectoryProps> = ({
             <span className="text-slate-500 dark:text-slate-400">Recent Deals Indexed: </span>
             <span className="text-emerald-600 dark:text-[#10B981] font-semibold">
               {totalRecentDeals}
+              {liveRaises.length > 0 ? ` · ${liveRaises.length} Live Rounds` : ''}
             </span>
           </div>
         </div>
@@ -190,6 +223,9 @@ export const VcDirectory: React.FC<VcDirectoryProps> = ({
                 <span className="text-slate-400">·</span>
                 <span className="font-mono text-emerald-600 dark:text-[#10B981]">
                   {selectedVc.recentInvestmentCount} Recent Deals
+                  {(liveMatchesByVcId.get(selectedVc.id) || 0) > 0
+                    ? ` · ${liveMatchesByVcId.get(selectedVc.id)} Live Indexed`
+                    : ''}
                 </span>
               </div>
               <h3 className="text-lg font-bold text-slate-900 dark:text-white mt-1">
@@ -287,6 +323,7 @@ export const VcDirectory: React.FC<VcDirectoryProps> = ({
           const safeWebsite = sanitizeExternalUrl(vc.websiteUrl);
           const safeX = sanitizeExternalUrl(vc.xUrl);
           const safeSource = sanitizeExternalUrl(vc.sourceUrl);
+          const liveMatched = liveMatchesByVcId.get(vc.id) || 0;
 
           return (
             <article
@@ -329,8 +366,16 @@ export const VcDirectory: React.FC<VcDirectoryProps> = ({
                   <div className="text-right shrink-0">
                     <div className="text-xs font-mono tabular-nums font-semibold text-slate-900 dark:text-white">
                       {vc.recentInvestmentCount}
+                      {liveMatched > 0 && (
+                        <span className="text-emerald-600 dark:text-[#10B981]">
+                          {' '}
+                          +{liveMatched}
+                        </span>
+                      )}
                     </div>
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400">Deals</div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                      {liveMatched > 0 ? 'Deals + Live' : 'Deals'}
+                    </div>
                   </div>
                 </div>
 

@@ -3,12 +3,15 @@ import { AdminCenter } from './components/AdminCenter';
 import { AuthModal } from './components/AuthModal';
 import { CommandPalette } from './components/CommandPalette';
 import { CompanySourcesPage } from './components/CompanySourcesPage';
+import { ContactModal } from './components/ContactModal';
 import { Footer } from './components/Footer';
 import { Header } from './components/Header';
 import { LegalModal, type LegalTab } from './components/LegalModal';
+import { PilotFeedbackModal } from './components/PilotFeedbackModal';
 import { ProjectProfileDrawer } from './components/ProjectProfileDrawer';
 import { ProModal } from './components/ProModal';
 import { injectQryntexFavicon } from './components/QryntexLogo';
+import { ShareModal } from './components/ShareModal';
 import { Sidebar } from './components/Sidebar';
 import { SponsorModal } from './components/SponsorModal';
 import { SubmitCorrectionModal } from './components/SubmitCorrectionModal';
@@ -22,7 +25,7 @@ import { EventsCalendar } from './components/modules/EventsCalendar';
 import { ExchangesLeaderboard } from './components/modules/ExchangesLeaderboard';
 import { FundraisingHub } from './components/modules/FundraisingHub';
 import { LaunchpadsTracker } from './components/modules/LaunchpadsTracker';
-import { MarketPulse } from './components/modules/MarketPulse';
+import { MarketPulse, type MarketSubTab } from './components/modules/MarketPulse';
 import { NewsAggregator } from './components/modules/NewsAggregator';
 import { ProjectsDirectory } from './components/modules/ProjectsDirectory';
 import { SecurityScanner } from './components/modules/SecurityScanner';
@@ -48,25 +51,42 @@ import {
   FALLBACK_CEX_EXCHANGES,
   FALLBACK_CRYPTO_NEWS,
   FALLBACK_DEX_OVERVIEW,
+  SHOW_PRO_PUBLIC,
 } from './data/masterConfig';
 import { useWallet } from './hooks/useWallet';
 import {
+  fetchBinanceLaunchpadBenchmarks,
+  fetchBitcoinMempoolStats,
   fetchCexExchanges,
   fetchChainTvls,
+  fetchCoinPaprikaGlobal,
   fetchCryptoNews,
+  fetchDefiFeesOverview,
+  fetchDefiHacks,
   fetchDefiProtocols,
   fetchDefiYields,
+  fetchDerivativesExchanges,
+  fetchDexAggregatorsOverview,
   fetchDexOverview,
   fetchDexPairsByChain,
   fetchFearAndGreed,
   fetchGlobalMarketData,
+  fetchLifiLiveRoutingSummary,
   fetchLiveBaseTokenPrices,
+  fetchLiveLaunchpadEcosystemTokens,
+  fetchLiveTokenLaunchNotices,
   fetchMultiChainGasMatrix,
   fetchSnapshotProposals,
+  fetchSolanaNetworkPerf,
+  fetchStablecoinChainLiquidity,
   fetchStablecoins,
   fetchTopCoins,
+  fetchTrendingTokens,
   fetchVcRaises,
+  getHealthLogs,
 } from './services/api';
+import { fetchMultiExchangeAssetMatrix } from './services/multiExchange';
+import { fetchIntelligenceFeeds } from './utils/newsEngine';
 import type {
   CexExchangeItem,
   ChainKey,
@@ -93,6 +113,12 @@ import type {
   VcRaiseItem,
 } from './types';
 import {
+  buildShareUrl,
+  isValidChainKey,
+  isValidModuleId,
+  MODULE_SEO_META,
+} from './utils/share';
+import {
   loadActiveUserAccount,
   loadMasterConfig,
   loadProStatus,
@@ -102,9 +128,53 @@ import {
   saveThemeMode,
 } from './utils/storage';
 
+function readInitialUrlParams() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const modParam = params.get('module');
+    const chainParam = params.get('chain');
+    const projectParam = params.get('project');
+    const addressParam = params.get('address');
+    const resolvedModule: ModuleId =
+      modParam === 'binance'
+        ? 'market'
+        : isValidModuleId(modParam)
+        ? modParam
+        : 'market';
+    const initialMarketSubTab: MarketSubTab | null =
+      modParam === 'binance' ? 'spot-terminal' : null;
+
+    return {
+      module: resolvedModule,
+      initialMarketSubTab,
+      chain: isValidChainKey(chainParam) ? chainParam : ('all' as ChainKey),
+      project: projectParam?.trim() || null,
+      address: addressParam?.trim() || null,
+    };
+  } catch {
+    return {
+      module: 'market' as ModuleId,
+      initialMarketSubTab: null,
+      chain: 'all' as ChainKey,
+      project: null,
+      address: null,
+    };
+  }
+}
+
 export default function App() {
-  const [activeModule, setActiveModule] = useState<ModuleId>('market');
-  const [selectedChain, setSelectedChain] = useState<ChainKey>('all');
+  const [initialUrl] = useState(readInitialUrlParams);
+  const [activeModule, setActiveModule] = useState<ModuleId>(initialUrl.module);
+  const [marketSubTabRequest, setMarketSubTabRequest] = useState<{
+    tab: MarketSubTab;
+    symbol?: string;
+    seq: number;
+  } | null>(() =>
+    initialUrl.initialMarketSubTab
+      ? { tab: initialUrl.initialMarketSubTab, symbol: 'BTCUSDT', seq: 1 }
+      : null
+  );
+  const [selectedChain, setSelectedChain] = useState<ChainKey>(initialUrl.chain);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   const [theme, setTheme] = useState<ThemeMode>(() => loadThemeMode());
@@ -115,19 +185,29 @@ export default function App() {
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [sponsorModalOpen, setSponsorModalOpen] = useState(false);
   const [proModalOpen, setProModalOpen] = useState(false);
+  const [feedbackModalOpen, setFeedbackModalOpen] = useState(false);
+  const [shareModalOpen, setShareModalOpen] = useState(false);
+  const [shareModalTab, setShareModalTab] = useState<'share' | 'launch'>('share');
   const [legalModalTab, setLegalModalTab] = useState<LegalTab | null>(null);
   const [adminOpen, setAdminOpen] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [watchlistOpen, setWatchlistOpen] = useState(false);
   const [scrollToSourcesSignal, setScrollToSourcesSignal] = useState(0);
 
-  const [selectedProject, setSelectedProject] = useState<ProjectProfile | null>(null);
-  const [submitModalOpen, setSubmitModalOpen] = useState(false);
-  const [submitInitialProject, setSubmitInitialProject] = useState('');
-
   const [masterConfig, setMasterConfig] = useState<MasterConfig>(() =>
     loadMasterConfig()
   );
+  const [selectedProject, setSelectedProject] = useState<ProjectProfile | null>(() => {
+    if (!initialUrl.project) return null;
+    const key = initialUrl.project.toLowerCase();
+    return (
+      loadMasterConfig().unifiedProjects.find(
+        (p) => p.slug.toLowerCase() === key || p.id.toLowerCase() === key
+      ) || null
+    );
+  });
+  const [submitModalOpen, setSubmitModalOpen] = useState(false);
+  const [submitInitialProject, setSubmitInitialProject] = useState('');
   const [proState, setProState] = useState<ProMembershipState>(() =>
     loadProStatus()
   );
@@ -161,15 +241,31 @@ export default function App() {
     saveMasterConfig(DEFAULT_MASTER_CONFIG);
   }, []);
 
-  // Cross-module handoffs
+  // Cross-module handoffs (also initialized from URL address deep-link if present)
   const [scanTarget, setScanTarget] = useState<{
     address: string;
     chainKey: SpecificChainKey;
-  } | null>(null);
+  } | null>(() =>
+    initialUrl.module === 'security' && initialUrl.address
+      ? {
+          address: initialUrl.address,
+          chainKey:
+            initialUrl.chain !== 'all' ? (initialUrl.chain as SpecificChainKey) : 'ethereum',
+        }
+      : null
+  );
   const [profileTarget, setProfileTarget] = useState<{
     address: string;
     chainKey: SpecificChainKey;
-  } | null>(null);
+  } | null>(() =>
+    initialUrl.module === 'profiler' && initialUrl.address
+      ? {
+          address: initialUrl.address,
+          chainKey:
+            initialUrl.chain !== 'all' ? (initialUrl.chain as SpecificChainKey) : 'ethereum',
+        }
+      : null
+  );
   const [vcFilterForFundraising, setVcFilterForFundraising] = useState<string | null>(null);
   const [vcSearchForDirectory, setVcSearchForDirectory] = useState<string | null>(null);
 
@@ -180,6 +276,7 @@ export default function App() {
     connectDemoWallet,
     disconnectWallet,
     signProofMessage,
+    signAdminChallenge,
   } = useWallet();
 
   // Live API states with resilient fallback defaults
@@ -224,6 +321,51 @@ export default function App() {
     injectQryntexFavicon();
   }, []);
 
+  // Sync URL query params + document title + SEO meta tags cleanly
+  useEffect(() => {
+    const seo = MODULE_SEO_META[activeModule];
+    const nextTitle = selectedProject
+      ? `${selectedProject.name} ($${selectedProject.ticker}) — Qryntex Intelligence`
+      : seo.title;
+    const nextDesc = selectedProject
+      ? `${selectedProject.name}: ${selectedProject.tagline}`
+      : seo.description;
+
+    document.title = nextTitle;
+    const metaDesc = document.querySelector('meta[name="description"]');
+    if (metaDesc) metaDesc.setAttribute('content', nextDesc);
+    const ogTitle = document.querySelector('meta[property="og:title"]');
+    if (ogTitle) ogTitle.setAttribute('content', nextTitle);
+    const ogDesc = document.querySelector('meta[property="og:description"]');
+    if (ogDesc) ogDesc.setAttribute('content', nextDesc);
+
+    try {
+      const currentSearch = new URLSearchParams(window.location.search);
+      const adminFlag = currentSearch.get('admin');
+      const nextUrl = buildShareUrl({
+        module: activeModule,
+        chain: selectedChain,
+        projectSlug: selectedProject?.slug,
+        address:
+          activeModule === 'security'
+            ? scanTarget?.address
+            : activeModule === 'profiler'
+            ? profileTarget?.address
+            : undefined,
+      });
+      const parsed = new URL(nextUrl);
+      if (adminFlag === '1') {
+        parsed.searchParams.set('admin', '1');
+      }
+      const relative = parsed.pathname + parsed.search;
+      window.history.replaceState(null, '', relative);
+      const canonicalEl = document.querySelector('link[rel="canonical"]');
+      if (canonicalEl) canonicalEl.setAttribute('href', parsed.toString());
+    } catch {
+      // Ignore history errors in sandboxed iframes
+    }
+  }, [activeModule, selectedChain, selectedProject, scanTarget, profileTarget]);
+
   // Hidden Admin Gate (?admin=1 or Ctrl+Shift+A) + Command Palette (Ctrl/Cmd+K)
   useEffect(() => {
     try {
@@ -261,11 +403,11 @@ export default function App() {
     []
   );
 
-  const loadMarketFeeds = useCallback(async (chain: ChainKey) => {
+  const loadMarketFeeds = useCallback(async (chain: ChainKey, forceRefresh = false) => {
     setMarketLoading(true);
     const [globalRes, coinsRes, dexRes, stablesRes, raisesRes, pricesRes] =
       await Promise.all([
-        fetchGlobalMarketData(),
+        fetchGlobalMarketData(forceRefresh),
         fetchTopCoins(),
         fetchDexPairsByChain(chain),
         fetchStablecoins(),
@@ -330,12 +472,18 @@ export default function App() {
     return [newsRes.isLive];
   }, [masterConfig.newsFeeds]);
 
+  const syncHealthSummary = useCallback(() => {
+    const liveLogs = getHealthLogs().filter((l) => l.status === 'live').length;
+    setLiveFeedCount(liveLogs);
+    setFeedStatus(liveLogs > 0 ? 'live' : 'cached');
+  }, []);
+
   const bootstrapAll = useCallback(async () => {
     setFeedStatus('loading');
     const prices = await fetchLiveBaseTokenPrices();
     setLivePrices(prices);
 
-    const results = await Promise.all([
+    await Promise.all([
       loadHeaderTelemetry(prices.ETH, prices.POL, prices.BNB, prices.AVAX),
       loadMarketFeeds(selectedChain),
       loadDefiFeeds(),
@@ -343,10 +491,28 @@ export default function App() {
       loadExchangeFeeds(),
       loadNewsFeeds(),
     ]);
-    const flat = results.flat();
-    const liveTotal = flat.filter(Boolean).length;
-    setLiveFeedCount(liveTotal);
-    setFeedStatus(liveTotal > 0 ? 'live' : 'cached');
+    syncHealthSummary();
+
+    // Hydrate secondary telemetry & article wires asynchronously so every active feed reports live health cleanly
+    void Promise.allSettled([
+      fetchMultiExchangeAssetMatrix('BTC'),
+      fetchBitcoinMempoolStats(),
+      fetchSolanaNetworkPerf(),
+      fetchCoinPaprikaGlobal(),
+      fetchTrendingTokens(),
+      fetchLiveLaunchpadEcosystemTokens(),
+      fetchLiveTokenLaunchNotices(),
+      fetchBinanceLaunchpadBenchmarks(),
+      fetchDerivativesExchanges(),
+      fetchDefiHacks(),
+      fetchDefiFeesOverview(),
+      fetchStablecoinChainLiquidity(),
+      fetchDexAggregatorsOverview(),
+      fetchLifiLiveRoutingSummary(),
+      fetchIntelligenceFeeds(masterConfig.articleSources ?? [], masterConfig.articles),
+    ]).then(() => {
+      syncHealthSummary();
+    });
   }, [
     loadHeaderTelemetry,
     loadMarketFeeds,
@@ -354,7 +520,10 @@ export default function App() {
     loadProposalFeeds,
     loadExchangeFeeds,
     loadNewsFeeds,
+    syncHealthSummary,
     selectedChain,
+    masterConfig.articleSources,
+    masterConfig.articles,
   ]);
 
   useEffect(() => {
@@ -398,6 +567,26 @@ export default function App() {
     }
   };
 
+  const handleOpenSpotTerminal = useCallback((symbol = 'BTCUSDT') => {
+    setActiveModule('market');
+    setMarketSubTabRequest((prev) => ({
+      tab: 'spot-terminal',
+      symbol,
+      seq: (prev?.seq || 0) + 1,
+    }));
+  }, []);
+
+  const handleSelectModule = useCallback(
+    (nextModule: ModuleId) => {
+      if (nextModule === 'binance') {
+        handleOpenSpotTerminal('BTCUSDT');
+        return;
+      }
+      setActiveModule(nextModule);
+    },
+    [handleOpenSpotTerminal]
+  );
+
   const handleOpenDataSources = () => {
     setActiveModule('company');
     setScrollToSourcesSignal((s) => s + 1);
@@ -412,7 +601,7 @@ export default function App() {
     <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#070B12] text-slate-900 dark:text-slate-100 flex transition-colors duration-150">
       <Sidebar
         activeModule={activeModule}
-        onSelectModule={setActiveModule}
+        onSelectModule={handleSelectModule}
         collapsed={sidebarCollapsed}
         onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
       />
@@ -427,7 +616,7 @@ export default function App() {
           wallet={wallet}
           hasBrowserProvider={hasBrowserProvider}
           banner={masterConfig.banner}
-          isPro={proState.isPro}
+          isPro={SHOW_PRO_PUBLIC ? proState.isPro : false}
           theme={theme}
           onToggleTheme={handleToggleTheme}
           userAccount={userAccount}
@@ -438,6 +627,10 @@ export default function App() {
           onOpenSponsorModal={() => setSponsorModalOpen(true)}
           onOpenCommandPalette={() => setCommandPaletteOpen(true)}
           onOpenWatchlist={() => setWatchlistOpen(true)}
+          onOpenShareModal={() => {
+            setShareModalTab('share');
+            setShareModalOpen(true);
+          }}
         />
 
         <main className="flex-1 p-4 md:p-6 max-w-[1440px] w-full mx-auto">
@@ -453,15 +646,19 @@ export default function App() {
               featuredItems={masterConfig.featuredItems}
               projects={masterConfig.unifiedProjects}
               isLoading={marketLoading}
-              onRefresh={() => loadMarketFeeds(selectedChain)}
+              onRefresh={() => loadMarketFeeds(selectedChain, true)}
               onScanToken={handleScanTokenFromMarket}
               onSelectProject={setSelectedProject}
+              onOpenBinanceModule={handleOpenSpotTerminal}
+              onOpenSourcesPage={handleOpenDataSources}
+              requestedSubTab={marketSubTabRequest}
             />
           )}
 
           {activeModule === 'projects' && (
             <ProjectsDirectory
               projects={masterConfig.unifiedProjects}
+              coins={coins}
               globalSelectedChain={selectedChain}
               onSelectProject={setSelectedProject}
               onOpenSubmitCorrection={() => handleOpenSubmitCorrection('')}
@@ -488,7 +685,7 @@ export default function App() {
               rwaAssets={masterConfig.rwaAssets}
               projects={masterConfig.unifiedProjects}
               isLoading={defiLoading}
-              isPro={proState.isPro}
+              isPro={SHOW_PRO_PUBLIC ? proState.isPro : true}
               onRefresh={loadDefiFeeds}
               onOpenProModal={() => setProModalOpen(true)}
               onSelectProject={setSelectedProject}
@@ -499,7 +696,7 @@ export default function App() {
             <SecurityScanner
               globalSelectedChain={selectedChain}
               initialTarget={scanTarget}
-              isPro={proState.isPro}
+              isPro={SHOW_PRO_PUBLIC ? proState.isPro : true}
               hardwareWalletUrl={masterConfig.monetization.hardwareWalletUrl}
               approvalRevokerUrl={masterConfig.monetization.approvalRevokerUrl}
               onOpenRoutersDirectory={() => setActiveModule('swap')}
@@ -516,6 +713,8 @@ export default function App() {
               fiatOnRampUrl={masterConfig.monetization.fiatOnRampUrl}
               isLoading={exchangesLoading}
               onRefresh={loadExchangeFeeds}
+              onOpenBinanceModule={() => handleOpenSpotTerminal('BTCUSDT')}
+              onOpenSourcesPage={handleOpenDataSources}
             />
           )}
 
@@ -524,7 +723,7 @@ export default function App() {
               globalSelectedChain={selectedChain}
               walletAddress={wallet.address}
               isDemoWallet={wallet.isDemo}
-              isPro={proState.isPro}
+              isPro={SHOW_PRO_PUBLIC ? proState.isPro : true}
               airdrops={masterConfig.airdrops}
               idoSales={masterConfig.idoSales}
               tokenUnlocks={masterConfig.tokenUnlocks}
@@ -557,7 +756,7 @@ export default function App() {
               customRaises={masterConfig.customRaises}
               projects={masterConfig.unifiedProjects}
               isLoading={marketLoading}
-              isPro={proState.isPro}
+              isPro={SHOW_PRO_PUBLIC ? proState.isPro : true}
               initialVcFilter={vcFilterForFundraising}
               onClearVcFilter={() => setVcFilterForFundraising(null)}
               onViewVcProfile={(vcName) => {
@@ -573,6 +772,7 @@ export default function App() {
           {activeModule === 'vcs' && (
             <VcDirectory
               vcInvestors={masterConfig.vcInvestors}
+              liveRaises={vcRaises}
               initialSearch={vcSearchForDirectory}
               onClearInitialSearch={() => setVcSearchForDirectory(null)}
               onViewPortfolioRounds={(vcName) => {
@@ -622,7 +822,7 @@ export default function App() {
               connectedAddress={wallet.address}
               initialTarget={profileTarget}
               livePrices={livePrices}
-              isPro={proState.isPro}
+              isPro={SHOW_PRO_PUBLIC ? proState.isPro : true}
               hardwareWalletUrl={masterConfig.monetization.hardwareWalletUrl}
               fiatOnRampUrl={masterConfig.monetization.fiatOnRampUrl}
               approvalRevokerUrl={masterConfig.monetization.approvalRevokerUrl}
@@ -649,6 +849,7 @@ export default function App() {
               config={masterConfig}
               scrollToSourcesSignal={scrollToSourcesSignal}
               onOpenSponsorModal={() => setSponsorModalOpen(true)}
+              onOpenFeedbackModal={() => setFeedbackModalOpen(true)}
               onOpenSubmitCorrection={() => handleOpenSubmitCorrection('')}
             />
           )}
@@ -656,13 +857,18 @@ export default function App() {
 
         <Footer
           liveFeedCount={liveFeedCount}
-          totalFeeds={19}
+          totalFeeds={Math.max(masterConfig.sources.length, getHealthLogs().length)}
           feedStatus={feedStatus}
           socialLinks={masterConfig.socialLinks}
-          isPro={proState.isPro}
+          isPro={SHOW_PRO_PUBLIC ? proState.isPro : false}
           monetization={masterConfig.monetization}
           onOpenProModal={() => setProModalOpen(true)}
           onOpenSponsorModal={() => setSponsorModalOpen(true)}
+          onOpenFeedbackModal={() => setFeedbackModalOpen(true)}
+          onOpenShareKit={() => {
+            setShareModalTab('launch');
+            setShareModalOpen(true);
+          }}
           onOpenSubmitCorrection={() => handleOpenSubmitCorrection('')}
           onOpenCompany={() => setActiveModule('company')}
           onOpenDataSources={handleOpenDataSources}
@@ -698,14 +904,23 @@ export default function App() {
         initialProjectName={submitInitialProject}
       />
 
-      <ProModal
-        isOpen={proModalOpen}
-        onClose={() => setProModalOpen(false)}
-        proState={proState}
-        onActivatePro={handleActivatePro}
-        monetization={masterConfig.monetization}
+      <PilotFeedbackModal
+        isOpen={feedbackModalOpen}
+        onClose={() => setFeedbackModalOpen(false)}
+        contactEmail={masterConfig.companyProfile.contactEmail}
         socialLinks={masterConfig.socialLinks}
       />
+
+      {SHOW_PRO_PUBLIC && (
+        <ProModal
+          isOpen={proModalOpen}
+          onClose={() => setProModalOpen(false)}
+          proState={proState}
+          onActivatePro={handleActivatePro}
+          monetization={masterConfig.monetization}
+          socialLinks={masterConfig.socialLinks}
+        />
+      )}
 
       <LegalModal
         activeTab={legalModalTab}
@@ -714,20 +929,30 @@ export default function App() {
         contactEmail={masterConfig.companyProfile.contactEmail}
       />
 
-      <SponsorModal
-        isOpen={sponsorModalOpen}
-        onClose={() => setSponsorModalOpen(false)}
-        feeRecipientWallet={masterConfig.monetization.feeRecipientWallet}
-        sponsorTiers={masterConfig.monetization.sponsorTiers}
-        contactEmail={masterConfig.companyProfile.contactEmail}
-        socialLinks={masterConfig.socialLinks}
-      />
+      {SHOW_PRO_PUBLIC ? (
+        <SponsorModal
+          isOpen={sponsorModalOpen}
+          onClose={() => setSponsorModalOpen(false)}
+          feeRecipientWallet={masterConfig.monetization.feeRecipientWallet}
+          sponsorTiers={masterConfig.monetization.sponsorTiers}
+          contactEmail={masterConfig.companyProfile.contactEmail}
+          socialLinks={masterConfig.socialLinks}
+        />
+      ) : (
+        <ContactModal
+          isOpen={sponsorModalOpen}
+          onClose={() => setSponsorModalOpen(false)}
+          contactEmail={masterConfig.companyProfile.contactEmail}
+          socialLinks={masterConfig.socialLinks}
+        />
+      )}
 
       <AdminCenter
         isOpen={adminOpen}
         onClose={() => setAdminOpen(false)}
         wallet={wallet}
         onConnectBrowserWallet={connectBrowserWallet}
+        onSignAdminChallenge={signAdminChallenge}
         config={masterConfig}
         onUpdateConfig={handleUpdateMasterConfig}
         onResetConfig={handleResetMasterConfig}
@@ -739,7 +964,7 @@ export default function App() {
         onClose={() => setCommandPaletteOpen(false)}
         coins={coins}
         config={masterConfig}
-        onSelectModule={setActiveModule}
+        onSelectModule={handleSelectModule}
         onSelectChain={handleSelectChain}
         onSelectProject={setSelectedProject}
         onInspectAddress={(address, target, chainKey) => {
@@ -758,11 +983,23 @@ export default function App() {
         onClose={() => setWatchlistOpen(false)}
         walletAddress={wallet.address}
         config={masterConfig}
-        onSelectModule={setActiveModule}
+        onSelectModule={handleSelectModule}
         onInspectWallet={(address, chainKey) => {
           setProfileTarget({ address, chainKey });
           setActiveModule('profiler');
         }}
+      />
+
+      <ShareModal
+        isOpen={shareModalOpen}
+        onClose={() => setShareModalOpen(false)}
+        activeModule={activeModule}
+        selectedChain={selectedChain}
+        selectedProject={selectedProject}
+        globalStats={globalStats}
+        fearGreed={fearGreed}
+        initialTab={shareModalTab}
+        onSelectModule={handleSelectModule}
       />
     </div>
   );

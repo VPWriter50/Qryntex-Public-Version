@@ -106,14 +106,14 @@ export const LegalModal: React.FC<LegalModalProps> = ({
 
               <section className="space-y-1.5">
                 <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-                  4. Qryntex Pro &amp; Partnership Inquiries
+                  4. Pilot Access &amp; Contact Inquiries
                 </h3>
                 <p>
-                  Optional Pro unlocks or partner listings are settled externally or directly via disclosed EVM treasury rails and are non-reversible once confirmed on-chain. Contact{' '}
+                  Qryntex is currently in an early-stage pilot with $0 free access across supported analytical modules. Contact{' '}
                   <a href={`mailto:${contactEmail}`} className="text-[#0052FF] dark:text-[#38BDF8] hover:underline">
                     {contactEmail}
                   </a>{' '}
-                  for billing or editorial support.
+                  for research collaborations, bug reports, or general inquiries.
                 </p>
               </section>
             </>

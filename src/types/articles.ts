@@ -41,6 +41,7 @@ export interface ArticleItem {
   publishedAt: string;
   fetchedAt: string;
   category: ArticleIntelligenceCategory;
+  nativeCategory?: string;
   tags: string[];
   excerpt: string;
   thumbnailUrl?: string;
@@ -59,7 +60,7 @@ export interface ArticleSourceConfig {
   id: string;
   name: string;
   sourceCategory: ArticleSourceCategory;
-  feedType: 'rss' | 'cryptocompare' | 'internal';
+  feedType: 'rss' | 'binance_cms' | 'bybit_announcements' | 'cryptocompare' | 'internal';
   feedUrl: string;
   siteUrl: string;
   enabled: boolean;
@@ -86,6 +87,10 @@ export interface SourceFetchTelemetry {
 export interface DeterministicArticleBrief {
   summaryText: string;
   disclosureNote: string;
+  verifiedFacts: Array<{ text: string; sourceLabel: string; sourceUrl: string }>;
+  interpretation: string;
+  risksAndUncertainties: string[];
+  furtherResearch: Array<{ text: string; linkLabel: string; url: string }>;
   keyDevelopments: string[];
   involvedEntities: string[];
   whyItMatters: string;

@@ -2,11 +2,14 @@ import React, { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
+  Check,
   CheckCircle2,
+  Copy,
   Crown,
   ExternalLink,
   HardDrive,
   Search,
+  Share2,
   ShieldAlert,
   ShieldCheck,
   ShieldOff,
@@ -14,10 +17,16 @@ import {
   XCircle,
 } from 'lucide-react';
 import { CHAIN_CONFIGS, SECURITY_SCANNER_CHAINS } from '../../data/chains';
+import { SHOW_PRO_PUBLIC } from '../../data/masterConfig';
 import { QUICK_TEST_TOKENS_BY_CHAIN } from '../../data/fallbackData';
-import { fetchTokenSecurityMultiChain } from '../../services/api';
+import {
+  fetchDefiHacks,
+  fetchTokenSecurityMultiChain,
+  getModuleProvenance,
+} from '../../services/api';
 import type {
   ChainKey,
+  DefiHackItem,
   SecurityChainKey,
   SpecificChainKey,
   TokenSecurityReport,
@@ -31,7 +40,9 @@ import {
   shortenAddress,
 } from '../../utils/format';
 import { openExternalUrl, sanitizeExternalUrl } from '../../utils/links';
+import { buildShareUrl, buildSocialIntentUrls, copyTextToClipboard } from '../../utils/share';
 import { AiBriefPanel } from '../AiBriefPanel';
+import { DataProvenanceBadge } from '../DataProvenanceBadge';
 import { EvidenceBadge } from '../EvidenceBadge';
 import { SecurityRiskBar } from '../Infographics';
 
@@ -73,6 +84,24 @@ export const SecurityScanner: React.FC<SecurityScannerProps> = ({
   const [aiBrief, setAiBrief] = useState<AiResearchBrief | null>(null);
   const [isScanning, setIsScanning] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
+  const [auditLinkCopied, setAuditLinkCopied] = useState(false);
+  const [hacksFeed, setHacksFeed] = useState<DefiHackItem[]>([]);
+  const [hacksLoading, setHacksLoading] = useState(true);
+  const [hacksError, setHacksError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let mounted = true;
+    setHacksLoading(true);
+    void fetchDefiHacks().then((res) => {
+      if (!mounted) return;
+      setHacksFeed(res.data);
+      if (!res.isLive && res.error) setHacksError(res.error);
+      setHacksLoading(false);
+    });
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   const runScan = async (chainKey: SecurityChainKey, targetAddress: string) => {
     const trimmed = targetAddress.trim();
@@ -139,9 +168,17 @@ export const SecurityScanner: React.FC<SecurityScannerProps> = ({
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-xl font-semibold text-slate-900 dark:text-white tracking-tight">
-          Multi-Chain Security &amp; Rug Scanner (12 Chains · EVM + Solana)
-        </h2>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <h2 className="text-xl font-semibold text-slate-900 dark:text-white tracking-tight">
+            Multi-Chain Security &amp; Rug Scanner (12 Chains · EVM + Solana)
+          </h2>
+          <DataProvenanceBadge
+            provenance={
+              report?.provenance ||
+              getModuleProvenance(['src-goplus'], 'GoPlus & DexScreener')
+            }
+          />
+        </div>
         <p className="text-sm text-slate-600 dark:text-slate-400 mt-0.5">
           Inspect smart contracts, honeypots, buy/sell taxes, and Solana mint/freeze authorities across 12 blockchains via GoPlus &amp; DexScreener.
         </p>
@@ -297,6 +334,56 @@ export const SecurityScanner: React.FC<SecurityScannerProps> = ({
                       <span>DexScreener</span>
                       <ExternalLink className="w-3 h-3" />
                     </a>
+                    <span aria-hidden="true">·</span>
+                    {(() => {
+                      const scanShareUrl = buildShareUrl({
+                        module: 'security',
+                        chain: report.chainKey,
+                        address: report.address,
+                      });
+                      const scanIntents = buildSocialIntentUrls(
+                        scanShareUrl,
+                        `Token Security Scan: ${report.tokenName} (${report.tokenSymbol}) on ${CHAIN_CONFIGS[report.chainKey].shortName} scored ${report.riskScore}/100 (${riskLevel.label}) on Qryntex.`,
+                        `${report.tokenSymbol} Contract Security Audit`
+                      );
+                      return (
+                        <span className="inline-flex items-center gap-2 font-sans">
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const ok = await copyTextToClipboard(scanShareUrl);
+                              if (ok) {
+                                setAuditLinkCopied(true);
+                                window.setTimeout(() => setAuditLinkCopied(false), 1800);
+                              }
+                            }}
+                            className="inline-flex items-center gap-1 text-[#0052FF] dark:text-[#38BDF8] hover:underline font-medium"
+                          >
+                            {auditLinkCopied ? (
+                              <>
+                                <Check className="w-3 h-3 text-[#10B981]" />
+                                <span className="text-[#10B981]">Audit Link Copied</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="w-3 h-3" />
+                                <span>Copy Audit Link</span>
+                              </>
+                            )}
+                          </button>
+                          <a
+                            href={scanIntents.x}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) => openExternalUrl(e, scanIntents.x)}
+                            className="inline-flex items-center gap-1 text-[#0052FF] dark:text-[#38BDF8] hover:underline font-medium"
+                          >
+                            <Share2 className="w-3 h-3" />
+                            <span>Share Scan</span>
+                          </a>
+                        </span>
+                      );
+                    })()}
                   </div>
                 </div>
 
@@ -538,16 +625,18 @@ export const SecurityScanner: React.FC<SecurityScannerProps> = ({
             <div className="p-5 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] space-y-3 shadow-sm dark:shadow-none">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 text-xs font-semibold text-slate-900 dark:text-white">
-                  <Crown className="w-4 h-4 text-[#F59E0B]" />
+                  {SHOW_PRO_PUBLIC && <Crown className="w-4 h-4 text-[#F59E0B]" />}
                   <span>Advanced Multi-Chain Risk Alerts</span>
                 </div>
-                <span
-                  className={`text-[11px] font-medium ${
-                    isPro ? 'text-emerald-600 dark:text-[#10B981]' : 'text-amber-600 dark:text-[#F59E0B]'
-                  }`}
-                >
-                  {isPro ? 'Pro Active' : 'Pro Perk'}
-                </span>
+                {SHOW_PRO_PUBLIC && (
+                  <span
+                    className={`text-[11px] font-medium ${
+                      isPro ? 'text-emerald-600 dark:text-[#10B981]' : 'text-amber-600 dark:text-[#F59E0B]'
+                    }`}
+                  >
+                    {isPro ? 'Pro Active' : 'Pro Perk'}
+                  </span>
+                )}
               </div>
               {isPro ? (
                 <div className="space-y-1.5 text-xs">
@@ -646,6 +735,117 @@ export const SecurityScanner: React.FC<SecurityScannerProps> = ({
           </aside>
         </div>
       )}
+
+      {/* Live DeFi & Bridge Exploit Feed (DefiLlama Hacks API) */}
+      <section className="rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] overflow-hidden shadow-sm dark:shadow-none">
+        <div className="p-4 md:p-5 border-b border-slate-200 dark:border-[#1E293B] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <ShieldAlert className="w-4 h-4 text-[#EF4444]" />
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                Live Web3 Exploit &amp; Security Incident Feed
+              </h3>
+              <DataProvenanceBadge
+                provenance={getModuleProvenance(['src-defillama-hacks'], 'DefiLlama Hacks API')}
+                compact
+              />
+            </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              Recent disclosed DeFi, bridge, and chain exploits via DefiLlama Open Security Database · Click any incident for source details
+            </p>
+          </div>
+          <a
+            href={sanitizeExternalUrl('https://defillama.com/hacks')}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(e) => openExternalUrl(e, 'https://defillama.com/hacks')}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-medium text-[#0052FF] dark:text-[#38BDF8] whitespace-nowrap shrink-0"
+          >
+            <span>DefiLlama Hacks Archive</span>
+            <ExternalLink className="w-3.5 h-3.5" />
+          </a>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr className="border-b border-slate-200 dark:border-[#1E293B] text-slate-500 dark:text-slate-400 bg-slate-50/70 dark:bg-transparent">
+                <th className="py-3 px-4">Protocol / Target</th>
+                <th className="py-3 px-4">Classification &amp; Technique</th>
+                <th className="py-3 px-4">Chains</th>
+                <th className="py-3 px-4 text-right">Amount Extracted</th>
+                <th className="py-3 px-4 text-right">Date</th>
+                <th className="py-3 px-4 text-right">Source</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-200 dark:divide-[#1E293B]">
+              {hacksFeed.slice(0, 10).map((hack, idx) => {
+                const targetUrl = sanitizeExternalUrl(
+                  hack.source && /^https?:\/\//i.test(hack.source)
+                    ? hack.source
+                    : 'https://defillama.com/hacks'
+                );
+                return (
+                  <tr
+                    key={`${hack.name}-${hack.date}-${idx}`}
+                    className="hover:bg-slate-50 dark:hover:bg-[#1E293B]/40 transition-colors"
+                  >
+                    <td className="py-3 px-4">
+                      <div className="font-semibold text-slate-900 dark:text-white">
+                        {hack.name}
+                      </div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                        {hack.targetType || 'Protocol'}
+                        {hack.bridgeHack ? ' · Bridge Incident' : ''}
+                      </div>
+                    </td>
+                    <td className="py-3 px-4">
+                      <div className="font-medium text-rose-600 dark:text-[#EF4444]">
+                        {hack.classification || 'Security Incident'}
+                      </div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                        {hack.technique || 'Undisclosed Vector'}
+                      </div>
+                    </td>
+                    <td className="py-3 px-4 font-mono text-slate-600 dark:text-slate-300">
+                      {hack.chain?.length ? hack.chain.join(', ') : 'Multi-Chain'}
+                    </td>
+                    <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold text-slate-900 dark:text-white">
+                      {typeof hack.amount === 'number' && hack.amount > 0
+                        ? formatUsd(hack.amount, true)
+                        : 'Undisclosed'}
+                    </td>
+                    <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                      {hack.date ? new Date(hack.date * 1000).toLocaleDateString() : '—'}
+                    </td>
+                    <td className="py-3 px-4 text-right">
+                      <a
+                        href={targetUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => openExternalUrl(e, targetUrl)}
+                        className="inline-flex items-center gap-1 text-[#0052FF] dark:text-[#38BDF8] hover:underline font-medium"
+                      >
+                        <span>Report</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    </td>
+                  </tr>
+                );
+              })}
+              {hacksFeed.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="py-8 text-center text-slate-500 dark:text-slate-400">
+                    {hacksLoading
+                      ? 'Fetching live DefiLlama exploit telemetry...'
+                      : hacksError || 'Live exploit feed currently unavailable.'}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
     </div>
   );
 };

@@ -3,20 +3,27 @@ import {
   Check,
   Code2,
   Coins,
+  Copy,
   ExternalLink,
   FileEdit,
   Globe,
   Landmark,
   Layers,
   Save,
+  Share2,
   ShieldCheck,
   Sparkles,
   Users,
   X,
 } from 'lucide-react';
 import type { ProjectProfile, UserAccount } from '../types';
-import { generateProjectAiBrief, type AiResearchBrief } from '../utils/aiBrief';
+import {
+  buildProjectEvidenceScorecard,
+  generateProjectAiBrief,
+  type AiResearchBrief,
+} from '../utils/aiBrief';
 import { openExternalUrl, sanitizeExternalUrl } from '../utils/links';
+import { buildShareUrl, buildSocialIntentUrls, copyTextToClipboard } from '../utils/share';
 import { loadUserResearchNotes, saveUserResearchNote } from '../utils/storage';
 import { AiBriefPanel } from './AiBriefPanel';
 import { EvidenceBadge } from './EvidenceBadge';
@@ -41,6 +48,7 @@ export const ProjectProfileDrawer: React.FC<ProjectProfileDrawerProps> = ({
   const scopeKey = userAccount?.email || walletAddress || 'guest';
   const [noteText, setNoteText] = useState('');
   const [noteSaved, setNoteSaved] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
   const [brief, setBrief] = useState<AiResearchBrief | null>(null);
 
   useEffect(() => {
@@ -48,10 +56,29 @@ export const ProjectProfileDrawer: React.FC<ProjectProfileDrawerProps> = ({
     const notes = loadUserResearchNotes(scopeKey);
     setNoteText(notes[project.id] || '');
     setNoteSaved(false);
+    setLinkCopied(false);
     setBrief(null);
   }, [project, scopeKey]);
 
   if (!project) return null;
+
+  const projectShareUrl = buildShareUrl({
+    module: 'projects',
+    projectSlug: project.slug,
+  });
+  const shareIntents = buildSocialIntentUrls(
+    projectShareUrl,
+    `Inspecting ${project.name} ($${project.ticker}) on Qryntex — 360° evidence scorecard, tokenomics & verified links.`,
+    `${project.name} ($${project.ticker}) — Qryntex Intelligence`
+  );
+
+  const handleCopyProjectLink = async () => {
+    const ok = await copyTextToClipboard(projectShareUrl);
+    if (ok) {
+      setLinkCopied(true);
+      window.setTimeout(() => setLinkCopied(false), 1800);
+    }
+  };
 
   const handleSaveNote = () => {
     saveUserResearchNote(project.id, noteText, scopeKey);
@@ -90,7 +117,11 @@ export const ProjectProfileDrawer: React.FC<ProjectProfileDrawerProps> = ({
               <span className="font-mono text-xs font-semibold text-[#0052FF] dark:text-[#38BDF8]">
                 ${project.ticker}
               </span>
-              <EvidenceBadge status={project.primaryEvidenceStatus} lastChecked={project.lastChecked} />
+              <EvidenceBadge
+                status={project.primaryEvidenceStatus}
+                lastChecked={project.lastChecked}
+                sourceUrl={project.evidenceSources[0]?.url || project.websiteUrl}
+              />
             </div>
             <p className="text-xs text-slate-600 dark:text-slate-400">
               {project.category} · {project.tagline}
@@ -120,6 +151,30 @@ export const ProjectProfileDrawer: React.FC<ProjectProfileDrawerProps> = ({
 
             <button
               type="button"
+              onClick={handleCopyProjectLink}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-100 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-medium text-slate-800 dark:text-slate-200"
+            >
+              {linkCopied ? (
+                <Check className="w-3.5 h-3.5 text-[#10B981]" />
+              ) : (
+                <Copy className="w-3.5 h-3.5 text-[#0052FF]" />
+              )}
+              <span>{linkCopied ? 'Link Copied' : 'Copy Link'}</span>
+            </button>
+
+            <a
+              href={shareIntents.x}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => openExternalUrl(e, shareIntents.x)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-100 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-medium text-slate-800 dark:text-slate-200"
+            >
+              <Share2 className="w-3.5 h-3.5 text-[#0052FF]" />
+              <span>Share on X</span>
+            </a>
+
+            <button
+              type="button"
               onClick={() => {
                 onClose();
                 onOpenSubmitCorrection(project.name);
@@ -132,6 +187,42 @@ export const ProjectProfileDrawer: React.FC<ProjectProfileDrawerProps> = ({
           </div>
 
           {brief && <AiBriefPanel brief={brief} onClose={() => setBrief(null)} />}
+
+          {/* 360° Evidence Scorecard */}
+          <section className="p-4 rounded-xl bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-semibold text-slate-900 dark:text-white">
+                <ShieldCheck className="w-3.5 h-3.5 text-[#10B981]" />
+                <span>360° Evidence Scorecard (Independent Indicators)</span>
+              </div>
+              <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                Factual provenance only · No investment ratings
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {buildProjectEvidenceScorecard(project).map((ind) => (
+                <div
+                  key={ind.id}
+                  className="p-3 rounded-lg bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] space-y-1.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-slate-900 dark:text-white text-[11px]">
+                      {ind.label}
+                    </span>
+                    <EvidenceBadge
+                      status={ind.status}
+                      lastChecked={ind.lastChecked}
+                      sourceUrl={ind.sourceUrl}
+                      compact
+                    />
+                  </div>
+                  <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-snug">
+                    {ind.finding}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </section>
 
           {/* 1. Overview & Official Links */}
           <section className="p-4 rounded-xl bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] space-y-3">
@@ -303,22 +394,27 @@ export const ProjectProfileDrawer: React.FC<ProjectProfileDrawerProps> = ({
               {project.evidenceSources.map((src) => {
                 const safe = sanitizeExternalUrl(src.url);
                 return (
-                  <a
+                  <div
                     key={`${src.label}-${src.url}`}
-                    href={safe}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={(e) => openExternalUrl(e, safe)}
                     className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF]"
                   >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className="font-medium text-slate-800 dark:text-slate-200 truncate">
-                        {src.label}
-                      </span>
+                    <a
+                      href={safe}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => openExternalUrl(e, safe)}
+                      className="flex items-center gap-2 min-w-0 font-medium text-slate-800 dark:text-slate-200 hover:text-[#0052FF] dark:hover:text-[#38BDF8]"
+                    >
+                      <span className="truncate">{src.label}</span>
                       <ExternalLink className="w-3 h-3 text-slate-400 shrink-0" />
-                    </div>
-                    <EvidenceBadge status={src.status} lastChecked={src.lastChecked} compact />
-                  </a>
+                    </a>
+                    <EvidenceBadge
+                      status={src.status}
+                      lastChecked={src.lastChecked}
+                      sourceUrl={safe}
+                      compact
+                    />
+                  </div>
                 );
               })}
             </div>

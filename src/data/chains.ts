@@ -7,7 +7,8 @@ import type {
 } from '../types';
 
 export const FEE_RECIPIENT_WALLET = '0x059E253E0323E1046bBc9d07eA94199CeeEa805e';
-export const DEFAULT_ADMIN_WALLETS = ['0x059E253E0323E1046bBc9d07eA94199CeeEa805e'];
+export const ADMIN_OWNER_WALLET = '0x059E253E0323E1046bBc9d07eA94199CeeEa805e';
+export const DEFAULT_ADMIN_WALLETS = [ADMIN_OWNER_WALLET];
 export const QRYNTEX_INTEGRATOR_ID = 'qryntex';
 
 export const CHAIN_CONFIGS: Record<ChainKey, ChainConfig> = {

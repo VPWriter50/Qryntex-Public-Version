@@ -23,6 +23,7 @@ import type {
 } from '../types';
 import { formatUsd } from '../utils/format';
 import { openExternalUrl, sanitizeExternalUrl } from '../utils/links';
+import { normalizeEvidenceStatus } from './EvidenceBadge';
 import { MODULE_NAV_ITEMS } from './Sidebar';
 
 interface CommandPaletteProps {
@@ -83,7 +84,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         items.push({
           id: `proj-${proj.id}`,
           title: `${proj.name} ($${proj.ticker})`,
-          subtitle: `${proj.category} · ${proj.primaryEvidenceStatus}`,
+          subtitle: `${proj.category} · ${normalizeEvidenceStatus(proj.primaryEvidenceStatus)}`,
           group: 'Unified Projects',
           action: () => {
             onSelectProject(proj);
@@ -447,7 +448,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
         <div className="px-4 py-2 border-t border-slate-200 dark:border-[#1E293B] bg-slate-50 dark:bg-[#070B12] flex items-center justify-between text-[11px] text-slate-500">
           <span>Shortcut: Ctrl+K / Cmd+K</span>
-          <span>30+ Chains · 17 Modules · Unified Projects</span>
+          <span>30+ Chains · 16 Modules · Unified Projects</span>
         </div>
       </div>
     </div>

@@ -1,14 +1,24 @@
-import React, { useMemo, useState } from 'react';
-import { ExternalLink, Fuel, Layers, Network, Search } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Activity, Coins, Cpu, ExternalLink, Fuel, Layers, Network, RefreshCw, Search } from 'lucide-react';
 import { DEFAULT_ECOSYSTEM_PROFILES } from '../../data/projectsData';
 import type {
+  BitcoinMempoolStats,
   ChainKey,
   ChainTvlItem,
   GasMatrixEntry,
   ProjectProfile,
+  SolanaPerfStats,
+  StablecoinChainSupplyItem,
 } from '../../types';
 import { formatUsd } from '../../utils/format';
 import { openExternalUrl, sanitizeExternalUrl } from '../../utils/links';
+import {
+  fetchBitcoinMempoolStats,
+  fetchSolanaNetworkPerf,
+  fetchStablecoinChainLiquidity,
+  getModuleProvenance,
+} from '../../services/api';
+import { DataProvenanceBadge } from '../DataProvenanceBadge';
 import { EvidenceBadge } from '../EvidenceBadge';
 import { ChainTvlDominanceBar } from '../Infographics';
 
@@ -29,6 +39,30 @@ export const EcosystemsHub: React.FC<EcosystemsHubProps> = ({
 }) => {
   const [categoryFilter, setCategoryFilter] = useState<'All' | 'Layer-1' | 'Layer-2 Rollup'>('All');
   const [search, setSearch] = useState('');
+  const [btcMempool, setBtcMempool] = useState<BitcoinMempoolStats | null>(null);
+  const [solanaPerf, setSolanaPerf] = useState<SolanaPerfStats | null>(null);
+  const [stablecoinChains, setStablecoinChains] = useState<StablecoinChainSupplyItem[]>([]);
+  const [syncingLive, setSyncingLive] = useState(false);
+
+  const loadEcosystemTelemetry = useCallback(async () => {
+    setSyncingLive(true);
+    try {
+      const [btcRes, solRes, stableRes] = await Promise.all([
+        fetchBitcoinMempoolStats().catch(() => null),
+        fetchSolanaNetworkPerf().catch(() => null),
+        fetchStablecoinChainLiquidity().catch(() => ({ data: [], isLive: false })),
+      ]);
+      if (btcRes) setBtcMempool(btcRes);
+      if (solRes) setSolanaPerf(solRes);
+      if (stableRes.data.length > 0) setStablecoinChains(stableRes.data);
+    } finally {
+      setSyncingLive(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadEcosystemTelemetry();
+  }, [loadEcosystemTelemetry]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -49,15 +83,26 @@ export const EcosystemsHub: React.FC<EcosystemsHubProps> = ({
     );
   };
 
+  const topStableChain = stablecoinChains[0];
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-semibold text-slate-900 dark:text-white tracking-tight">
-            Blockchain Ecosystems &amp; Architecture Hub
-          </h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-xl font-semibold text-slate-900 dark:text-white tracking-tight">
+              Blockchain Ecosystems &amp; Architecture Hub
+            </h2>
+            <DataProvenanceBadge
+              provenance={getModuleProvenance(
+                ['src-defillama', 'src-defillama-stablecoin-chains', 'src-mempool-space', 'src-solana-publicnode'],
+                'DefiLlama & Public RPCs'
+              )}
+              compact
+            />
+          </div>
           <p className="text-sm text-slate-600 dark:text-slate-400 mt-0.5">
-            Chain-neutral intelligence comparing major Layer-1 and Layer-2 networks by live DefiLlama TVL, gas transfer fees, consensus stacks, and developer grants.
+            Chain-neutral intelligence comparing Layer-1 &amp; Layer-2 networks by live DefiLlama TVL, on-chain stablecoin liquidity, Bitcoin/Solana telemetry, and gas fees.
           </p>
         </div>
 
@@ -67,7 +112,7 @@ export const EcosystemsHub: React.FC<EcosystemsHubProps> = ({
               key={tab}
               type="button"
               onClick={() => setCategoryFilter(tab)}
-              className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors ${
+              className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors whitespace-nowrap ${
                 categoryFilter === tab
                   ? 'bg-[#0052FF] border-[#0052FF] text-white'
                   : 'bg-white dark:bg-[#0F1623] border-slate-200 dark:border-[#1E293B] text-slate-700 dark:text-slate-300'
@@ -76,7 +121,7 @@ export const EcosystemsHub: React.FC<EcosystemsHubProps> = ({
               {tab}
             </button>
           ))}
-          <div className="relative w-full sm:w-56">
+          <div className="relative w-full sm:w-52">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
@@ -86,7 +131,97 @@ export const EcosystemsHub: React.FC<EcosystemsHubProps> = ({
               className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#0052FF]"
             />
           </div>
+          <button
+            type="button"
+            onClick={() => void loadEcosystemTelemetry()}
+            disabled={syncingLive}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap disabled:opacity-60"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${syncingLive ? 'animate-spin' : ''}`} />
+            <span>Sync Telemetry</span>
+          </button>
         </div>
+      </div>
+
+      {/* Live L1 Network & Stablecoin Liquidity Telemetry Strip */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <a
+          href={sanitizeExternalUrl('https://mempool.space')}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={(e) => openExternalUrl(e, 'https://mempool.space')}
+          className="p-4 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] transition-colors flex flex-col justify-between gap-2"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-900 dark:text-white">
+              <Cpu className="w-3.5 h-3.5 text-[#F59E0B]" />
+              <span>Bitcoin L1 Mempool</span>
+            </span>
+            <span className="text-[11px] font-mono text-teal-600 dark:text-[#14B8A6]">
+              {btcMempool?.isLive ? 'Live · Mempool.space' : 'Loading...'}
+            </span>
+          </div>
+          <div className="flex items-baseline justify-between font-mono tabular-nums text-sm">
+            <span className="font-bold text-slate-900 dark:text-white">
+              {btcMempool ? `Block #${btcMempool.blockHeight.toLocaleString()}` : '—'}
+            </span>
+            <span className="text-xs text-slate-600 dark:text-slate-300">
+              {btcMempool ? `${btcMempool.fastestFeeSatVb} sat/vB fast · ${btcMempool.economyFeeSatVb} econ` : '—'}
+            </span>
+          </div>
+        </a>
+
+        <a
+          href={sanitizeExternalUrl('https://explorer.solana.com')}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={(e) => openExternalUrl(e, 'https://explorer.solana.com')}
+          className="p-4 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] transition-colors flex flex-col justify-between gap-2"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-900 dark:text-white">
+              <Activity className="w-3.5 h-3.5 text-[#14B8A6]" />
+              <span>Solana Mainnet Perf</span>
+            </span>
+            <span className="text-[11px] font-mono text-teal-600 dark:text-[#14B8A6]">
+              {solanaPerf?.isLive ? 'Live · PublicNode RPC' : 'Loading...'}
+            </span>
+          </div>
+          <div className="flex items-baseline justify-between font-mono tabular-nums text-sm">
+            <span className="font-bold text-slate-900 dark:text-white">
+              {solanaPerf ? `${solanaPerf.tps.toLocaleString()} non-vote TPS` : '—'}
+            </span>
+            <span className="text-xs text-slate-500 dark:text-slate-400">
+              {solanaPerf ? `Slot ${solanaPerf.slot.toLocaleString()}` : '—'}
+            </span>
+          </div>
+        </a>
+
+        <a
+          href={sanitizeExternalUrl('https://defillama.com/stablecoins/chains')}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={(e) => openExternalUrl(e, 'https://defillama.com/stablecoins/chains')}
+          className="p-4 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] transition-colors flex flex-col justify-between gap-2"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-900 dark:text-white">
+              <Coins className="w-3.5 h-3.5 text-[#0052FF] dark:text-[#38BDF8]" />
+              <span>Top Stablecoin Chain</span>
+            </span>
+            <span className="text-[11px] font-mono text-teal-600 dark:text-[#14B8A6]">
+              {stablecoinChains.length > 0 ? `Live · ${stablecoinChains.length} Chains` : 'Loading...'}
+            </span>
+          </div>
+          <div className="flex items-baseline justify-between font-mono tabular-nums text-sm">
+            <span className="font-bold text-slate-900 dark:text-white">
+              {topStableChain ? topStableChain.name : '—'}
+            </span>
+            <span className="text-xs text-emerald-600 dark:text-[#10B981] font-semibold">
+              {topStableChain ? formatUsd(topStableChain.totalCirculatingUsd, true) : '—'}
+            </span>
+          </div>
+        </a>
       </div>
 
       <ChainTvlDominanceBar chainTvls={chainTvls} />
@@ -97,6 +232,11 @@ export const EcosystemsHub: React.FC<EcosystemsHubProps> = ({
             (c) =>
               c.name.toLowerCase() === eco.name.toLowerCase() ||
               (eco.key === 'bnb' && c.name.toLowerCase() === 'bsc')
+          );
+          const stableMatch = stablecoinChains.find(
+            (s) =>
+              s.name.toLowerCase() === eco.name.toLowerCase() ||
+              (eco.key === 'bnb' && s.name.toLowerCase() === 'bsc')
           );
           const gasMatch = gasMatrix.find((g) => g.chainKey === eco.key);
 
@@ -128,11 +268,17 @@ export const EcosystemsHub: React.FC<EcosystemsHubProps> = ({
                   {eco.summary}
                 </p>
 
-                <div className="grid grid-cols-3 gap-2.5 text-xs">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
                   <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
                     <div className="text-[11px] text-slate-500 dark:text-slate-400">Live DeFi TVL</div>
-                    <div className="font-mono font-semibold text-slate-900 dark:text-white mt-0.5">
+                    <div className="font-mono font-semibold text-slate-900 dark:text-white mt-0.5 tabular-nums">
                       {tvlMatch ? formatUsd(tvlMatch.tvl, true) : 'Indexed / Pre-Mainnet'}
+                    </div>
+                  </div>
+                  <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">Stablecoins</div>
+                    <div className="font-mono font-semibold text-[#0052FF] dark:text-[#38BDF8] mt-0.5 tabular-nums">
+                      {stableMatch ? formatUsd(stableMatch.totalCirculatingUsd, true) : '—'}
                     </div>
                   </div>
                   <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
@@ -146,7 +292,7 @@ export const EcosystemsHub: React.FC<EcosystemsHubProps> = ({
                       <Fuel className="w-3 h-3 text-[#10B981]" />
                       <span>21k Fee</span>
                     </div>
-                    <div className="font-mono font-semibold text-[#10B981] mt-0.5">
+                    <div className="font-mono font-semibold text-[#10B981] mt-0.5 tabular-nums">
                       {gasMatch
                         ? gasMatch.transferUsd < 0.01
                           ? '<$0.01'

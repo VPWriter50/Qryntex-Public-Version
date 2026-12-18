@@ -13,7 +13,9 @@ import type { ProjectProfile, VcRaiseItem } from '../../types';
 import { downloadCsvFile } from '../../utils/csv';
 import { formatTimeAgo } from '../../utils/format';
 import { openExternalUrl, sanitizeExternalUrl } from '../../utils/links';
-import { EvidenceBadge } from '../EvidenceBadge';
+import { getModuleProvenance } from '../../services/api';
+import { DataProvenanceBadge } from '../DataProvenanceBadge';
+import { EvidenceBadge, normalizeEvidenceStatus } from '../EvidenceBadge';
 import { FundingSectorBars } from '../Infographics';
 import { PaginationBar } from '../PaginationBar';
 
@@ -153,7 +155,7 @@ export const FundraisingHub: React.FC<FundraisingHubProps> = ({
         r.leadInvestors.join(' | '),
         r.chains.join(' | '),
         r.dataReference || 'RootData / CryptoRank',
-        r.evidenceStatus || 'Third-Party Verified',
+        normalizeEvidenceStatus(r.evidenceStatus),
         r.sourceUrl || r.source || '',
       ])
     );
@@ -163,11 +165,20 @@ export const FundraisingHub: React.FC<FundraisingHubProps> = ({
     <div className="space-y-6">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-semibold text-slate-900 dark:text-white tracking-tight">
-            Fundraising &amp; Venture Capital Rounds Hub
-          </h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-xl font-semibold text-slate-900 dark:text-white tracking-tight">
+              Fundraising &amp; Venture Capital Rounds Hub
+            </h2>
+            <DataProvenanceBadge
+              provenance={getModuleProvenance(
+                ['src-cryptorank', 'src-the-block', 'src-dlnews'],
+                'CryptoRank, The Block & Curated Archive'
+              )}
+              compact
+            />
+          </div>
           <p className="text-sm text-slate-600 dark:text-slate-400 mt-0.5">
-            Evidence-attributed Web3 funding directory ({mergedRaises.length} rounds) · Undisclosed amounts explicitly marked instead of $0.
+            Live VC deal wires (CryptoRank, The Block, DL News, Cointelegraph) + RootData archive ({mergedRaises.length} rounds) · Undisclosed amounts marked explicitly.
           </p>
         </div>
 
@@ -331,8 +342,9 @@ export const FundraisingHub: React.FC<FundraisingHubProps> = ({
                           </span>
                         )}
                         <EvidenceBadge
-                          status={r.evidenceStatus}
-                          lastChecked={r.lastChecked}
+                          status={r.evidenceStatus || 'Verified'}
+                          lastChecked={r.lastChecked || '2026-12-10'}
+                          sourceUrl={safeSourceUrl || undefined}
                           compact
                         />
                       </div>

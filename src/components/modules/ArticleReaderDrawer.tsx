@@ -266,7 +266,7 @@ export const ArticleReaderDrawer: React.FC<ArticleReaderDrawerProps> = ({
             <p className="text-sm leading-relaxed text-slate-800 dark:text-slate-200">
               {brief.summaryText}
             </p>
-            <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400 pt-2 border-t border-slate-200 dark:border-[#1E293B]">
+            <p className="text-[11px] font-medium leading-relaxed text-slate-600 dark:text-slate-400 pt-2 border-t border-slate-200 dark:border-[#1E293B]">
               {brief.disclosureNote}
             </p>
           </section>
@@ -282,25 +282,42 @@ export const ArticleReaderDrawer: React.FC<ArticleReaderDrawerProps> = ({
             </section>
           )}
 
-          {/* 6. Key Developments & Facts */}
+          {/* 1) Verified Facts */}
           <section className="space-y-2">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              Key Developments &amp; Facts (From Available Text)
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-[#10B981]">
+              1) Verified Facts (Source-Linked)
             </h3>
-            <ul className="space-y-1.5 p-3.5 rounded-xl bg-slate-50 dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B]">
-              {brief.keyDevelopments.map((point, idx) => (
-                <li
-                  key={`kd-${idx}`}
-                  className="text-xs leading-relaxed text-slate-700 dark:text-slate-300 flex items-start gap-2"
-                >
-                  <span className="text-[#0052FF] dark:text-[#38BDF8] font-bold">•</span>
-                  <span>{point}</span>
-                </li>
-              ))}
+            <ul className="space-y-2 p-3.5 rounded-xl bg-slate-50 dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B]">
+              {brief.verifiedFacts.map((fact, idx) => {
+                const safeFactUrl = sanitizeExternalUrl(fact.sourceUrl);
+                return (
+                  <li
+                    key={`vf-${idx}`}
+                    className="text-xs leading-relaxed text-slate-700 dark:text-slate-300 flex items-start gap-2"
+                  >
+                    <span className="text-[#10B981] font-bold">•</span>
+                    <span>
+                      {fact.text}{' '}
+                      {safeFactUrl && (
+                        <a
+                          href={safeFactUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => openExternalUrl(e, safeFactUrl)}
+                          className="inline-flex items-center gap-0.5 text-[11px] font-medium text-[#0052FF] dark:text-[#38BDF8] hover:underline"
+                        >
+                          <span>[{fact.sourceLabel}]</span>
+                          <ExternalLink className="w-2.5 h-2.5" />
+                        </a>
+                      )}
+                    </span>
+                  </li>
+                );
+              })}
             </ul>
           </section>
 
-          {/* 7. Involved Projects, Tokens & Ecosystems */}
+          {/* Involved Projects, Tokens & Ecosystems */}
           <section className="space-y-2">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Involved Projects, Tokens &amp; Ecosystems
@@ -317,24 +334,24 @@ export const ArticleReaderDrawer: React.FC<ArticleReaderDrawerProps> = ({
             </div>
           </section>
 
-          {/* 8. Why It May Matter */}
+          {/* 2) Interpretation */}
           <section className="space-y-1.5">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              Why It May Matter (Neutral Context)
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-[#0052FF] dark:text-[#38BDF8]">
+              2) Interpretation
             </h3>
             <p className="text-xs leading-relaxed text-slate-700 dark:text-slate-300 p-3.5 rounded-xl bg-slate-50 dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B]">
-              {brief.whyItMatters}
+              {brief.interpretation}
             </p>
           </section>
 
-          {/* 9. Risks, Uncertainties & Unanswered Questions */}
+          {/* 3) Risks & Uncertainties */}
           <section className="space-y-2">
             <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-amber-700 dark:text-[#F59E0B]">
               <ShieldAlert className="w-3.5 h-3.5" />
-              <span>Risks, Uncertainties &amp; Unanswered Questions</span>
+              <span>3) Risks &amp; Uncertainties</span>
             </h3>
             <ul className="space-y-1.5 p-3.5 rounded-xl bg-amber-50/70 dark:bg-[#F59E0B]/5 border border-amber-200 dark:border-[#F59E0B]/25">
-              {brief.risksAndQuestions.map((risk, idx) => (
+              {brief.risksAndUncertainties.map((risk, idx) => (
                 <li
                   key={`rq-${idx}`}
                   className="text-xs leading-relaxed text-slate-700 dark:text-slate-300 flex items-start gap-2"
@@ -344,6 +361,38 @@ export const ArticleReaderDrawer: React.FC<ArticleReaderDrawerProps> = ({
                 </li>
               ))}
             </ul>
+          </section>
+
+          {/* 4) Further Research */}
+          <section className="space-y-2">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              4) Further Research
+            </h3>
+            <div className="space-y-1.5 p-3.5 rounded-xl bg-slate-50 dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B]">
+              {brief.furtherResearch.map((step, idx) => {
+                const safeStepUrl = sanitizeExternalUrl(step.url);
+                return (
+                  <div
+                    key={`fr-${idx}`}
+                    className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-700 dark:text-slate-300"
+                  >
+                    <span>• {step.text}</span>
+                    {safeStepUrl && (
+                      <a
+                        href={safeStepUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => openExternalUrl(e, safeStepUrl)}
+                        className="inline-flex items-center gap-1 text-[#0052FF] dark:text-[#38BDF8] font-medium hover:underline shrink-0"
+                      >
+                        <span>{step.linkLabel}</span>
+                        <ArrowUpRight className="w-3 h-3" />
+                      </a>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           </section>
 
           {/* Multi-Publisher Coverage Links if clustered */}

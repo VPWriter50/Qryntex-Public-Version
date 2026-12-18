@@ -1,15 +1,18 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Bookmark,
   CalendarPlus,
   ExternalLink,
   MapPin,
+  RefreshCw,
   Star,
 } from 'lucide-react';
 import { CHAIN_CONFIGS, HEADER_CHAIN_LIST } from '../../data/chains';
 import type { ChainKey, Web3EventItem } from '../../types';
+import { fetchLiveWeb3EventsFeed } from '../../services/api';
 import { openExternalUrl, sanitizeExternalUrl } from '../../utils/links';
 import { loadBookmarkedEvents, saveBookmarkedEvents } from '../../utils/storage';
+import { DataProvenanceBadge } from '../DataProvenanceBadge';
 
 interface EventsCalendarProps {
   globalSelectedChain: ChainKey;
@@ -25,9 +28,29 @@ export const EventsCalendar: React.FC<EventsCalendarProps> = ({
   const [typeFilter, setTypeFilter] = useState<'All' | 'Conference' | 'Hackathon' | 'Meetup'>('All');
   const [chainFilter, setChainFilter] = useState<ChainKey>('all');
   const [bookmarkedOnly, setBookmarkedOnly] = useState(false);
+  const [liveEvents, setLiveEvents] = useState<Web3EventItem[]>([]);
+  const [liveLoading, setLiveLoading] = useState(false);
+  const [isLiveLoaded, setIsLiveLoaded] = useState(false);
   const [bookmarkedEvents, setBookmarkedEvents] = useState<string[]>(() =>
     loadBookmarkedEvents(walletAddress)
   );
+
+  const loadLiveEvents = useCallback(async () => {
+    setLiveLoading(true);
+    try {
+      const res = await fetchLiveWeb3EventsFeed();
+      if (res.data.length > 0) {
+        setLiveEvents(res.data);
+        setIsLiveLoaded(res.isLive);
+      }
+    } finally {
+      setLiveLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadLiveEvents();
+  }, [loadLiveEvents]);
 
   useEffect(() => {
     setBookmarkedEvents(loadBookmarkedEvents(walletAddress));
@@ -73,8 +96,20 @@ export const EventsCalendar: React.FC<EventsCalendarProps> = ({
     URL.revokeObjectURL(url);
   };
 
+  const mergedEvents = useMemo(() => {
+    const seen = new Set<string>();
+    const combined: Web3EventItem[] = [];
+    for (const evt of [...events, ...liveEvents]) {
+      const key = evt.name.toLowerCase().slice(0, 40);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      combined.push(evt);
+    }
+    return combined;
+  }, [events, liveEvents]);
+
   const filteredEvents = useMemo(() => {
-    return events
+    return mergedEvents
       .filter((evt) => {
         if (typeFilter !== 'All' && evt.eventType !== typeFilter) return false;
         if (chainFilter !== 'all' && evt.chain !== 'all' && evt.chain !== chainFilter) return false;
@@ -82,32 +117,51 @@ export const EventsCalendar: React.FC<EventsCalendarProps> = ({
         return true;
       })
       .sort((a, b) => Number(Boolean(b.isFeatured)) - Number(Boolean(a.isFeatured)));
-  }, [events, typeFilter, chainFilter, bookmarkedOnly, bookmarkedEvents]);
+  }, [mergedEvents, typeFilter, chainFilter, bookmarkedOnly, bookmarkedEvents]);
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-semibold text-slate-900 dark:text-white tracking-tight">
-            Global Web3 Events, Conferences &amp; Hackathons
-          </h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-xl font-semibold text-slate-900 dark:text-white tracking-tight">
+              Global Web3 Events, Conferences &amp; Hackathons
+            </h2>
+            <DataProvenanceBadge
+              state={isLiveLoaded ? 'live' : 'cached'}
+              sourceName={isLiveLoaded ? 'Flagship + Live Ecosystem RSS' : 'Curated Verified Registry'}
+              lastObserved={isLiveLoaded ? new Date().toISOString() : '2026-12-10'}
+              compact
+            />
+          </div>
           <p className="text-sm text-slate-600 dark:text-slate-400 mt-0.5">
-            Track {events.length} flagship summits, ecosystem builder meetups, and online hackathons with one-click bookmarks and .ics calendar invites.
+            Track {mergedEvents.length} flagship summits, live hackathon announcements, and ecosystem meetups with bookmarks and .ics invites.
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setBookmarkedOnly((v) => !v)}
-          className={`self-start lg:self-auto inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border text-xs font-medium transition-colors min-h-[38px] ${
-            bookmarkedOnly
-              ? 'bg-[#0052FF]/15 border-[#0052FF] text-[#0052FF] dark:text-[#38BDF8]'
-              : 'bg-white dark:bg-[#0F1623] border-slate-200 dark:border-[#1E293B] text-slate-700 dark:text-slate-300'
-          }`}
-        >
-          <Bookmark className="w-3.5 h-3.5" />
-          <span>My Saved Events ({bookmarkedEvents.length})</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => void loadLiveEvents()}
+            disabled={liveLoading}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-medium text-slate-700 dark:text-slate-200 min-h-[38px] whitespace-nowrap disabled:opacity-60"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${liveLoading ? 'animate-spin' : ''}`} />
+            <span>Sync Live Events</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setBookmarkedOnly((v) => !v)}
+            className={`self-start lg:self-auto inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border text-xs font-medium transition-colors min-h-[38px] whitespace-nowrap ${
+              bookmarkedOnly
+                ? 'bg-[#0052FF]/15 border-[#0052FF] text-[#0052FF] dark:text-[#38BDF8]'
+                : 'bg-white dark:bg-[#0F1623] border-slate-200 dark:border-[#1E293B] text-slate-700 dark:text-slate-300'
+            }`}
+          >
+            <Bookmark className="w-3.5 h-3.5" />
+            <span>My Saved Events ({bookmarkedEvents.length})</span>
+          </button>
+        </div>
       </div>
 
       {/* Filters */}

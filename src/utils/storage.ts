@@ -300,9 +300,20 @@ function sanitizeLegacyStrings(parsed: Partial<MasterConfig>): Partial<MasterCon
     !parsed.companyProfile?.tagline ||
     /on Base|Built on Base/i.test(parsed.companyProfile.tagline);
 
+  const normalizedBanner: MasterConfig['banner'] = isLegacyBanner
+    ? DEFAULT_MASTER_CONFIG.banner
+    : {
+        ...DEFAULT_MASTER_CONFIG.banner,
+        ...parsed.banner,
+        ctaLabel:
+          !parsed.banner?.ctaLabel || /Partner/i.test(parsed.banner.ctaLabel)
+            ? 'Contact Us'
+            : parsed.banner.ctaLabel,
+      };
+
   return {
     ...parsed,
-    banner: isLegacyBanner ? DEFAULT_MASTER_CONFIG.banner : parsed.banner,
+    banner: normalizedBanner,
     socialLinks,
     companyProfile: {
       ...DEFAULT_MASTER_CONFIG.companyProfile,
@@ -343,10 +354,16 @@ function mergeWithDefaults(parsedInput: Partial<MasterConfig>): MasterConfig {
       ...DEFAULT_MASTER_CONFIG.companyProfile,
       ...(parsed.companyProfile || {}),
     },
-    sources:
-      Array.isArray(parsed.sources) && parsed.sources.length > 0
-        ? parsed.sources
-        : DEFAULT_MASTER_CONFIG.sources,
+    sources: (() => {
+      if (!Array.isArray(parsed.sources) || parsed.sources.length === 0) {
+        return DEFAULT_MASTER_CONFIG.sources;
+      }
+      const existingIds = new Set(parsed.sources.map((s) => s.id));
+      const newDefaults = DEFAULT_MASTER_CONFIG.sources.filter(
+        (s) => !existingIds.has(s.id)
+      );
+      return [...newDefaults, ...parsed.sources];
+    })(),
     airdrops:
       Array.isArray(parsed.airdrops) && parsed.airdrops.length > 0
         ? parsed.airdrops
@@ -375,10 +392,27 @@ function mergeWithDefaults(parsedInput: Partial<MasterConfig>): MasterConfig {
       Array.isArray(parsed.articles) && parsed.articles.length > 0
         ? parsed.articles
         : DEFAULT_MASTER_CONFIG.articles,
-    articleSources:
-      Array.isArray(parsed.articleSources) && parsed.articleSources.length > 0
-        ? parsed.articleSources
-        : DEFAULT_MASTER_CONFIG.articleSources,
+    articleSources: (() => {
+      const defaultArticleSources = DEFAULT_MASTER_CONFIG.articleSources ?? [];
+      if (!Array.isArray(parsed.articleSources) || parsed.articleSources.length === 0) {
+        return defaultArticleSources;
+      }
+      const savedById = new Map(parsed.articleSources.map((s) => [s.id, s]));
+      const reconciled = defaultArticleSources.map((def) => {
+        const saved = savedById.get(def.id);
+        return saved ? { ...def, enabled: saved.enabled } : def;
+      });
+      const defaultIds = new Set(defaultArticleSources.map((s) => s.id));
+      const customOnes = parsed.articleSources.filter(
+        (s) =>
+          !defaultIds.has(s.id) &&
+          s.id !== 'src-cryptocompare-wire' &&
+          s.id !== 'src-binance-blog' &&
+          s.id !== 'src-cmc-editorial' &&
+          s.id !== 'src-solana-foundation'
+      );
+      return [...reconciled, ...customOnes];
+    })(),
     featuredItems:
       Array.isArray(parsed.featuredItems) && parsed.featuredItems.length > 0
         ? parsed.featuredItems

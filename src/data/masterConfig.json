@@ -2,7 +2,7 @@
   "banner": {
     "enabled": true,
     "text": "Qryntex Intelligence (MVP) — Evidence-based multi-chain crypto, Web3 & future finance intelligence across 30+ networks at $0/month.",
-    "ctaLabel": "Partner / List Project",
+    "ctaLabel": "Contact Us",
     "ctaUrl": ""
   },
   "monetization": {
@@ -73,22 +73,22 @@
   },
   "articleSources": [
     {
-      "id": "src-coinbase-blog",
-      "name": "Coinbase Blog",
+      "id": "src-binance-cms",
+      "name": "Binance Announcements",
       "sourceCategory": "Exchange",
-      "feedType": "rss",
-      "feedUrl": "https://www.coinbase.com/blog/rss",
-      "siteUrl": "https://www.coinbase.com/blog",
+      "feedType": "binance_cms",
+      "feedUrl": "https://www.binance.com/bapi/apex/v1/public/apex/cms/article/list/query?type=1&pageNo=1&pageSize=15",
+      "siteUrl": "https://www.binance.com/en/support/announcement",
       "enabled": true,
       "defaultCategory": "Announcements"
     },
     {
-      "id": "src-binance-blog",
-      "name": "Binance Newsroom / Blog",
+      "id": "src-coinbase-blog",
+      "name": "Coinbase Blog",
       "sourceCategory": "Exchange",
       "feedType": "rss",
-      "feedUrl": "https://www.binance.com/en/blog/rss",
-      "siteUrl": "https://www.binance.com/en/blog",
+      "feedUrl": "https://medium.com/feed/the-coinbase-blog",
+      "siteUrl": "https://www.coinbase.com/blog",
       "enabled": true,
       "defaultCategory": "Announcements"
     },
@@ -103,14 +103,24 @@
       "defaultCategory": "Announcements"
     },
     {
-      "id": "src-cmc-editorial",
-      "name": "CoinMarketCap Editorial",
+      "id": "src-bybit-announcements",
+      "name": "Bybit Announcements",
+      "sourceCategory": "Exchange",
+      "feedType": "bybit_announcements",
+      "feedUrl": "https://api.bybit.com/v5/announcements/index?locale=en-US&limit=25",
+      "siteUrl": "https://announcements.bybit.com",
+      "enabled": true,
+      "defaultCategory": "Announcements"
+    },
+    {
+      "id": "src-cryptocom-news",
+      "name": "Crypto.com Newsroom",
       "sourceCategory": "Exchange",
       "feedType": "rss",
-      "feedUrl": "https://coinmarketcap.com/academy/rss",
-      "siteUrl": "https://coinmarketcap.com/academy",
+      "feedUrl": "https://news.google.com/rss/search?q=site:crypto.com&hl=en-US&gl=US&ceid=US:en",
+      "siteUrl": "https://crypto.com/en/company-news",
       "enabled": true,
-      "defaultCategory": "Education"
+      "defaultCategory": "Announcements"
     },
     {
       "id": "src-coindesk",
@@ -193,16 +203,6 @@
       "defaultCategory": "Latest"
     },
     {
-      "id": "src-cryptocompare-wire",
-      "name": "CryptoCompare News Wire",
-      "sourceCategory": "Publication",
-      "feedType": "cryptocompare",
-      "feedUrl": "https://min-api.cryptocompare.com/data/v2/news/?lang=EN",
-      "siteUrl": "https://www.cryptocompare.com",
-      "enabled": true,
-      "defaultCategory": "Latest"
-    },
-    {
       "id": "src-messari",
       "name": "Messari",
       "sourceCategory": "Research",
@@ -229,16 +229,6 @@
       "feedType": "rss",
       "feedUrl": "https://blog.ethereum.org/feed.xml",
       "siteUrl": "https://blog.ethereum.org",
-      "enabled": true,
-      "defaultCategory": "Announcements"
-    },
-    {
-      "id": "src-solana-foundation",
-      "name": "Solana Foundation",
-      "sourceCategory": "Research",
-      "feedType": "rss",
-      "feedUrl": "https://solana.com/news/rss.xml",
-      "siteUrl": "https://solana.com/news",
       "enabled": true,
       "defaultCategory": "Announcements"
     },

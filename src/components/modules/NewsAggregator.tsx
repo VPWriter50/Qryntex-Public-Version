@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ExternalLink, Newspaper, RefreshCw, Search } from 'lucide-react';
+import { getModuleProvenance } from '../../services/api';
 import type { CryptoNewsItem } from '../../types';
 import { formatTimeAgo } from '../../utils/format';
 import { openExternalUrl, sanitizeExternalUrl } from '../../utils/links';
+import { DataProvenanceBadge } from '../DataProvenanceBadge';
 import { PaginationBar } from '../PaginationBar';
 
 interface NewsAggregatorProps {
@@ -143,9 +145,14 @@ export const NewsAggregator: React.FC<NewsAggregatorProps> = ({
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-semibold text-slate-900 dark:text-white tracking-tight">
-            Multi-Source Live Crypto News &amp; Intelligence Feed
-          </h2>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h2 className="text-xl font-semibold text-slate-900 dark:text-white tracking-tight">
+              Multi-Source Live Crypto News &amp; Intelligence Feed
+            </h2>
+            <DataProvenanceBadge
+              provenance={getModuleProvenance(['src-cryptocompare'], 'Multi-Publisher RSS/API')}
+            />
+          </div>
           <p className="text-sm text-slate-600 dark:text-slate-400 mt-0.5">
             {mergedArticles.length} real-time headlines sorted newest-first from Cointelegraph, CoinDesk, Watcher.Guru, Decrypt, and CryptoCompare.
           </p>
