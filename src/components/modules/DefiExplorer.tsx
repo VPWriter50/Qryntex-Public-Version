@@ -345,7 +345,7 @@ export const DefiExplorer: React.FC<DefiExplorerProps> = ({
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
-            <h2 className="text-xl font-semibold text-slate-900 dark:text-white tracking-tight">
+            <h2 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
               Multi-Chain DeFi TVL, Yield, Fees &amp; RWA Explorer
             </h2>
             <DataProvenanceBadge
@@ -477,7 +477,7 @@ export const DefiExplorer: React.FC<DefiExplorerProps> = ({
                   value={protocolSearch}
                   onChange={(e) => setProtocolSearch(e.target.value)}
                   placeholder="Search protocol or category..."
-                  className="pl-8 pr-3 py-1.5 w-52 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#0052FF]"
+                  className="pl-8 pr-3 py-1.5 w-52 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] text-[13px] text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#0052FF]"
                 />
               </div>
               <button
@@ -518,10 +518,10 @@ export const DefiExplorer: React.FC<DefiExplorerProps> = ({
                       key={p.id}
                       className="hover:bg-slate-50 dark:hover:bg-[#1E293B]/40 transition-colors h-11"
                     >
-                      <td className="py-2.5 px-4 text-xs font-mono text-slate-500 tabular-nums">
+                      <td className="py-3.5 px-4 text-xs font-mono text-slate-500 tabular-nums">
                         {(protocolPage - 1) * PAGE_SIZE + idx + 1}
                       </td>
-                      <td className="py-2.5 px-4">
+                      <td className="py-3.5 px-4">
                         <div className="flex items-center gap-2">
                           {matched && onSelectProject ? (
                             <button
@@ -555,14 +555,14 @@ export const DefiExplorer: React.FC<DefiExplorerProps> = ({
                           </a>
                         </div>
                       </td>
-                      <td className="py-2.5 px-4 text-xs text-slate-600 dark:text-slate-300">
+                      <td className="py-3.5 px-4 text-xs text-slate-600 dark:text-slate-300">
                         {p.category}
                       </td>
-                      <td className="py-2.5 px-4 text-xs text-slate-500 dark:text-slate-400 hidden md:table-cell max-w-[180px] truncate">
+                      <td className="py-3.5 px-4 text-xs text-slate-500 dark:text-slate-400 hidden md:table-cell max-w-[180px] truncate">
                         {p.chains.slice(0, 4).join(', ')}
                         {p.chains.length > 4 ? ` +${p.chains.length - 4}` : ''}
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-900 dark:text-slate-100 font-medium">
+                      <td className="py-3.5 px-4 text-right font-mono tabular-nums text-slate-900 dark:text-slate-100 font-medium">
                         {formatUsd(p.tvl, true)}
                       </td>
                       <td
@@ -583,7 +583,7 @@ export const DefiExplorer: React.FC<DefiExplorerProps> = ({
                       >
                         {formatPercent(c7d)}
                       </td>
-                      <td className="py-2.5 px-4 text-right">
+                      <td className="py-3.5 px-4 text-right">
                         <button
                           type="button"
                           onClick={() => openProtocolInspector(p)}
@@ -637,7 +637,7 @@ export const DefiExplorer: React.FC<DefiExplorerProps> = ({
                   value={yieldSearch}
                   onChange={(e) => setYieldSearch(e.target.value)}
                   placeholder="Filter pool or project..."
-                  className="pl-8 pr-3 py-1.5 w-44 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#0052FF]"
+                  className="pl-8 pr-3 py-1.5 w-44 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] text-[13px] text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#0052FF]"
                 />
               </div>
               <button
@@ -702,10 +702,10 @@ export const DefiExplorer: React.FC<DefiExplorerProps> = ({
                       key={pool.pool}
                       className="hover:bg-slate-50 dark:hover:bg-[#1E293B]/40 transition-colors h-11"
                     >
-                      <td className="py-2.5 px-4 text-xs font-medium text-slate-600 dark:text-slate-300">
+                      <td className="py-3.5 px-4 text-xs font-medium text-slate-600 dark:text-slate-300">
                         {pool.chain}
                       </td>
-                      <td className="py-2.5 px-4 text-sm font-medium capitalize">
+                      <td className="py-3.5 px-4 text-sm font-medium capitalize">
                         <a
                           href={sanitizeExternalUrl(
                             `https://defillama.com/yields?project=${encodeURIComponent(pool.project)}`
@@ -724,26 +724,26 @@ export const DefiExplorer: React.FC<DefiExplorerProps> = ({
                           <ExternalLink className="w-3 h-3 text-slate-400" />
                         </a>
                       </td>
-                      <td className="py-2.5 px-4">
+                      <td className="py-3.5 px-4">
                         <span className="font-mono text-xs text-slate-800 dark:text-slate-200">
                           {pool.symbol}
                         </span>
                         {pool.stablecoin && (
-                          <span className="ml-2 text-[11px] text-emerald-600 dark:text-[#10B981]">
+                          <span className="ml-2 text-xs text-emerald-600 dark:text-[#10B981]">
                             · Stable
                           </span>
                         )}
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono tabular-nums text-xs text-slate-700 dark:text-slate-300">
+                      <td className="py-3.5 px-4 text-right font-mono tabular-nums text-xs text-slate-700 dark:text-slate-300">
                         {formatUsd(pool.tvlUsd, true)}
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono tabular-nums text-sm font-semibold text-emerald-600 dark:text-[#10B981]">
+                      <td className="py-3.5 px-4 text-right font-mono tabular-nums text-sm font-semibold text-emerald-600 dark:text-[#10B981]">
                         {pool.apy.toFixed(2)}%
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono tabular-nums text-xs text-slate-500 dark:text-slate-400 hidden sm:table-cell">
+                      <td className="py-3.5 px-4 text-right font-mono tabular-nums text-xs text-slate-500 dark:text-slate-400 hidden sm:table-cell">
                         {(pool.apyBase ?? 0).toFixed(2)}% / {(pool.apyReward ?? 0).toFixed(2)}%
                       </td>
-                      <td className="py-2.5 px-4 text-right text-xs">
+                      <td className="py-3.5 px-4 text-right text-xs">
                         {isElevatedRisk ? (
                           <span
                             title={
@@ -751,13 +751,13 @@ export const DefiExplorer: React.FC<DefiExplorerProps> = ({
                                 ? 'High APY (>50%) often depends on volatile emissions or high IL risk.'
                                 : 'Pool TVL below $1M increases slippage and liquidity risk.'
                             }
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 text-amber-700 dark:text-amber-300 text-[11px] font-medium"
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs font-medium"
                           >
                             <AlertTriangle className="w-3 h-3" />
                             <span>{pool.apy > 50 ? 'High APY Risk' : 'Thin TVL'}</span>
                           </span>
                         ) : (
-                          <span className="text-[11px] text-emerald-600 dark:text-[#10B981] font-medium">
+                          <span className="text-xs text-emerald-600 dark:text-[#10B981] font-medium">
                             Standard
                           </span>
                         )}
@@ -808,7 +808,7 @@ export const DefiExplorer: React.FC<DefiExplorerProps> = ({
                 value={feesSearch}
                 onChange={(e) => setFeesSearch(e.target.value)}
                 placeholder="Search protocol or category..."
-                className="pl-8 pr-3 py-1.5 w-48 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#0052FF]"
+                className="pl-8 pr-3 py-1.5 w-48 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] text-[13px] text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#0052FF]"
               />
             </div>
           </div>
@@ -832,10 +832,10 @@ export const DefiExplorer: React.FC<DefiExplorerProps> = ({
                     key={`${f.name}-${idx}`}
                     className="hover:bg-slate-50 dark:hover:bg-[#1E293B]/40 transition-colors h-11"
                   >
-                    <td className="py-2.5 px-4 text-xs font-mono text-slate-500 tabular-nums">
+                    <td className="py-3.5 px-4 text-xs font-mono text-slate-500 tabular-nums">
                       {(feesPage - 1) * PAGE_SIZE + idx + 1}
                     </td>
-                    <td className="py-2.5 px-4 font-semibold">
+                    <td className="py-3.5 px-4 font-semibold">
                       <a
                         href={sanitizeExternalUrl(
                           `https://defillama.com/protocol/${encodeURIComponent(
@@ -858,19 +858,19 @@ export const DefiExplorer: React.FC<DefiExplorerProps> = ({
                         <ExternalLink className="w-3 h-3 text-slate-400" />
                       </a>
                     </td>
-                    <td className="py-2.5 px-4 text-xs text-slate-600 dark:text-slate-300">
+                    <td className="py-3.5 px-4 text-xs text-slate-600 dark:text-slate-300">
                       {f.category || 'Protocol'}
                     </td>
-                    <td className="py-2.5 px-4 text-xs text-slate-500 dark:text-slate-400 hidden md:table-cell max-w-[180px] truncate">
+                    <td className="py-3.5 px-4 text-xs text-slate-500 dark:text-slate-400 hidden md:table-cell max-w-[180px] truncate">
                       {f.chains && f.chains.length > 0 ? f.chains.slice(0, 3).join(', ') : 'Multi-Chain'}
                     </td>
-                    <td className="py-2.5 px-4 text-right font-mono tabular-nums text-xs font-semibold text-slate-900 dark:text-white">
+                    <td className="py-3.5 px-4 text-right font-mono tabular-nums text-xs font-semibold text-slate-900 dark:text-white">
                       {typeof f.total24h === 'number' ? formatUsd(f.total24h, true) : 'Undisclosed'}
                     </td>
-                    <td className="py-2.5 px-4 text-right font-mono tabular-nums text-xs text-slate-600 dark:text-slate-300 hidden sm:table-cell">
+                    <td className="py-3.5 px-4 text-right font-mono tabular-nums text-xs text-slate-600 dark:text-slate-300 hidden sm:table-cell">
                       {typeof f.total7d === 'number' ? formatUsd(f.total7d, true) : '—'}
                     </td>
-                    <td className="py-2.5 px-4 text-right font-mono tabular-nums text-xs font-semibold text-emerald-600 dark:text-[#10B981]">
+                    <td className="py-3.5 px-4 text-right font-mono tabular-nums text-xs font-semibold text-emerald-600 dark:text-[#10B981]">
                       {typeof f.revenue24h === 'number' ? formatUsd(f.revenue24h, true) : 'N/A'}
                     </td>
                   </tr>
@@ -933,7 +933,7 @@ export const DefiExplorer: React.FC<DefiExplorerProps> = ({
                   value={rwaSearch}
                   onChange={(e) => setRwaSearch(e.target.value)}
                   placeholder="Filter RWA..."
-                  className="pl-8 pr-3 py-1.5 w-36 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#0052FF]"
+                  className="pl-8 pr-3 py-1.5 w-36 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] text-[13px] text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#0052FF]"
                 />
               </div>
             </div>
@@ -960,7 +960,7 @@ export const DefiExplorer: React.FC<DefiExplorerProps> = ({
                       key={item.id}
                       className="hover:bg-slate-50 dark:hover:bg-[#1E293B]/40 transition-colors h-12"
                     >
-                      <td className="py-2.5 px-4">
+                      <td className="py-3.5 px-4">
                         <div className="font-semibold text-slate-900 dark:text-white">
                           {item.name}
                         </div>
@@ -968,26 +968,26 @@ export const DefiExplorer: React.FC<DefiExplorerProps> = ({
                           {item.issuer} · <span className="font-mono">{item.tokenTicker}</span>
                         </div>
                       </td>
-                      <td className="py-2.5 px-4 text-xs text-slate-700 dark:text-slate-300">
+                      <td className="py-3.5 px-4 text-xs text-slate-700 dark:text-slate-300">
                         {item.assetClass}
                       </td>
-                      <td className="py-2.5 px-4 text-xs text-slate-500 dark:text-slate-400">
+                      <td className="py-3.5 px-4 text-xs text-slate-500 dark:text-slate-400">
                         {item.chains.join(', ')}
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono tabular-nums text-xs font-semibold text-slate-900 dark:text-white">
+                      <td className="py-3.5 px-4 text-right font-mono tabular-nums text-xs font-semibold text-slate-900 dark:text-white">
                         {formatUsd(item.tvlUsd, true)}
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono tabular-nums text-xs font-semibold text-emerald-600 dark:text-[#10B981]">
+                      <td className="py-3.5 px-4 text-right font-mono tabular-nums text-xs font-semibold text-emerald-600 dark:text-[#10B981]">
                         {item.apyLabel}
                       </td>
-                      <td className="py-2.5 px-4">
+                      <td className="py-3.5 px-4">
                         <EvidenceBadge
                           status={item.evidenceStatus}
                           lastChecked={item.lastChecked}
                           compact
                         />
                       </td>
-                      <td className="py-2.5 px-4 text-right">
+                      <td className="py-3.5 px-4 text-right">
                         <a
                           href={safeUrl}
                           target="_blank"
@@ -1041,7 +1041,7 @@ export const DefiExplorer: React.FC<DefiExplorerProps> = ({
                     value={chainSearch}
                     onChange={(e) => setChainSearch(e.target.value)}
                     placeholder="Search chain..."
-                    className="pl-8 pr-3 py-1.5 w-40 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#0052FF]"
+                    className="pl-8 pr-3 py-1.5 w-40 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] text-[13px] text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#0052FF]"
                   />
                 </div>
                 <span className="text-xs font-mono tabular-nums text-slate-600 dark:text-slate-300">
@@ -1073,10 +1073,10 @@ export const DefiExplorer: React.FC<DefiExplorerProps> = ({
                         key={c.name}
                         className="hover:bg-slate-50 dark:hover:bg-[#1E293B]/40 transition-colors h-11"
                       >
-                        <td className="py-2.5 px-4 text-xs font-mono text-slate-500 tabular-nums">
+                        <td className="py-3.5 px-4 text-xs font-mono text-slate-500 tabular-nums">
                           {(chainPage - 1) * PAGE_SIZE + idx + 1}
                         </td>
-                        <td className="py-2.5 px-4 font-medium">
+                        <td className="py-3.5 px-4 font-medium">
                           <a
                             href={sanitizeExternalUrl(
                               `https://defillama.com/chain/${encodeURIComponent(c.name)}`
@@ -1095,16 +1095,16 @@ export const DefiExplorer: React.FC<DefiExplorerProps> = ({
                             <ExternalLink className="w-3 h-3 text-slate-400" />
                           </a>
                         </td>
-                        <td className="py-2.5 px-4 font-mono text-xs text-slate-500 dark:text-slate-400">
+                        <td className="py-3.5 px-4 font-mono text-xs text-slate-500 dark:text-slate-400">
                           {c.tokenSymbol || '—'}
                         </td>
-                        <td className="py-2.5 px-4 text-right font-mono tabular-nums text-sm font-semibold text-slate-900 dark:text-white">
+                        <td className="py-3.5 px-4 text-right font-mono tabular-nums text-sm font-semibold text-slate-900 dark:text-white">
                           {formatUsd(c.tvl, true)}
                         </td>
-                        <td className="py-2.5 px-4 text-right font-mono tabular-nums text-xs text-slate-600 dark:text-slate-300">
+                        <td className="py-3.5 px-4 text-right font-mono tabular-nums text-xs text-slate-600 dark:text-slate-300">
                           {sharePct.toFixed(2)}%
                         </td>
-                        <td className="py-2.5 px-4 hidden sm:table-cell">
+                        <td className="py-3.5 px-4 hidden sm:table-cell">
                           <div className="w-full h-1.5 rounded-full bg-slate-100 dark:bg-[#070B12] overflow-hidden">
                             <div
                               className="h-full rounded-full bg-[#0052FF]"

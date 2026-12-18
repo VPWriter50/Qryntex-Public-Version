@@ -141,32 +141,27 @@ export const ArticleReaderDrawer: React.FC<ArticleReaderDrawerProps> = ({
       >
         {/* Top Drawer Bar */}
         <div className="px-5 py-3.5 border-b border-slate-200 dark:border-[#1E293B] flex items-center justify-between gap-3 bg-slate-50 dark:bg-[#0F1623]">
-          <div className="flex items-center gap-2 min-w-0">
-            <span
-              className={`px-2 py-0.5 rounded text-[11px] font-semibold border whitespace-nowrap shrink-0 ${
-                article.isExternal
-                  ? 'bg-slate-100 dark:bg-[#161F30] border-slate-300 dark:border-[#2A3952] text-slate-700 dark:text-slate-200'
-                  : 'bg-[#0052FF]/10 border-[#0052FF]/40 text-[#0052FF] dark:text-[#38BDF8]'
-              }`}
-            >
+          <div className="flex items-center gap-2.5 min-w-0 text-[13px]">
+            <span className="font-semibold text-[#0052FF] dark:text-[#38BDF8] whitespace-nowrap shrink-0">
               {article.isExternal ? 'External Publisher' : 'Qryntex Original'}
             </span>
-            <span className="text-xs text-slate-500 dark:text-slate-400 truncate">
-              {article.sourceName} · {article.category}
+            <span className="text-slate-300 dark:text-slate-600" aria-hidden="true">·</span>
+            <span className="text-slate-600 dark:text-slate-300 truncate font-medium">
+              {article.sourceName}
             </span>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close reader drawer"
-            className="p-1.5 rounded-lg border border-slate-200 dark:border-[#1E293B] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#161F30]"
+            className="p-2 rounded-lg border border-slate-200 dark:border-[#1E293B] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#161F30]"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Scrollable 10-Section Intelligence Brief */}
-        <div className="flex-1 overflow-y-auto px-5 py-5 space-y-5">
+        {/* Scrollable Intelligence Brief */}
+        <div className="flex-1 overflow-y-auto px-6 py-6 space-y-5">
           {/* 1. Original Headline */}
           <header className="space-y-3">
             <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white leading-snug">
@@ -174,12 +169,10 @@ export const ArticleReaderDrawer: React.FC<ArticleReaderDrawerProps> = ({
             </h2>
 
             {/* 2. Publisher Name & Attribution + 3. Publication Date vs Retrieval Timestamp */}
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 dark:text-slate-400">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-slate-600 dark:text-slate-400">
               <span className="font-semibold text-slate-900 dark:text-slate-100">
                 {article.sourceName}
               </span>
-              <span>·</span>
-              <span>{article.sourceCategory}</span>
               {article.author && (
                 <>
                   <span>·</span>
@@ -188,11 +181,11 @@ export const ArticleReaderDrawer: React.FC<ArticleReaderDrawerProps> = ({
               )}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-3 rounded-lg bg-slate-50 dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-lg bg-slate-50 dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] text-[13px]">
               <div className="flex items-center gap-2 text-slate-700 dark:text-slate-300 tabular-nums">
-                <Calendar className="w-3.5 h-3.5 text-[#0052FF] dark:text-[#38BDF8] shrink-0" />
+                <Calendar className="w-4 h-4 text-[#0052FF] dark:text-[#38BDF8] shrink-0" />
                 <div>
-                  <div className="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  <div className="text-xs text-slate-500 dark:text-slate-400">
                     Published
                   </div>
                   <div className="font-medium">
@@ -201,10 +194,10 @@ export const ArticleReaderDrawer: React.FC<ArticleReaderDrawerProps> = ({
                 </div>
               </div>
               <div className="flex items-center gap-2 text-slate-700 dark:text-slate-300 tabular-nums">
-                <Clock className="w-3.5 h-3.5 text-[#10B981] shrink-0" />
+                <Clock className="w-4 h-4 text-[#10B981] shrink-0" />
                 <div>
-                  <div className="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                    Retrieved in Session ({article.freshness})
+                  <div className="text-xs text-slate-500 dark:text-slate-400">
+                    Retrieved ({article.freshness})
                   </div>
                   <div className="font-medium">{formatUtcStamp(article.fetchedAt)}</div>
                 </div>
@@ -212,9 +205,9 @@ export const ArticleReaderDrawer: React.FC<ArticleReaderDrawerProps> = ({
             </div>
 
             {/* 4. Original Source URL */}
-            <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] flex items-center justify-between gap-3">
+            <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <div className="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <div className="text-xs text-slate-500 dark:text-slate-400">
                   Original Source URL
                 </div>
                 <a
@@ -222,7 +215,7 @@ export const ArticleReaderDrawer: React.FC<ArticleReaderDrawerProps> = ({
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={(e) => openExternalUrl(e, safeOriginalUrl)}
-                  className="text-xs font-mono text-[#0052FF] dark:text-[#38BDF8] hover:underline truncate block"
+                  className="text-[13px] font-mono text-[#0052FF] dark:text-[#38BDF8] hover:underline truncate block"
                 >
                   {safeOriginalUrl}
                 </a>
@@ -232,7 +225,7 @@ export const ArticleReaderDrawer: React.FC<ArticleReaderDrawerProps> = ({
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={(e) => openExternalUrl(e, safeOriginalUrl)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0052FF] hover:bg-[#0045D8] text-white text-xs font-semibold whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0052FF] hover:bg-[#0045D8] text-white text-[13px] font-semibold whitespace-nowrap shrink-0"
               >
                 <span>Read Original Article</span>
                 <ExternalLink className="w-3.5 h-3.5" />
@@ -256,17 +249,17 @@ export const ArticleReaderDrawer: React.FC<ArticleReaderDrawerProps> = ({
           <section className="p-4 rounded-xl bg-slate-50 dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#0052FF] dark:text-[#38BDF8]">
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>Qryntex AI Summary</span>
+                <Sparkles className="w-4 h-4" />
+                <span>Qryntex Intelligence Summary</span>
               </div>
-              <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+              <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
                 status: {article.summaryStatus}
               </span>
             </div>
-            <p className="text-sm leading-relaxed text-slate-800 dark:text-slate-200">
+            <p className="text-[15px] leading-relaxed text-slate-800 dark:text-slate-200">
               {brief.summaryText}
             </p>
-            <p className="text-[11px] font-medium leading-relaxed text-slate-600 dark:text-slate-400 pt-2 border-t border-slate-200 dark:border-[#1E293B]">
+            <p className="text-xs font-medium leading-relaxed text-slate-600 dark:text-slate-400 pt-2 border-t border-slate-200 dark:border-[#1E293B]">
               {brief.disclosureNote}
             </p>
           </section>
@@ -275,7 +268,7 @@ export const ArticleReaderDrawer: React.FC<ArticleReaderDrawerProps> = ({
           {!article.isExternal && article.fullBody && (
             <section className="p-4 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] space-y-3">
               <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">
-                <BookOpen className="w-3.5 h-3.5 text-[#10B981]" />
+                <BookOpen className="w-4 h-4 text-[#10B981]" />
                 <span>Full Research Memorandum</span>
               </div>
               <div className="space-y-3">{renderMarkdownBlocks(article.fullBody)}</div>
@@ -304,7 +297,7 @@ export const ArticleReaderDrawer: React.FC<ArticleReaderDrawerProps> = ({
                           target="_blank"
                           rel="noopener noreferrer"
                           onClick={(e) => openExternalUrl(e, safeFactUrl)}
-                          className="inline-flex items-center gap-0.5 text-[11px] font-medium text-[#0052FF] dark:text-[#38BDF8] hover:underline"
+                          className="inline-flex items-center gap-0.5 text-xs font-medium text-[#0052FF] dark:text-[#38BDF8] hover:underline"
                         >
                           <span>[{fact.sourceLabel}]</span>
                           <ExternalLink className="w-2.5 h-2.5" />
@@ -339,7 +332,7 @@ export const ArticleReaderDrawer: React.FC<ArticleReaderDrawerProps> = ({
             <h3 className="text-xs font-semibold uppercase tracking-wider text-[#0052FF] dark:text-[#38BDF8]">
               2) Interpretation
             </h3>
-            <p className="text-xs leading-relaxed text-slate-700 dark:text-slate-300 p-3.5 rounded-xl bg-slate-50 dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B]">
+            <p className="text-[13px] leading-relaxed text-slate-700 dark:text-slate-300 p-3.5 rounded-xl bg-slate-50 dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B]">
               {brief.interpretation}
             </p>
           </section>
@@ -409,10 +402,10 @@ export const ArticleReaderDrawer: React.FC<ArticleReaderDrawerProps> = ({
                     target="_blank"
                     rel="noopener noreferrer"
                     onClick={(e) => openExternalUrl(e, cov.originalUrl)}
-                    className="flex items-center justify-between gap-3 px-3 py-2 rounded-lg bg-slate-50 dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs"
+                    className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-lg bg-slate-50 dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-[13px]"
                   >
                     <span className="font-medium text-slate-800 dark:text-slate-200">
-                      {cov.sourceName} ({cov.sourceCategory})
+                      {cov.sourceName}
                     </span>
                     <span className="inline-flex items-center gap-1 text-[#0052FF] dark:text-[#38BDF8] font-medium whitespace-nowrap shrink-0">
                       Open Coverage <ArrowUpRight className="w-3.5 h-3.5" />
@@ -441,7 +434,7 @@ export const ArticleReaderDrawer: React.FC<ArticleReaderDrawerProps> = ({
                         onClose();
                         onSelectProject(proj);
                       }}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0052FF]/10 hover:bg-[#0052FF]/20 border border-[#0052FF]/30 text-xs font-semibold text-[#0052FF] dark:text-[#38BDF8]"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0052FF]/10 hover:bg-[#0052FF]/20 border border-[#0052FF]/30 text-[13px] font-semibold text-[#0052FF] dark:text-[#38BDF8]"
                     >
                       <span>Project Profile: {proj.name}</span>
                       <ArrowUpRight className="w-3.5 h-3.5" />
@@ -451,19 +444,19 @@ export const ArticleReaderDrawer: React.FC<ArticleReaderDrawerProps> = ({
               )}
 
               {relatedArticles.length > 0 && (
-                <div className="space-y-1.5">
+                <div className="space-y-2">
                   {relatedArticles.map((rel) => (
                     <button
                       key={rel.id}
                       type="button"
                       onClick={() => onSelectArticle(rel)}
-                      className="w-full text-left px-3 py-2.5 rounded-lg bg-slate-50 dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] transition-colors"
+                      className="w-full text-left px-3.5 py-2.5 rounded-lg bg-slate-50 dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] transition-colors"
                     >
-                      <div className="text-xs font-semibold text-slate-900 dark:text-white line-clamp-1">
+                      <div className="text-sm font-semibold text-slate-900 dark:text-white line-clamp-1">
                         {rel.headline}
                       </div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                        {rel.sourceName} · {rel.category} · {formatTimeAgo(rel.publishedAt)}
+                      <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                        {rel.sourceName} · {formatTimeAgo(rel.publishedAt)}
                       </div>
                     </button>
                   ))}
@@ -475,7 +468,7 @@ export const ArticleReaderDrawer: React.FC<ArticleReaderDrawerProps> = ({
 
         {/* Sticky Footer CTA */}
         <div className="px-5 py-3.5 border-t border-slate-200 dark:border-[#1E293B] bg-slate-50 dark:bg-[#0F1623] flex items-center justify-between gap-3">
-          <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+          <span className="text-xs text-slate-500 dark:text-slate-400 truncate">
             {article.isExternal
               ? `Attribution: ${article.sourceName}`
               : 'Qryntex Research Desk · $0 Open Intelligence'}

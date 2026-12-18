@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
+  Award,
   BookOpen,
   Building2,
   Check,
@@ -83,6 +84,13 @@ import {
 } from '../utils/newsEngine';
 import { SourceQualityDashboard } from './modules/SourceQualityDashboard';
 import { normalizeEvidenceStatus } from './EvidenceBadge';
+import { AdminPointsManager } from './AdminPointsManager';
+import { ErrorBoundary } from './ErrorBoundary';
+import {
+  checkIsFirebaseAdmin,
+  signInWithGoogleForPoints,
+  subscribeFirebaseAuth,
+} from '../services/pointsService';
 
 export const ADMIN_WALLETS: string[] = [ADMIN_OWNER_WALLET, ...DEFAULT_ADMIN_WALLETS];
 
@@ -96,10 +104,12 @@ interface AdminCenterProps {
   onUpdateConfig: (next: MasterConfig) => void;
   onResetConfig: () => void;
   onForceRefreshAllFeeds: () => Promise<void>;
+  initialSection?: AdminSection;
 }
 
-type AdminSection =
+export type AdminSection =
   | 'overview'
+  | 'points'
   | 'content'
   | 'submissions'
   | 'articles'
@@ -133,6 +143,7 @@ const ADMIN_NAV: Array<{
   icon: React.ComponentType<{ className?: string }>;
 }> = [
   { id: 'overview', label: 'Overview & Analytics', icon: LayoutDashboard },
+  { id: 'points', label: 'Points & Community', icon: Award },
   { id: 'content', label: 'Content & Directories', icon: Layers },
   { id: 'submissions', label: 'Submissions Queue', icon: Inbox },
   { id: 'articles', label: 'Articles & RSS Feeds', icon: BookOpen },
@@ -170,6 +181,7 @@ export const AdminCenter: React.FC<AdminCenterProps> = ({
   onUpdateConfig,
   onResetConfig,
   onForceRefreshAllFeeds,
+  initialSection = 'overview',
 }) => {
   const [verifiedSignature, setVerifiedSignature] = useState<{
     address: string;
@@ -177,6 +189,28 @@ export const AdminCenter: React.FC<AdminCenterProps> = ({
   } | null>(null);
   const [isSigningAuth, setIsSigningAuth] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [firebaseAdminVerified, setFirebaseAdminVerified] = useState(false);
+  const [firebaseAdminEmail, setFirebaseAdminEmail] = useState<string | null>(null);
+  const [isSigningGoogle, setIsSigningGoogle] = useState(false);
+
+  useEffect(() => {
+    const unsub = subscribeFirebaseAuth(async (u) => {
+      if (!u) {
+        setFirebaseAdminVerified(false);
+        setFirebaseAdminEmail(null);
+        return;
+      }
+      try {
+        const ok = await checkIsFirebaseAdmin(u);
+        setFirebaseAdminVerified(ok);
+        setFirebaseAdminEmail(ok ? u.email : null);
+      } catch {
+        setFirebaseAdminVerified(false);
+        setFirebaseAdminEmail(null);
+      }
+    });
+    return unsub;
+  }, []);
 
   useEffect(() => {
     if (
@@ -189,7 +223,13 @@ export const AdminCenter: React.FC<AdminCenterProps> = ({
     }
   }, [wallet.isConnected, wallet.isDemo, wallet.address]);
 
-  const [activeSection, setActiveSection] = useState<AdminSection>('overview');
+  const [activeSection, setActiveSection] = useState<AdminSection>(initialSection);
+
+  useEffect(() => {
+    if (isOpen && initialSection) {
+      setActiveSection(initialSection);
+    }
+  }, [isOpen, initialSection]);
   const [contentEntity, setContentEntity] = useState<ContentEntity>('unifiedProjects');
   const [contentSearch, setContentSearch] = useState('');
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
@@ -411,7 +451,7 @@ export const AdminCenter: React.FC<AdminCenterProps> = ({
   const [intelSrcName, setIntelSrcName] = useState('');
   const [intelSrcCat, setIntelSrcCat] = useState<ArticleSourceCategory>('Publication');
   const [intelSrcDefaultCat, setIntelSrcDefaultCat] =
-    useState<ArticleIntelligenceCategory>('Latest');
+    useState<ArticleIntelligenceCategory>('Market Reports');
   const [intelSrcUrl, setIntelSrcUrl] = useState('');
   const [intelSrcSite, setIntelSrcSite] = useState('');
 
@@ -559,8 +599,28 @@ export const AdminCenter: React.FC<AdminCenterProps> = ({
         verifiedSignature.sig.startsWith('0x')
     );
 
-  const isAuthorized = isSignatureVerified;
+  const isAuthorized = isSignatureVerified || firebaseAdminVerified;
   const pendingCount = submissions.filter((s) => s.status === 'pending').length;
+
+  const handleVerifyGoogleAdmin = async () => {
+    setAuthError(null);
+    setIsSigningGoogle(true);
+    try {
+      const u = await signInWithGoogleForPoints();
+      const ok = await checkIsFirebaseAdmin(u);
+      if (!ok) {
+        setAuthError(
+          `Signed-in account (${u.email}) is not authorized in Firebase Admin ACL.`
+        );
+      }
+    } catch (err) {
+      setAuthError(
+        err instanceof Error ? err.message : 'Google admin sign-in cancelled or failed.'
+      );
+    } finally {
+      setIsSigningGoogle(false);
+    }
+  };
 
   const handleVerifyConnectedWallet = async () => {
     setAuthError(null);
@@ -1748,6 +1808,27 @@ export const AdminCenter: React.FC<AdminCenterProps> = ({
                   </span>
                 </button>
               </div>
+
+              <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] space-y-2.5">
+                <div className="text-xs text-slate-600 dark:text-slate-400">
+                  Or verify directly via Authorized Firebase Admin Google Account (for Points &amp; Community moderation):
+                </div>
+                <button
+                  type="button"
+                  onClick={handleVerifyGoogleAdmin}
+                  disabled={isSigningGoogle}
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-xs font-semibold text-white"
+                >
+                  <Award className="w-3.5 h-3.5" />
+                  <span>
+                    {isSigningGoogle
+                      ? 'Verifying Google Admin...'
+                      : firebaseAdminEmail
+                      ? `Verified (${firebaseAdminEmail})`
+                      : 'Sign In as Google Admin'}
+                  </span>
+                </button>
+              </div>
             </div>
           </div>
         ) : (
@@ -1940,6 +2021,13 @@ export const AdminCenter: React.FC<AdminCenterProps> = ({
                     </div>
                   </div>
                 </div>
+              )}
+
+              {/* SECTION 1B: POINTS & COMMUNITY VERIFICATION */}
+              {activeSection === 'points' && (
+                <ErrorBoundary fallbackTitle="Points Admin Console Unavailable">
+                  <AdminPointsManager />
+                </ErrorBoundary>
               )}
 
               {/* SECTION 2: CONTENT & DIRECTORIES MANAGER */}
@@ -3116,11 +3204,9 @@ export const AdminCenter: React.FC<AdminCenterProps> = ({
                           }
                           className={INPUT_CLS}
                         >
-                          <option value="Latest">Default: Latest</option>
-                          <option value="Announcements">Default: Announcements</option>
-                          <option value="Research">Default: Research</option>
-                          <option value="Education">Default: Education</option>
-                          <option value="Trending">Default: Trending</option>
+                          <option value="Educational Articles">Default: Educational Articles</option>
+                          <option value="Research Articles">Default: Research Articles</option>
+                          <option value="Market Reports">Default: Market Reports</option>
                         </select>
                         <input
                           type="url"

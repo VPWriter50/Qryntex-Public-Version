@@ -1,0 +1,471 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default-Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Read-only SDK connection probe (non-sensitive ping doc)
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+      allow list, write: if false;
+    }
+
+    // =========================================================================
+    // Primitive Helpers (Phase 3)
+    // =========================================================================
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() &&
+        request.auth.token.email == 'vigneshwaranpalanisamy50@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isPlatform(val) {
+      return val is string && val in ['X', 'LinkedIn', 'Telegram', 'Research', 'System'];
+    }
+
+    function isRankTier(val) {
+      return val is string && val in ['Explorer', 'Analyst', 'Researcher', 'Strategist', 'Vanguard'];
+    }
+
+    // =========================================================================
+    // Validation Blueprints (Phase 4 & Phase 5 Red Team Hardened)
+    // =========================================================================
+    function isValidPointsConfig(data, configId) {
+      return data.keys().hasAll([
+          'configId', 'programEnabled', 'dailyCheckInEnabled',
+          'seeded', 'programNotice', 'updatedBy', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'configId', 'programEnabled', 'dailyCheckInEnabled',
+          'seeded', 'programNotice', 'updatedBy', 'updatedAt'
+        ]) &&
+        data.configId is string && data.configId == configId &&
+        data.programEnabled is bool &&
+        data.dailyCheckInEnabled is bool &&
+        data.seeded is bool &&
+        data.programNotice is string && data.programNotice.size() <= 400 &&
+        data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPointsTask(data, taskId) {
+      return data.keys().hasAll([
+          'taskId', 'title', 'description', 'platform', 'category', 'actionType',
+          'points', 'enabled', 'requiresEvidence', 'evidenceHint', 'targetUrl',
+          'cooldownHours', 'sortOrder', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'taskId', 'title', 'description', 'platform', 'category', 'actionType',
+          'points', 'enabled', 'requiresEvidence', 'evidenceHint', 'targetUrl',
+          'cooldownHours', 'sortOrder', 'createdAt', 'updatedAt'
+        ]) &&
+        data.taskId is string && data.taskId == taskId &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
+        data.description is string && data.description.size() >= 2 && data.description.size() <= 600 &&
+        isPlatform(data.platform) &&
+        data.category is string &&
+        data.category in ['Social Engagement', 'Research & Contribution', 'Daily Check-In'] &&
+        data.actionType is string &&
+        data.actionType in [
+          'follow', 'like', 'repost', 'comment', 'share', 'join', 'participate',
+          'checkin', 'project_submission', 'verified_info', 'original_research',
+          'bug_report', 'feedback', 'improvement'
+        ] &&
+        data.points is int && data.points >= 0 && data.points <= 1000 &&
+        data.enabled is bool &&
+        data.requiresEvidence is bool &&
+        data.evidenceHint is string && data.evidenceHint.size() <= 280 &&
+        data.targetUrl is string && data.targetUrl.size() <= 400 &&
+        data.cooldownHours is int && data.cooldownHours >= 0 && data.cooldownHours <= 8760 &&
+        data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 1000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidContributorProfile(data, uid) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'photoUrl', 'rankTier',
+          'totalPoints', 'dailyPoints', 'weeklyPoints', 'monthlyPoints',
+          'dailyPeriodKey', 'weeklyPeriodKey', 'monthlyPeriodKey',
+          'completedCount', 'pendingCount', 'rejectedCount', 'flaggedCount',
+          'streakDays', 'lastCheckInDate', 'suspended', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'displayName', 'photoUrl', 'rankTier',
+          'totalPoints', 'dailyPoints', 'weeklyPoints', 'monthlyPoints',
+          'dailyPeriodKey', 'weeklyPeriodKey', 'monthlyPeriodKey',
+          'completedCount', 'pendingCount', 'rejectedCount', 'flaggedCount',
+          'streakDays', 'lastCheckInDate', 'suspended', 'createdAt', 'updatedAt'
+        ]) &&
+        data.uid is string && data.uid == uid &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.photoUrl is string && data.photoUrl.size() <= 500 &&
+        isRankTier(data.rankTier) &&
+        data.totalPoints is int && data.totalPoints >= 0 && data.totalPoints <= 10000000 &&
+        data.dailyPoints is int && data.dailyPoints >= 0 && data.dailyPoints <= 1000000 &&
+        data.weeklyPoints is int && data.weeklyPoints >= 0 && data.weeklyPoints <= 1000000 &&
+        data.monthlyPoints is int && data.monthlyPoints >= 0 && data.monthlyPoints <= 1000000 &&
+        data.dailyPeriodKey is string && data.dailyPeriodKey.size() <= 16 &&
+        data.weeklyPeriodKey is string && data.weeklyPeriodKey.size() <= 16 &&
+        data.monthlyPeriodKey is string && data.monthlyPeriodKey.size() <= 16 &&
+        data.completedCount is int && data.completedCount >= 0 &&
+        data.pendingCount is int && data.pendingCount >= 0 &&
+        data.rejectedCount is int && data.rejectedCount >= 0 &&
+        data.flaggedCount is int && data.flaggedCount >= 0 &&
+        data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 10000 &&
+        data.lastCheckInDate is string && data.lastCheckInDate.size() <= 16 &&
+        data.suspended is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDailyCheckInProfileDelta(uid) {
+      let taskDoc = get(/databases/$(database)/documents/points_tasks/task-daily-checkin).data;
+      let pts = taskDoc.points;
+      return incoming().diff(existing()).affectedKeys().hasOnly([
+          'totalPoints', 'dailyPoints', 'weeklyPoints', 'monthlyPoints',
+          'dailyPeriodKey', 'weeklyPeriodKey', 'monthlyPeriodKey',
+          'completedCount', 'streakDays', 'lastCheckInDate', 'rankTier', 'updatedAt'
+        ]) &&
+        incoming().lastCheckInDate.size() == 10 &&
+        incoming().lastCheckInDate != existing().lastCheckInDate &&
+        incoming().dailyPeriodKey == incoming().lastCheckInDate &&
+        incoming().weeklyPeriodKey.size() >= 6 &&
+        incoming().monthlyPeriodKey.size() == 7 &&
+        exists(/databases/$(database)/documents/points_tasks/task-daily-checkin) &&
+        taskDoc.enabled == true &&
+        incoming().totalPoints == existing().totalPoints + pts &&
+        (
+          (incoming().dailyPeriodKey == existing().dailyPeriodKey && incoming().dailyPoints == existing().dailyPoints + pts) ||
+          (incoming().dailyPeriodKey != existing().dailyPeriodKey && incoming().dailyPoints == pts)
+        ) &&
+        (
+          (incoming().weeklyPeriodKey == existing().weeklyPeriodKey && incoming().weeklyPoints == existing().weeklyPoints + pts) ||
+          (incoming().weeklyPeriodKey != existing().weeklyPeriodKey && incoming().weeklyPoints == pts)
+        ) &&
+        (
+          (incoming().monthlyPeriodKey == existing().monthlyPeriodKey && incoming().monthlyPoints == existing().monthlyPoints + pts) ||
+          (incoming().monthlyPeriodKey != existing().monthlyPeriodKey && incoming().monthlyPoints == pts)
+        ) &&
+        incoming().completedCount == existing().completedCount + 1 &&
+        incoming().streakDays >= 1 &&
+        incoming().streakDays <= existing().streakDays + 1 &&
+        existsAfter(/databases/$(database)/documents/points_submissions/$(uid + '__task-daily-checkin__' + incoming().lastCheckInDate)) &&
+        existsAfter(/databases/$(database)/documents/points_ledger/$('chk__' + uid + '__' + incoming().lastCheckInDate));
+    }
+
+    function isValidContributorPrivate(data, uid) {
+      return data.keys().hasAll(['uid', 'email', 'xHandle', 'linkedinUrl', 'telegramHandle', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'xHandle', 'linkedinUrl', 'telegramHandle', 'updatedAt']) &&
+        data.uid is string && data.uid == uid &&
+        data.email is string && data.email.size() <= 160 &&
+        data.xHandle is string && data.xHandle.size() <= 64 &&
+        data.linkedinUrl is string && data.linkedinUrl.size() <= 240 &&
+        data.telegramHandle is string && data.telegramHandle.size() <= 64 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSubmission(data, submissionId) {
+      return data.keys().hasAll([
+          'submissionId', 'uid', 'authorName', 'taskId', 'taskTitle', 'platform',
+          'claimWindowKey', 'evidenceUrl', 'evidenceUrlHash', 'evidenceNotes',
+          'status', 'pointsRequested', 'pointsAwarded', 'flagged', 'flagReason',
+          'rejectionReason', 'reviewedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'submissionId', 'uid', 'authorName', 'taskId', 'taskTitle', 'platform',
+          'claimWindowKey', 'evidenceUrl', 'evidenceUrlHash', 'evidenceNotes',
+          'status', 'pointsRequested', 'pointsAwarded', 'flagged', 'flagReason',
+          'rejectionReason', 'reviewedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.submissionId is string && data.submissionId == submissionId &&
+        isValidId(data.uid) &&
+        data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+        isValidId(data.taskId) &&
+        data.taskTitle is string && data.taskTitle.size() >= 1 && data.taskTitle.size() <= 140 &&
+        isPlatform(data.platform) &&
+        isValidId(data.claimWindowKey) && data.claimWindowKey.size() <= 48 &&
+        data.submissionId == (data.uid + '__' + data.taskId + '__' + data.claimWindowKey) &&
+        data.evidenceUrl is string && data.evidenceUrl.size() <= 500 &&
+        data.evidenceUrlHash is string && data.evidenceUrlHash.size() <= 80 &&
+        data.evidenceNotes is string && data.evidenceNotes.size() <= 1000 &&
+        data.status is string && data.status in ['pending', 'approved', 'rejected'] &&
+        data.pointsRequested is int && data.pointsRequested >= 0 && data.pointsRequested <= 1000 &&
+        data.pointsAwarded is int && data.pointsAwarded >= 0 && data.pointsAwarded <= 1000 &&
+        data.flagged is bool &&
+        data.flagReason is string && data.flagReason.size() <= 300 &&
+        data.rejectionReason is string && data.rejectionReason.size() <= 400 &&
+        data.reviewedBy is string && data.reviewedBy.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidLedgerEntry(data, entryId) {
+      return data.keys().hasAll([
+          'entryId', 'uid', 'displayName', 'entryType', 'taskId', 'submissionId',
+          'claimWindowKey', 'delta', 'reason', 'adjustedBy', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'entryId', 'uid', 'displayName', 'entryType', 'taskId', 'submissionId',
+          'claimWindowKey', 'delta', 'reason', 'adjustedBy', 'createdAt'
+        ]) &&
+        data.entryId is string && data.entryId == entryId &&
+        isValidId(data.uid) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.entryType is string && data.entryType in ['task_approval', 'daily_checkin', 'admin_adjustment'] &&
+        data.taskId is string && data.taskId.size() <= 96 &&
+        data.submissionId is string && data.submissionId.size() <= 128 &&
+        data.claimWindowKey is string && data.claimWindowKey.size() <= 48 &&
+        data.delta is int && data.delta >= -100000 && data.delta <= 100000 &&
+        data.reason is string && data.reason.size() >= 2 && data.reason.size() <= 400 &&
+        data.adjustedBy is string && data.adjustedBy.size() >= 1 && data.adjustedBy.size() <= 128 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidEvidenceUrlLock(data, urlHash) {
+      return data.keys().hasAll(['urlHash', 'submissionCount', 'lastUid', 'updatedAt']) &&
+        data.keys().hasOnly(['urlHash', 'submissionCount', 'lastUid', 'updatedAt']) &&
+        data.urlHash is string && data.urlHash == urlHash &&
+        data.submissionCount is int && data.submissionCount >= 1 && data.submissionCount <= 1000000 &&
+        isValidId(data.lastUid) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminMember(data, adminUid) {
+      return data.keys().hasAll(['uid', 'email', 'grantedBy', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'grantedBy', 'createdAt']) &&
+        data.uid is string && data.uid == adminUid &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.grantedBy is string && data.grantedBy.size() >= 3 && data.grantedBy.size() <= 160 &&
+        data.createdAt is timestamp;
+    }
+
+    // =========================================================================
+    // Collection Rules
+    // =========================================================================
+
+    // 1. Points Global Config
+    match /points_config/{configId} {
+      allow get: if isValidId(configId) && configId == 'global';
+      allow list: if false;
+      allow create: if isAdmin() && isValidId(configId) && configId == 'global' &&
+        isValidPointsConfig(incoming(), configId) && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(configId) && configId == 'global' &&
+        isValidPointsConfig(incoming(), configId) && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // 2. Points Tasks Catalog
+    match /points_tasks/{taskId} {
+      allow get: if isValidId(taskId);
+      allow list: if existing().enabled == true || isAdmin();
+      allow create: if isAdmin() && isValidId(taskId) &&
+        isValidPointsTask(incoming(), taskId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(taskId) &&
+        isValidPointsTask(incoming(), taskId) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(taskId);
+    }
+
+    // 3. Public Contributor Profiles (PII-free)
+    match /contributor_profiles/{uid} {
+      allow get: if isValidId(uid);
+      allow list: if existing().suspended == false || isOwner(uid) || isAdmin();
+      allow create: if isVerifiedUser() && isOwner(uid) && isValidId(uid) &&
+        isValidContributorProfile(incoming(), uid) &&
+        incoming().totalPoints == 0 &&
+        incoming().dailyPoints == 0 &&
+        incoming().weeklyPoints == 0 &&
+        incoming().monthlyPoints == 0 &&
+        incoming().completedCount == 0 &&
+        incoming().pendingCount == 0 &&
+        incoming().rejectedCount == 0 &&
+        incoming().flaggedCount == 0 &&
+        incoming().streakDays == 0 &&
+        incoming().rankTier == 'Explorer' &&
+        incoming().lastCheckInDate == '' &&
+        incoming().suspended == false &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() && isValidId(uid) &&
+        isValidContributorProfile(incoming(), uid) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            isOwner(uid) && existing().suspended == false && (
+              // Action A: Safe Display Name / Avatar edit
+              incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'updatedAt']) ||
+              // Action B: Increment pending submission counter alongside pending submission
+              (
+                incoming().diff(existing()).affectedKeys().hasOnly(['pendingCount', 'updatedAt']) &&
+                incoming().pendingCount == existing().pendingCount + 1
+              ) ||
+              // Action C: Authoritative Daily Check-In (strictly verified against task points + atomic submission & ledger)
+              isValidDailyCheckInProfileDelta(uid)
+            )
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // 4. Isolated Contributor Private Info (Strict PII)
+    match /contributor_private/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isSignedIn() && (existing().uid == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() && isOwner(uid) && isValidId(uid) &&
+        isValidContributorPrivate(incoming(), uid) &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() && isValidId(uid) &&
+        isValidContributorPrivate(incoming(), uid) &&
+        incoming().uid == existing().uid &&
+        incoming().updatedAt == request.time &&
+        (isOwner(uid) || isAdmin());
+      allow delete: if false;
+    }
+
+    // 5. Points Submissions & Verification Queue
+    match /points_submissions/{submissionId} {
+      allow get: if isValidId(submissionId) && (isOwner(existing().uid) || isAdmin());
+      allow list: if isSignedIn() && (existing().uid == request.auth.uid || isAdmin());
+
+      allow create: if isVerifiedUser() && isValidId(submissionId) &&
+        isValidSubmission(incoming(), submissionId) &&
+        incoming().uid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/contributor_profiles/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/contributor_profiles/$(request.auth.uid)).data.suspended == false &&
+        exists(/databases/$(database)/documents/points_tasks/$(incoming().taskId)) &&
+        get(/databases/$(database)/documents/points_tasks/$(incoming().taskId)).data.enabled == true && (
+          // Standard task submission (ALWAYS pending verification with 0 awarded points)
+          (
+            incoming().taskId != 'task-daily-checkin' &&
+            incoming().status == 'pending' &&
+            incoming().pointsAwarded == 0 &&
+            incoming().reviewedBy == '' &&
+            incoming().rejectionReason == ''
+          ) ||
+          // Authoritative Daily Check-In (atomically paired with profile + ledger entry)
+          (
+            incoming().taskId == 'task-daily-checkin' &&
+            incoming().status == 'approved' &&
+            incoming().claimWindowKey.size() == 10 &&
+            incoming().pointsAwarded == get(/databases/$(database)/documents/points_tasks/task-daily-checkin).data.points &&
+            incoming().reviewedBy == 'system:daily-checkin' &&
+            incoming().flagged == false &&
+            incoming().rejectionReason == '' &&
+            getAfter(/databases/$(database)/documents/contributor_profiles/$(request.auth.uid)).data.lastCheckInDate == incoming().claimWindowKey &&
+            existsAfter(/databases/$(database)/documents/points_ledger/$('chk__' + request.auth.uid + '__' + incoming().claimWindowKey))
+          )
+        );
+
+      allow update: if isAdmin() && isValidId(submissionId) &&
+        isValidSubmission(incoming(), submissionId) &&
+        incoming().uid == existing().uid &&
+        incoming().taskId == existing().taskId &&
+        incoming().claimWindowKey == existing().claimWindowKey &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+
+      allow delete: if false;
+    }
+
+    // 6. Immutable Points Transaction Ledger
+    match /points_ledger/{entryId} {
+      allow get: if isValidId(entryId) && (isOwner(existing().uid) || isAdmin());
+      allow list: if isSignedIn() && (existing().uid == request.auth.uid || isAdmin());
+
+      allow create: if isVerifiedUser() && isValidId(entryId) &&
+        isValidLedgerEntry(incoming(), entryId) &&
+        incoming().createdAt == request.time && (
+          isAdmin() ||
+          (
+            incoming().uid == request.auth.uid &&
+            incoming().entryType == 'daily_checkin' &&
+            incoming().taskId == 'task-daily-checkin' &&
+            entryId == ('chk__' + request.auth.uid + '__' + incoming().claimWindowKey) &&
+            exists(/databases/$(database)/documents/points_tasks/task-daily-checkin) &&
+            get(/databases/$(database)/documents/points_tasks/task-daily-checkin).data.enabled == true &&
+            incoming().delta == get(/databases/$(database)/documents/points_tasks/task-daily-checkin).data.points &&
+            existsAfter(/databases/$(database)/documents/points_submissions/$(request.auth.uid + '__task-daily-checkin__' + incoming().claimWindowKey)) &&
+            existsAfter(/databases/$(database)/documents/contributor_profiles/$(request.auth.uid))
+          )
+        );
+
+      allow update, delete: if false;
+    }
+
+    // 7. Duplicate / Suspicious Evidence URL Index (Non-PII)
+    match /evidence_url_locks/{urlHash} {
+      allow get: if isValidId(urlHash) && isSignedIn();
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser() && isValidId(urlHash) &&
+        isValidEvidenceUrlLock(incoming(), urlHash) &&
+        incoming().lastUid == request.auth.uid &&
+        incoming().submissionCount == 1 &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() && isValidId(urlHash) &&
+        isValidEvidenceUrlLock(incoming(), urlHash) &&
+        incoming().urlHash == existing().urlHash &&
+        incoming().lastUid == request.auth.uid &&
+        incoming().submissionCount == existing().submissionCount + 1 &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // 8. Delegated Admins Registry
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isBootstrappedAdmin() && isValidId(adminUid) &&
+        isValidAdminMember(incoming(), adminUid) &&
+        incoming().createdAt == request.time;
+      allow update: if isBootstrappedAdmin() && isValidId(adminUid) &&
+        isValidAdminMember(incoming(), adminUid) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isBootstrappedAdmin() && isValidId(adminUid);
+    }
+  }
+}

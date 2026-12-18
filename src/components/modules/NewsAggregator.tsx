@@ -146,7 +146,7 @@ export const NewsAggregator: React.FC<NewsAggregatorProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
-            <h2 className="text-xl font-semibold text-slate-900 dark:text-white tracking-tight">
+            <h2 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
               Multi-Source Live Crypto News &amp; Intelligence Feed
             </h2>
             <DataProvenanceBadge
@@ -235,7 +235,7 @@ export const NewsAggregator: React.FC<NewsAggregatorProps> = ({
                       {article.source}
                     </span>
                     {isRecent && (
-                      <span className="px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold text-[10px]">
+                      <span className="px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold text-xs">
                         Latest
                       </span>
                     )}
@@ -255,7 +255,7 @@ export const NewsAggregator: React.FC<NewsAggregatorProps> = ({
                     {article.title}
                   </a>
                 </h3>
-                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed line-clamp-3">
+                <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed leading-relaxed line-clamp-3">
                   {article.body}
                 </p>
               </div>

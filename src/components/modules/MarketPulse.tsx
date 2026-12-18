@@ -4,11 +4,13 @@ import {
   AlertTriangle,
   ArrowUpDown,
   ArrowUpRight,
+  Building2,
   CandlestickChart,
   CheckCircle2,
   Coins,
   Cpu,
   Download,
+  ExternalLink,
   Flame,
   GitCompare,
   Landmark,
@@ -16,6 +18,7 @@ import {
   RefreshCw,
   Search,
   ShieldAlert,
+  ShoppingBag,
   Sparkles,
   Star,
   TrendingDown,
@@ -31,6 +34,8 @@ import type {
   FearGreedData,
   FeaturedCatalogItem,
   GlobalMarketStats,
+  OnChainStockIssuer,
+  OnChainStockItem,
   ProjectProfile,
   SolanaPerfStats,
   SpecificChainKey,
@@ -42,6 +47,7 @@ import type {
 import type { SpotVenueId } from '../../types/venueTerminals';
 import {
   fetchBitcoinMempoolStats,
+  fetchOnChainStocks,
   fetchSolanaNetworkPerf,
   fetchStablecoinChainLiquidity,
   fetchTrendingTokens,
@@ -63,6 +69,7 @@ import { ExchangeSpotTerminal } from './ExchangeSpotTerminal';
 
 export type MarketSubTab =
   | 'markets'
+  | 'onchain-stocks'
   | 'heatmap'
   | 'spot-terminal'
   | 'coinbase-terminal'
@@ -165,6 +172,12 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
   const [solanaPerf, setSolanaPerf] = useState<SolanaPerfStats | null>(null);
   const [stablecoinChains, setStablecoinChains] = useState<StablecoinChainSupplyItem[]>([]);
 
+  const [onChainStocks, setOnChainStocks] = useState<OnChainStockItem[]>([]);
+  const [stocksLive, setStocksLive] = useState(false);
+  const [stockIssuerFilter, setStockIssuerFilter] = useState<'All' | OnChainStockIssuer>('All');
+  const [stockSearch, setStockSearch] = useState('');
+  const [stockPage, setStockPage] = useState(1);
+
   const [pairSearch, setPairSearch] = useState('');
   const [pairPage, setPairPage] = useState(1);
 
@@ -189,17 +202,22 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
   useEffect(() => {
     let mounted = true;
     const loadExtraTelemetry = async () => {
-      const [trendRes, mempoolRes, solRes, stableChainRes] = await Promise.all([
+      const [trendRes, mempoolRes, solRes, stableChainRes, stocksRes] = await Promise.all([
         fetchTrendingTokens().catch(() => ({ data: [], isLive: false })),
         fetchBitcoinMempoolStats().catch(() => null),
         fetchSolanaNetworkPerf().catch(() => null),
         fetchStablecoinChainLiquidity().catch(() => ({ data: [], isLive: false })),
+        fetchOnChainStocks().catch(() => ({ data: [], isLive: false })),
       ]);
       if (!mounted) return;
       if (trendRes.data.length > 0) setTrendingCoins(trendRes.data);
       if (mempoolRes) setBtcMempool(mempoolRes);
       if (solRes) setSolanaPerf(solRes);
       if (stableChainRes.data.length > 0) setStablecoinChains(stableChainRes.data);
+      if (stocksRes.data.length > 0) {
+        setOnChainStocks(stocksRes.data);
+        setStocksLive(stocksRes.isLive);
+      }
     };
     void loadExtraTelemetry();
     return () => {
@@ -223,6 +241,10 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
     setCoinPage(1);
     setPairPage(1);
   }, [selectedChain, coinFilter, searchQuery, pairSearch]);
+
+  useEffect(() => {
+    setStockPage(1);
+  }, [stockIssuerFilter, stockSearch]);
 
   useEffect(() => {
     setStablePage(1);
@@ -298,6 +320,42 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
     const start = (coinPage - 1) * PAGE_SIZE;
     return filteredCoins.slice(start, start + PAGE_SIZE);
   }, [filteredCoins, coinPage]);
+
+  const filteredStocks = useMemo(() => {
+    const q = stockSearch.trim().toLowerCase();
+    return onChainStocks.filter((s) => {
+      if (stockIssuerFilter !== 'All' && s.issuerPlatform !== stockIssuerFilter) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        s.name.toLowerCase().includes(q) ||
+        s.symbol.toLowerCase().includes(q) ||
+        s.underlyingTicker.toLowerCase().includes(q) ||
+        s.companyName.toLowerCase().includes(q) ||
+        s.issuerPlatform.toLowerCase().includes(q)
+      );
+    });
+  }, [onChainStocks, stockIssuerFilter, stockSearch]);
+
+  const pagedStocks = useMemo(() => {
+    const start = (stockPage - 1) * PAGE_SIZE;
+    return filteredStocks.slice(start, start + PAGE_SIZE);
+  }, [filteredStocks, stockPage]);
+
+  const stockIssuerCounts = useMemo(() => {
+    const counts: Record<'All' | OnChainStockIssuer, number> = {
+      All: onChainStocks.length,
+      Coinbase: 0,
+      'Binance / bStocks': 0,
+      Robinhood: 0,
+      'Ondo / xStocks': 0,
+    };
+    for (const s of onChainStocks) {
+      counts[s.issuerPlatform] += 1;
+    }
+    return counts;
+  }, [onChainStocks]);
 
   const filteredDexPairs = useMemo(() => {
     const q = pairSearch.trim().toLowerCase();
@@ -398,65 +456,182 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
     globalStats.provenance ||
     getModuleProvenance(['src-coingecko-global', 'src-coingecko'], 'CoinGecko /global');
 
+  const renderStockRows = (stocksList: OnChainStockItem[]) => (
+    <div className="overflow-x-auto">
+      <table className="w-full text-left border-collapse">
+        <thead>
+          <tr className="border-b border-slate-200 dark:border-[#1E293B] text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 bg-slate-50/70 dark:bg-transparent">
+            <th className="py-3.5 px-5">Tokenized Equity</th>
+            <th className="py-3.5 px-4">Issuer / Rail</th>
+            <th className="py-3.5 px-4 text-right">Live Price</th>
+            <th className="py-3.5 px-4 text-right">24h %</th>
+            <th className="py-3.5 px-4 text-right hidden sm:table-cell">Market Cap</th>
+            <th className="py-3.5 px-4 text-right hidden md:table-cell">24h Volume</th>
+            <th className="py-3.5 px-4 text-right hidden lg:table-cell">7d Curve</th>
+            <th className="py-3.5 px-5 text-right">Buy Directly</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-200 dark:divide-[#1E293B] text-[13px] md:text-sm">
+          {stocksList.map((stock) => {
+            const isUp = stock.change24hPct >= 0;
+            const safePrimary = sanitizeExternalUrl(stock.buyUrls.primary);
+            const safeCoinbase = sanitizeExternalUrl(
+              stock.buyUrls.coinbase || 'https://www.coinbase.com/advanced-trade'
+            );
+            const safeBinance = sanitizeExternalUrl(
+              stock.buyUrls.binance || 'https://www.binance.com/en/web3wallet'
+            );
+            const safeRobinhood = sanitizeExternalUrl(
+              stock.buyUrls.robinhood || `https://robinhood.com/stocks/${stock.underlyingTicker}`
+            );
+            return (
+              <tr
+                key={stock.id}
+                className="hover:bg-slate-50 dark:hover:bg-[#1E293B]/40 transition-colors h-14"
+              >
+                <td className="py-3 px-5">
+                  <div className="flex items-center gap-3">
+                    {stock.image ? (
+                      <img
+                        src={stock.image}
+                        alt={stock.symbol}
+                        referrerPolicy="no-referrer"
+                        className="w-7 h-7 rounded-full bg-slate-100 dark:bg-[#1E293B] shrink-0"
+                      />
+                    ) : (
+                      <span className="w-7 h-7 rounded-full bg-[#0052FF]/15 text-[#0052FF] dark:text-[#38BDF8] text-xs font-bold flex items-center justify-center shrink-0">
+                        {stock.underlyingTicker.slice(0, 2)}
+                      </span>
+                    )}
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="font-semibold text-slate-900 dark:text-white truncate">
+                          {stock.companyName}
+                        </span>
+                        <span className="font-mono text-xs text-[#0052FF] dark:text-[#38BDF8] font-semibold">
+                          ${stock.symbol}
+                        </span>
+                      </div>
+                      <div className="text-xs font-mono text-slate-500 dark:text-slate-400">
+                        Underlying Equity: {stock.underlyingTicker}
+                      </div>
+                    </div>
+                  </div>
+                </td>
+                <td className="py-3 px-4 font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap">
+                  {stock.issuerPlatform}
+                </td>
+                <td className="py-3 px-4 text-right font-mono tabular-nums font-bold text-slate-900 dark:text-white">
+                  {formatUsd(stock.priceUsd)}
+                </td>
+                <td
+                  className={`py-3 px-4 text-right font-mono tabular-nums font-semibold ${
+                    isUp ? 'text-emerald-600 dark:text-[#10B981]' : 'text-rose-600 dark:text-[#EF4444]'
+                  }`}
+                >
+                  {formatPercent(stock.change24hPct)}
+                </td>
+                <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-700 dark:text-slate-300 hidden sm:table-cell">
+                  {stock.marketCapUsd > 0 ? formatUsd(stock.marketCapUsd, true) : '—'}
+                </td>
+                <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-700 dark:text-slate-300 hidden md:table-cell">
+                  {stock.volume24hUsd > 0 ? formatUsd(stock.volume24hUsd, true) : '—'}
+                </td>
+                <td className="py-3 px-4 text-right hidden lg:table-cell">
+                  <div className="inline-flex justify-end">
+                    <SparklineSvg prices={stock.sparkline7d} positive={isUp} />
+                  </div>
+                </td>
+                <td className="py-3 px-5 text-right">
+                  <div className="inline-flex items-center justify-end gap-1.5 flex-wrap">
+                    <a
+                      href={safePrimary}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => openExternalUrl(e, safePrimary)}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-[#0052FF] hover:bg-blue-600 text-xs font-semibold text-white whitespace-nowrap transition-colors"
+                    >
+                      <ShoppingBag className="w-3.5 h-3.5" />
+                      <span>{stock.buyUrls.primaryLabel}</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                    {stock.issuerPlatform !== 'Coinbase' && (
+                      <a
+                        href={safeCoinbase}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => openExternalUrl(e, safeCoinbase)}
+                        className="px-2.5 py-1.5 rounded-md bg-slate-100 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap"
+                      >
+                        Coinbase
+                      </a>
+                    )}
+                    {stock.issuerPlatform !== 'Binance / bStocks' && (
+                      <a
+                        href={safeBinance}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => openExternalUrl(e, safeBinance)}
+                        className="px-2.5 py-1.5 rounded-md bg-slate-100 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap"
+                      >
+                        Binance
+                      </a>
+                    )}
+                    {stock.issuerPlatform !== 'Robinhood' && (
+                      <a
+                        href={safeRobinhood}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => openExternalUrl(e, safeRobinhood)}
+                        className="px-2.5 py-1.5 rounded-md bg-slate-100 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap"
+                      >
+                        Robinhood
+                      </a>
+                    )}
+                  </div>
+                </td>
+              </tr>
+            );
+          })}
+          {stocksList.length === 0 && (
+            <tr>
+              <td colSpan={8} className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">
+                No tokenized stocks matched your filter criteria.
+              </td>
+            </tr>
+          )}
+        </tbody>
+      </table>
+    </div>
+  );
+
   return (
     <div className="space-y-6">
-      {/* Terminal-Grade Telemetry Header (aligned with Binance Spot Terminal) */}
-      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
-        <div>
+      {/* Terminal Header */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2.5">
-            <h2 className="text-xl font-semibold text-slate-900 dark:text-white tracking-tight">
+            <h2 className="text-2xl font-semibold text-slate-900 dark:text-white tracking-tight">
               Multi-Chain Market &amp; Pulse
             </h2>
-            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#0052FF]/10 dark:bg-[#38BDF8]/10 text-[#0052FF] dark:text-[#38BDF8] border border-[#0052FF]/25 dark:border-[#38BDF8]/25 whitespace-nowrap">
+            <span className="text-xs font-semibold text-[#0052FF] dark:text-[#38BDF8]">
               Early-Stage Pilot
             </span>
+            <span className="text-slate-300 dark:text-slate-600" aria-hidden="true">·</span>
             <span className="text-xs font-medium text-[#8B5CF6]">
-              Read-Only Public Spot &amp; Macro Data
+              Read-Only Public Spot, On-Chain Stocks &amp; Macro Data
             </span>
             <DataProvenanceBadge provenance={marketProvenance} />
           </div>
-          <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
-            Focus: <strong className="text-slate-900 dark:text-slate-200">{CHAIN_CONFIGS[selectedChain].name}</strong> · Sources:{' '}
-            <span className="font-mono">CoinGecko / CoinPaprika / 6 Public CEX Spot APIs / Mempool.space / Solana RPC</span> · Assets:{' '}
-            <span className="font-mono tabular-nums text-slate-800 dark:text-slate-200">{coins.length}</span> · Updated{' '}
+          <p className="text-[13px] text-slate-600 dark:text-slate-300">
+            Focus: <strong className="text-slate-900 dark:text-white">{CHAIN_CONFIGS[selectedChain].name}</strong> · Sources:{' '}
+            <span className="font-mono">CoinGecko / 6 Public CEX APIs / Tokenized Stocks (Coinbase, Binance, Robinhood) / Mempool / Solana RPC</span> ·{' '}
+            <span className="font-mono tabular-nums text-slate-800 dark:text-slate-200">{coins.length} Assets</span> · Updated{' '}
             <span className="font-mono tabular-nums">{lastObservedLabel}</span>
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <div className="flex flex-wrap items-center gap-1 p-1 rounded-lg bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B]">
-            {(
-              [
-                { id: 'markets', label: `Overview & CoinGecko (${coins.length})` },
-                { id: 'heatmap', label: 'Heatmap' },
-                { id: 'spot-terminal', label: 'Binance Spot (WS)' },
-                { id: 'coinbase-terminal', label: 'Coinbase Markets' },
-                { id: 'kraken-terminal', label: 'Kraken Markets' },
-                { id: 'bybit-terminal', label: 'Bybit Markets' },
-                { id: 'stablecoins', label: `Stablecoins (${stablecoins.length})` },
-                { id: 'raises', label: `VC Rounds (${vcRaises.length})` },
-              ] as const
-            ).map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setSubTab(t.id)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
-                  subTab === t.id
-                    ? 'bg-[#0052FF] text-white'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-                }`}
-              >
-                {t.id === 'heatmap' && <LayoutGrid className="w-3.5 h-3.5" />}
-                {(t.id === 'spot-terminal' ||
-                  t.id === 'coinbase-terminal' ||
-                  t.id === 'kraken-terminal' ||
-                  t.id === 'bybit-terminal') && <CandlestickChart className="w-3.5 h-3.5" />}
-                <span>{t.label}</span>
-              </button>
-            ))}
-          </div>
-
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           <button
             type="button"
             onClick={() =>
@@ -471,9 +646,9 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
                 })
               )
             }
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white dark:bg-[#0F1623] border border-[#0052FF]/40 hover:border-[#0052FF] text-xs font-semibold text-[#0052FF] dark:text-[#38BDF8] transition-colors min-h-[38px] whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-white dark:bg-[#0F1623] border border-[#0052FF]/40 hover:border-[#0052FF] text-[13px] font-semibold text-[#0052FF] dark:text-[#38BDF8] transition-colors min-h-[40px] whitespace-nowrap shrink-0"
           >
-            <Sparkles className="w-3.5 h-3.5" />
+            <Sparkles className="w-4 h-4" />
             <span>AI Research Brief</span>
           </button>
 
@@ -481,96 +656,132 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
             type="button"
             onClick={onRefresh}
             disabled={isLoading}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-medium text-slate-800 dark:text-slate-200 transition-colors min-h-[38px] disabled:opacity-60 whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-[13px] font-medium text-slate-800 dark:text-slate-200 transition-colors min-h-[40px] disabled:opacity-60 whitespace-nowrap shrink-0"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
             <span>Sync Feeds</span>
           </button>
         </div>
       </div>
 
+      {/* Dedicated Clean Navigation Bar (un-crowded for 100% actual-size readability) */}
+      <div className="flex flex-wrap items-center gap-1.5 p-1.5 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] shadow-sm dark:shadow-none">
+        {(
+          [
+            { id: 'markets', label: `Overview & CoinGecko (${coins.length})` },
+            { id: 'onchain-stocks', label: `On-Chain Stocks (${onChainStocks.length})` },
+            { id: 'heatmap', label: 'Heatmap & Buy' },
+            { id: 'spot-terminal', label: 'Binance Markets' },
+            { id: 'coinbase-terminal', label: 'Coinbase Markets' },
+            { id: 'kraken-terminal', label: 'Kraken Markets' },
+            { id: 'bybit-terminal', label: 'Bybit Markets' },
+            { id: 'stablecoins', label: `Stablecoins (${stablecoins.length})` },
+            { id: 'raises', label: `VC Rounds (${vcRaises.length})` },
+          ] as const
+        ).map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            onClick={() => setSubTab(t.id)}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-[13px] font-medium transition-colors whitespace-nowrap ${
+              subTab === t.id
+                ? 'bg-[#0052FF] text-white font-semibold'
+                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-[#1E293B]/60 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            {t.id === 'heatmap' && <LayoutGrid className="w-4 h-4" />}
+            {t.id === 'onchain-stocks' && <Building2 className="w-4 h-4" />}
+            {(t.id === 'spot-terminal' ||
+              t.id === 'coinbase-terminal' ||
+              t.id === 'kraken-terminal' ||
+              t.id === 'bybit-terminal') && <CandlestickChart className="w-4 h-4" />}
+            <span>{t.label}</span>
+          </button>
+        ))}
+      </div>
+
       {aiBrief && <AiBriefPanel brief={aiBrief} onClose={() => setAiBrief(null)} />}
 
-      {/* Top 4 KPI Spotlight Cards (clean institutional terminal layout matching Binance Spot) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-        <div className="p-4 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] flex flex-col justify-between">
+      {/* Top 4 KPI Spotlight Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <div className="p-5 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between gap-2">
               <span className="text-sm font-semibold text-slate-900 dark:text-white">
                 Global Market Cap
               </span>
               <span
-                className={`text-[11px] font-mono font-semibold tabular-nums inline-flex items-center gap-0.5 ${
+                className={`text-xs font-mono font-semibold tabular-nums inline-flex items-center gap-1 ${
                   globalStats.marketCapChange24h >= 0
                     ? 'text-teal-600 dark:text-[#14B8A6]'
                     : 'text-rose-600 dark:text-[#EF4444]'
                 }`}
               >
                 {globalStats.marketCapChange24h >= 0 ? (
-                  <TrendingUp className="w-3 h-3" />
+                  <TrendingUp className="w-3.5 h-3.5" />
                 ) : (
-                  <TrendingDown className="w-3 h-3" />
+                  <TrendingDown className="w-3.5 h-3.5" />
                 )}
                 {formatPercent(globalStats.marketCapChange24h)}
               </span>
             </div>
-            <div className="mt-2 text-xl font-bold text-slate-900 dark:text-white font-mono tabular-nums">
+            <div className="mt-2.5 text-2xl font-bold text-slate-900 dark:text-white font-mono tabular-nums">
               {formatUsd(globalStats.totalMarketCapUsd, true)}
             </div>
           </div>
-          <div className="mt-3 pt-2 border-t border-slate-100 dark:border-[#1E293B] flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+          <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-[#1E293B] flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
             <span className="truncate">{marketProvenance.sourceName}</span>
             <DataProvenanceBadge provenance={marketProvenance} compact />
           </div>
         </div>
 
-        <div className="p-4 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] flex flex-col justify-between">
+        <div className="p-5 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between gap-2">
               <span className="text-sm font-semibold text-slate-900 dark:text-white">
                 24h Spot &amp; Macro Volume
               </span>
-              <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+              <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
                 Global Aggregate
               </span>
             </div>
-            <div className="mt-2 text-xl font-bold text-slate-900 dark:text-white font-mono tabular-nums">
+            <div className="mt-2.5 text-2xl font-bold text-slate-900 dark:text-white font-mono tabular-nums">
               {formatUsd(globalStats.totalVolume24hUsd, true)}
             </div>
           </div>
-          <div className="mt-3 pt-2 border-t border-slate-100 dark:border-[#1E293B] flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+          <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-[#1E293B] flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
             <span>CoinGecko / CoinPaprika</span>
             <span className="text-teal-600 dark:text-[#14B8A6] capitalize">{marketProvenance.state}</span>
           </div>
         </div>
 
-        <div className="p-4 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] flex flex-col justify-between">
+        <div className="p-5 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between gap-2">
               <span className="text-sm font-semibold text-slate-900 dark:text-white">
                 BTC Market Dominance
               </span>
-              <span className="text-[11px] font-mono text-[#0052FF] dark:text-[#38BDF8]">
+              <span className="text-xs font-mono text-[#0052FF] dark:text-[#38BDF8]">
                 Capital Share
               </span>
             </div>
-            <div className="mt-2 text-xl font-bold text-slate-900 dark:text-white font-mono tabular-nums">
+            <div className="mt-2.5 text-2xl font-bold text-slate-900 dark:text-white font-mono tabular-nums">
               {globalStats.btcDominance.toFixed(2)}%
             </div>
-            <div className="mt-2 w-full h-1.5 rounded-full bg-slate-100 dark:bg-[#070B12] overflow-hidden">
+            <div className="mt-2.5 w-full h-2 rounded-full bg-slate-100 dark:bg-[#070B12] overflow-hidden">
               <div
                 className="h-full bg-[#0052FF] rounded-full"
                 style={{ width: `${Math.min(100, globalStats.btcDominance)}%` }}
               />
             </div>
           </div>
-          <div className="mt-2.5 pt-2 border-t border-slate-100 dark:border-[#1E293B] flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+          <div className="mt-2.5 pt-2 border-t border-slate-100 dark:border-[#1E293B] flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 font-mono">
             <span>Stablecoins: {formatUsd(totalStablecoinCap, true)}</span>
             <span>{coins.length} Ranked</span>
           </div>
         </div>
 
-        <div className="p-4 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] flex flex-col justify-between">
+        <div className="p-5 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] flex flex-col justify-between">
           <div className="flex items-center justify-between gap-2 mb-1">
             <span className="text-sm font-semibold text-slate-900 dark:text-white">
               Fear &amp; Greed Sentiment
@@ -584,25 +795,25 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
         </div>
       </div>
 
-      {/* Live L1 Network Heartbeat (Bitcoin Mempool + Solana TPS) & CoinGecko Trending */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
+      {/* Live L1 Network Heartbeat & CoinGecko Trending */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <a
           href={sanitizeExternalUrl('https://mempool.space')}
           target="_blank"
           rel="noopener noreferrer"
           onClick={(e) => openExternalUrl(e, 'https://mempool.space')}
-          className="lg:col-span-3 p-3.5 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] transition-colors flex flex-col justify-between gap-1.5"
+          className="lg:col-span-3 p-4 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] transition-colors flex flex-col justify-between gap-2"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-900 dark:text-white">
-              <Cpu className="w-3.5 h-3.5 text-[#F59E0B]" />
+            <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-slate-900 dark:text-white">
+              <Cpu className="w-4 h-4 text-[#F59E0B]" />
               <span>Bitcoin L1 Mempool</span>
             </span>
-            <span className="text-[10px] font-mono text-teal-600 dark:text-[#14B8A6]">
-              {btcMempool?.isLive ? 'Live · Mempool.space' : 'Syncing...'}
+            <span className="text-xs font-mono text-teal-600 dark:text-[#14B8A6]">
+              {btcMempool?.isLive ? 'Live' : 'Syncing...'}
             </span>
           </div>
-          <div className="flex items-baseline justify-between gap-2 font-mono tabular-nums text-xs mt-1">
+          <div className="flex items-baseline justify-between gap-2 font-mono tabular-nums text-[13px]">
             <span className="text-slate-900 dark:text-white font-bold">
               {btcMempool ? `Block #${btcMempool.blockHeight.toLocaleString()}` : '—'}
             </span>
@@ -617,20 +828,20 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
           target="_blank"
           rel="noopener noreferrer"
           onClick={(e) => openExternalUrl(e, 'https://explorer.solana.com')}
-          className="lg:col-span-3 p-3.5 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] transition-colors flex flex-col justify-between gap-1.5"
+          className="lg:col-span-3 p-4 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] transition-colors flex flex-col justify-between gap-2"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-900 dark:text-white">
-              <Activity className="w-3.5 h-3.5 text-[#14B8A6]" />
+            <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-slate-900 dark:text-white">
+              <Activity className="w-4 h-4 text-[#14B8A6]" />
               <span>Solana Mainnet TPS</span>
             </span>
-            <span className="text-[10px] font-mono text-teal-600 dark:text-[#14B8A6]">
-              {solanaPerf?.isLive ? 'Live · PublicNode RPC' : 'Syncing...'}
+            <span className="text-xs font-mono text-teal-600 dark:text-[#14B8A6]">
+              {solanaPerf?.isLive ? 'Live' : 'Syncing...'}
             </span>
           </div>
-          <div className="flex items-baseline justify-between gap-2 font-mono tabular-nums text-xs mt-1">
+          <div className="flex items-baseline justify-between gap-2 font-mono tabular-nums text-[13px]">
             <span className="text-slate-900 dark:text-white font-bold">
-              {solanaPerf ? `${solanaPerf.tps.toLocaleString()} non-vote TPS` : '—'}
+              {solanaPerf ? `${solanaPerf.tps.toLocaleString()} TPS` : '—'}
             </span>
             <span className="text-slate-500 dark:text-slate-400">
               {solanaPerf ? `Slot ${solanaPerf.slot.toLocaleString()}` : '—'}
@@ -638,17 +849,17 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
           </div>
         </a>
 
-        <div className="lg:col-span-6 p-3.5 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] flex flex-col justify-between gap-2">
+        <div className="lg:col-span-6 p-4 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] flex flex-col justify-between gap-2">
           <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-900 dark:text-white">
-              <Flame className="w-3.5 h-3.5 text-[#F59E0B]" />
+            <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-slate-900 dark:text-white">
+              <Flame className="w-4 h-4 text-[#F59E0B]" />
               <span>CoinGecko Live Search Trending</span>
             </span>
-            <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400">
+            <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
               {trendingCoins.length > 0 ? `${trendingCoins.length} Trending` : 'Loading live trending...'}
             </span>
           </div>
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
             {trendingCoins.slice(0, 6).map((tc) => {
               const safeTcUrl = sanitizeExternalUrl(tc.url);
               const pct = tc.change24hPct;
@@ -659,7 +870,7 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={(e) => openExternalUrl(e, safeTcUrl)}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-[11px] font-mono transition-colors whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-mono transition-colors whitespace-nowrap"
                 >
                   <span className="font-semibold text-slate-900 dark:text-white">{tc.symbol}</span>
                   {pct !== null && (
@@ -677,7 +888,7 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
               );
             })}
             {trendingCoins.length === 0 && (
-              <span className="text-[11px] text-slate-400">
+              <span className="text-xs text-slate-400">
                 Fetching live CoinGecko trending search momentum...
               </span>
             )}
@@ -687,20 +898,20 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
 
       {/* Live Daily Intelligence Signals */}
       {(topMover || deepestDexPool || largestRaise) && (
-        <section className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {topMover && (
             <div className="p-4 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
                   Top 24h Market Mover
                 </div>
-                <div className="mt-0.5 text-sm font-semibold text-slate-900 dark:text-white truncate">
+                <div className="mt-1 text-base font-semibold text-slate-900 dark:text-white truncate">
                   {topMover.name}{' '}
                   <span className="font-mono text-xs text-slate-500 uppercase">
                     ${topMover.symbol}
                   </span>
                 </div>
-                <div className="mt-0.5 text-xs font-mono tabular-nums text-emerald-600 dark:text-[#10B981] font-semibold">
+                <div className="mt-1 text-[13px] font-mono tabular-nums text-emerald-600 dark:text-[#10B981] font-semibold">
                   {formatPercent(topMover.price_change_percentage_24h || 0)} ·{' '}
                   {formatUsd(topMover.current_price)}
                 </div>
@@ -711,7 +922,7 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
                   <button
                     type="button"
                     onClick={() => onSelectProject(matched)}
-                    className="px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-[11px] font-medium text-[#0052FF] dark:text-[#38BDF8] whitespace-nowrap shrink-0"
+                    className="px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-medium text-[#0052FF] dark:text-[#38BDF8] whitespace-nowrap shrink-0"
                   >
                     360° Profile
                   </button>
@@ -722,7 +933,7 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
                       setSubTab('markets');
                       setSearchQuery(topMover.symbol);
                     }}
-                    className="px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-[11px] font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap shrink-0"
+                    className="px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap shrink-0"
                   >
                     Focus Asset
                   </button>
@@ -734,13 +945,13 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
           {deepestDexPool && (
             <div className="p-4 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
                   Deepest Indexed DEX Pool ({activeChainName})
                 </div>
-                <div className="mt-0.5 text-sm font-semibold text-slate-900 dark:text-white truncate">
+                <div className="mt-1 text-base font-semibold text-slate-900 dark:text-white truncate">
                   {deepestDexPool.baseToken.symbol}/{deepestDexPool.quoteToken.symbol}
                 </div>
-                <div className="mt-0.5 text-xs font-mono tabular-nums text-slate-700 dark:text-slate-300">
+                <div className="mt-1 text-[13px] font-mono tabular-nums text-slate-700 dark:text-slate-300">
                   Liq {formatUsd(deepestDexPool.liquidity?.usd || 0, true)} · {deepestDexPool.dexId}
                 </div>
               </div>
@@ -752,7 +963,7 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
                     mapDexScreenerChainToKey(deepestDexPool.chainId)
                   )
                 }
-                className="px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-[11px] font-medium text-[#0052FF] dark:text-[#38BDF8] whitespace-nowrap shrink-0"
+                className="px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-medium text-[#0052FF] dark:text-[#38BDF8] whitespace-nowrap shrink-0"
               >
                 Scan Contract
               </button>
@@ -762,20 +973,20 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
           {largestRaise && (
             <div className="p-4 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
                   Top Disclosed VC Round
                 </div>
-                <div className="mt-0.5 text-sm font-semibold text-slate-900 dark:text-white truncate">
+                <div className="mt-1 text-base font-semibold text-slate-900 dark:text-white truncate">
                   {largestRaise.name} · {largestRaise.round}
                 </div>
-                <div className="mt-0.5 text-xs font-mono tabular-nums text-emerald-600 dark:text-[#10B981] font-semibold">
+                <div className="mt-1 text-[13px] font-mono tabular-nums text-emerald-600 dark:text-[#10B981] font-semibold">
                   ${(largestRaise.amount || 0).toFixed(1)}M Raised
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setSubTab('raises')}
-                className="px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-[11px] font-medium text-[#0052FF] dark:text-[#38BDF8] whitespace-nowrap shrink-0"
+                className="px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-medium text-[#0052FF] dark:text-[#38BDF8] whitespace-nowrap shrink-0"
               >
                 View Rounds
               </button>
@@ -786,9 +997,9 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
 
       {/* Multi-Asset Comparison Drawer */}
       {comparedCoins.length > 0 && (
-        <section className="p-4 rounded-xl bg-white dark:bg-[#0F1623] border border-[#0052FF]/40 shadow-sm dark:shadow-none space-y-3">
+        <section className="p-5 rounded-xl bg-white dark:bg-[#0F1623] border border-[#0052FF]/40 shadow-sm dark:shadow-none space-y-4">
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-xs font-semibold text-slate-900 dark:text-white">
+            <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
               <GitCompare className="w-4 h-4 text-[#0052FF]" />
               <span>Asset Comparison ({comparedCoins.length}/3 Selected)</span>
             </div>
@@ -797,22 +1008,22 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
               onClick={() => setCompareIds([])}
               className="text-xs text-slate-500 hover:text-slate-900 dark:hover:text-white inline-flex items-center gap-1"
             >
-              <X className="w-3.5 h-3.5" />
+              <X className="w-4 h-4" />
               <span>Clear</span>
             </button>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {comparedCoins.map((c) => {
               const fdv = c.fully_diluted_valuation ?? c.market_cap;
               const fdvRatio = c.market_cap > 0 ? fdv / c.market_cap : 1;
               return (
                 <div
                   key={c.id}
-                  className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] space-y-2"
+                  className="p-4 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] space-y-2.5"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
-                      <span className="font-semibold text-sm text-slate-900 dark:text-white truncate">
+                      <span className="font-semibold text-base text-slate-900 dark:text-white truncate">
                         {c.name}
                       </span>
                       <span className="text-xs font-mono text-slate-500 uppercase">
@@ -825,18 +1036,18 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
                       aria-label={`Remove ${c.name} from compare`}
                       className="text-slate-400 hover:text-rose-500"
                     >
-                      <X className="w-3.5 h-3.5" />
+                      <X className="w-4 h-4" />
                     </button>
                   </div>
-                  <div className="grid grid-cols-2 gap-2 text-xs">
+                  <div className="grid grid-cols-2 gap-3 text-[13px]">
                     <div>
-                      <div className="text-slate-500 dark:text-slate-400">Spot Price</div>
+                      <div className="text-xs text-slate-500 dark:text-slate-400">Spot Price</div>
                       <div className="font-mono font-semibold text-slate-900 dark:text-white tabular-nums">
                         {formatUsd(c.current_price)}
                       </div>
                     </div>
                     <div>
-                      <div className="text-slate-500 dark:text-slate-400">24h Change</div>
+                      <div className="text-xs text-slate-500 dark:text-slate-400">24h Change</div>
                       <div
                         className={`font-mono font-semibold tabular-nums ${
                           c.price_change_percentage_24h >= 0
@@ -848,13 +1059,13 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
                       </div>
                     </div>
                     <div>
-                      <div className="text-slate-500 dark:text-slate-400">Market Cap</div>
+                      <div className="text-xs text-slate-500 dark:text-slate-400">Market Cap</div>
                       <div className="font-mono text-slate-800 dark:text-slate-200 tabular-nums">
                         {formatUsd(c.market_cap, true)}
                       </div>
                     </div>
                     <div>
-                      <div className="text-slate-500 dark:text-slate-400">FDV (Ratio)</div>
+                      <div className="text-xs text-slate-500 dark:text-slate-400">FDV (Ratio)</div>
                       <div className="font-mono text-slate-800 dark:text-slate-200 tabular-nums">
                         {formatUsd(fdv, true)} ({fdvRatio.toFixed(2)}x)
                       </div>
@@ -874,11 +1085,11 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
             <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Featured Ecosystem Markets, Pairs &amp; Infrastructure
             </h3>
-            <span className="text-[11px] text-slate-500">
+            <span className="text-xs text-slate-500">
               {CHAIN_CONFIGS[selectedChain].shortName} Focus · Direct Protocol Links
             </span>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
             {[...featuredItems]
               .sort((a, b) => Number(Boolean(b.isFeatured)) - Number(Boolean(a.isFeatured)))
               .slice(0, 4)
@@ -895,23 +1106,23 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                        <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
                           <span className="uppercase font-mono text-[#0052FF] dark:text-[#38BDF8]">
                             {item.kind}
                           </span>
                           <span aria-hidden="true">·</span>
                           <span className="capitalize">{item.chain}</span>
                           {item.isFeatured && (
-                            <Star className="w-3 h-3 text-[#F59E0B] fill-[#F59E0B] shrink-0" />
+                            <Star className="w-3.5 h-3.5 text-[#F59E0B] fill-[#F59E0B] shrink-0" />
                           )}
                         </div>
-                        <div className="text-sm font-semibold text-slate-900 dark:text-white group-hover:text-[#0052FF] dark:group-hover:text-[#38BDF8] truncate mt-0.5">
+                        <div className="text-sm font-semibold text-slate-900 dark:text-white group-hover:text-[#0052FF] dark:group-hover:text-[#38BDF8] truncate mt-1">
                           {item.title}
                         </div>
                       </div>
                       <ArrowUpRight className="w-4 h-4 text-slate-400 group-hover:text-[#0052FF] dark:group-hover:text-[#38BDF8] shrink-0" />
                     </div>
-                    <div className="flex items-center justify-between gap-2 text-xs">
+                    <div className="flex items-center justify-between gap-2 text-[13px]">
                       <span className="text-slate-500 dark:text-slate-400 truncate">
                         {item.subtitle}
                       </span>
@@ -926,7 +1137,7 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
         </section>
       )}
 
-      {/* SUB-TAB 1: OVERVIEW, COINGECKO, MULTI-CEX & HEATMAP PREVIEW */}
+      {/* SUB-TAB 1: OVERVIEW, MULTI-CEX MATRIX, HEATMAP, ON-CHAIN STOCKS & FULL-WIDTH COINGECKO */}
       {subTab === 'markets' && (
         <div className="space-y-6">
           <MultiExchangeMatrix
@@ -937,6 +1148,7 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
 
           <CryptoHeatmap
             coins={coins}
+            stocks={onChainStocks}
             selectedChain={selectedChain}
             onOpenBinanceTerminal={handleOpenSpotTerminal}
             onOpenVenueTerminal={handleOpenVenueTerminal}
@@ -944,26 +1156,70 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
             compactPreview
           />
 
-          <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-          <section className="xl:col-span-7 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] overflow-hidden shadow-sm dark:shadow-none">
-            <div className="p-4 border-b border-slate-200 dark:border-[#1E293B] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-                  CoinGecko Live Market Cap Rankings · Top {coins.length} Assets
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  Market cap, FDV, circulating supply &amp; 7d trend · Click Compare on up to 3 assets
+          {/* On-Chain Stocks & Market Info (Coinbase, Binance/bStocks, Robinhood) Preview */}
+          <section className="rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] overflow-hidden shadow-sm dark:shadow-none">
+            <div className="p-5 border-b border-slate-200 dark:border-[#1E293B] flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <Building2 className="w-5 h-5 text-[#0052FF] dark:text-[#38BDF8]" />
+                  <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+                    On-Chain Stocks &amp; Market Info · Coinbase, Binance (bStocks) &amp; Robinhood
+                  </h3>
+                  <span className="text-xs font-mono text-teal-600 dark:text-[#14B8A6]">
+                    {stocksLive ? `${onChainStocks.length} Live Tokenized Equities` : 'Syncing Live Feed...'}
+                  </span>
+                </div>
+                <p className="text-[13px] text-slate-600 dark:text-slate-300">
+                  Real-time market pricing, 24h performance, market caps, and direct Buy links to Coinbase, Binance, Robinhood, and Kraken.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
+                {(['All', 'Coinbase', 'Binance / bStocks', 'Robinhood', 'Ondo / xStocks'] as const).map((issuer) => (
+                  <button
+                    key={issuer}
+                    type="button"
+                    onClick={() => setStockIssuerFilter(issuer)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap ${
+                      stockIssuerFilter === issuer
+                        ? 'bg-[#0052FF] border-[#0052FF] text-white'
+                        : 'bg-slate-50 dark:bg-[#070B12] border-slate-200 dark:border-[#1E293B] text-slate-600 dark:text-slate-300 hover:border-[#0052FF]'
+                    }`}
+                  >
+                    {issuer} ({stockIssuerCounts[issuer]})
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => setSubTab('onchain-stocks')}
+                  className="px-3.5 py-1.5 rounded-lg bg-[#0052FF]/10 hover:bg-[#0052FF] text-[#0052FF] dark:text-[#38BDF8] hover:text-white border border-[#0052FF]/30 text-xs font-semibold transition-colors whitespace-nowrap"
+                >
+                  View All {onChainStocks.length} Stocks &rarr;
+                </button>
+              </div>
+            </div>
+            {renderStockRows(filteredStocks.slice(0, 10))}
+          </section>
+
+          {/* Full-width CoinGecko Market Cap Rankings for Clean Actual-Size Readability */}
+          <section className="rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] overflow-hidden shadow-sm dark:shadow-none">
+            <div className="p-5 border-b border-slate-200 dark:border-[#1E293B] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+                  CoinGecko Live Market Cap Rankings · Top {coins.length} Assets
+                </h3>
+                <p className="text-[13px] text-slate-500 dark:text-slate-400 mt-0.5">
+                  Market cap, FDV, circulating supply, 7d trend, and direct spot buy actions
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2.5">
                 <div className="relative">
-                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Filter symbol..."
-                    className="pl-8 pr-3 py-1.5 w-36 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#0052FF]"
+                    className="pl-9 pr-3 py-2 w-44 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] text-[13px] text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#0052FF]"
                   />
                 </div>
                 {selectedChain !== 'all' && (
@@ -971,7 +1227,7 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
                     <button
                       type="button"
                       onClick={() => setCoinFilter('all')}
-                      className={`px-3 py-1 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
+                      className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
                         coinFilter === 'all'
                           ? 'bg-[#0052FF] text-white'
                           : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
@@ -982,7 +1238,7 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
                     <button
                       type="button"
                       onClick={() => setCoinFilter('chain')}
-                      className={`px-3 py-1 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
+                      className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
                         coinFilter === 'chain'
                           ? 'bg-[#0052FF] text-white'
                           : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
@@ -995,10 +1251,10 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
                 <button
                   type="button"
                   onClick={handleExportCoinsCsv}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-medium text-slate-700 dark:text-slate-200 transition-colors whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-medium text-slate-700 dark:text-slate-200 transition-colors whitespace-nowrap"
                   title="Download filtered market table as CSV"
                 >
-                  <Download className="w-3.5 h-3.5 text-[#0052FF]" />
+                  <Download className="w-4 h-4 text-[#0052FF]" />
                   <span>Export CSV</span>
                 </button>
               </div>
@@ -1007,53 +1263,53 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-slate-200 dark:border-[#1E293B] text-xs font-medium text-slate-500 dark:text-slate-400 bg-slate-50/70 dark:bg-transparent">
-                    <th className="py-3 px-3">
+                  <tr className="border-b border-slate-200 dark:border-[#1E293B] text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 bg-slate-50/70 dark:bg-transparent">
+                    <th className="py-3.5 px-4">
                       <button
                         type="button"
                         onClick={() => handleSortCoins('rank')}
                         className="inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-white"
                       >
                         <span>#</span>
-                        <ArrowUpDown className="w-3 h-3" />
+                        <ArrowUpDown className="w-3.5 h-3.5" />
                       </button>
                     </th>
-                    <th className="py-3 px-3">Asset</th>
-                    <th className="py-3 px-3 text-right">
+                    <th className="py-3.5 px-4">Asset</th>
+                    <th className="py-3.5 px-4 text-right">
                       <button
                         type="button"
                         onClick={() => handleSortCoins('price')}
                         className="inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-white ml-auto"
                       >
                         <span>Price</span>
-                        <ArrowUpDown className="w-3 h-3" />
+                        <ArrowUpDown className="w-3.5 h-3.5" />
                       </button>
                     </th>
-                    <th className="py-3 px-3 text-right">
+                    <th className="py-3.5 px-4 text-right">
                       <button
                         type="button"
                         onClick={() => handleSortCoins('change24h')}
                         className="inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-white ml-auto"
                       >
                         <span>24h</span>
-                        <ArrowUpDown className="w-3 h-3" />
+                        <ArrowUpDown className="w-3.5 h-3.5" />
                       </button>
                     </th>
-                    <th className="py-3 px-3 text-right hidden sm:table-cell">
+                    <th className="py-3.5 px-4 text-right hidden sm:table-cell">
                       <button
                         type="button"
                         onClick={() => handleSortCoins('mcap')}
                         className="inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-white ml-auto"
                       >
                         <span>MCap / FDV</span>
-                        <ArrowUpDown className="w-3 h-3" />
+                        <ArrowUpDown className="w-3.5 h-3.5" />
                       </button>
                     </th>
-                    <th className="py-3 px-3 text-right hidden md:table-cell">7d Trend</th>
-                    <th className="py-3 px-3 text-right">Actions</th>
+                    <th className="py-3.5 px-4 text-right hidden md:table-cell">7d Trend</th>
+                    <th className="py-3.5 px-5 text-right">Buy &amp; Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200 dark:divide-[#1E293B] text-sm">
+                <tbody className="divide-y divide-slate-200 dark:divide-[#1E293B] text-[13px] md:text-sm">
                   {pagedCoins.map((coin, index) => {
                     const change = coin.price_change_percentage_24h ?? 0;
                     const isPositive = change >= 0;
@@ -1061,41 +1317,44 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
                     const cgUrl = sanitizeExternalUrl(
                       `https://www.coingecko.com/en/coins/${encodeURIComponent(coin.id)}`
                     );
+                    const buyUrl = sanitizeExternalUrl(
+                      `https://www.coinbase.com/advanced-trade/spot/${encodeURIComponent(coin.symbol.toUpperCase())}-USD`
+                    );
                     const isComparing = compareIds.includes(coin.id);
                     return (
                       <tr
                         key={coin.id}
-                        className="hover:bg-slate-50 dark:hover:bg-[#1E293B]/40 transition-colors h-12"
+                        className="hover:bg-slate-50 dark:hover:bg-[#1E293B]/40 transition-colors h-14"
                       >
-                        <td className="py-2.5 px-3 text-xs font-mono text-slate-500 tabular-nums">
+                        <td className="py-3 px-4 font-mono text-slate-500 tabular-nums">
                           {coin.market_cap_rank || (coinPage - 1) * PAGE_SIZE + index + 1}
                         </td>
-                        <td className="py-2.5 px-3">
-                          <div className="flex items-center gap-2">
+                        <td className="py-3 px-4">
+                          <div className="flex items-center gap-3">
                             {coin.image ? (
                               <img
                                 src={coin.image}
                                 alt={coin.name}
                                 referrerPolicy="no-referrer"
-                                className="w-5 h-5 rounded-full bg-slate-100 dark:bg-[#1E293B] shrink-0"
+                                className="w-7 h-7 rounded-full bg-slate-100 dark:bg-[#1E293B] shrink-0"
                               />
                             ) : (
-                              <span className="w-5 h-5 rounded-full bg-[#0052FF]/15 text-[#0052FF] dark:text-[#38BDF8] text-[10px] font-bold flex items-center justify-center shrink-0">
+                              <span className="w-7 h-7 rounded-full bg-[#0052FF]/15 text-[#0052FF] dark:text-[#38BDF8] text-xs font-bold flex items-center justify-center shrink-0">
                                 {coin.symbol.slice(0, 2).toUpperCase()}
                               </span>
                             )}
                             <div className="min-w-0">
-                              <div className="flex items-center gap-1.5">
+                              <div className="flex items-center gap-2">
                                 {matched && onSelectProject ? (
                                   <button
                                     type="button"
                                     onClick={() => onSelectProject(matched)}
-                                    className="font-medium text-slate-900 dark:text-slate-100 hover:text-[#0052FF] dark:hover:text-[#38BDF8] truncate text-left"
+                                    className="font-semibold text-slate-900 dark:text-slate-100 hover:text-[#0052FF] dark:hover:text-[#38BDF8] truncate text-left"
                                   >
                                     {coin.name}
                                   </button>
                                 ) : (
-                                  <span className="font-medium text-slate-900 dark:text-slate-100 truncate">
+                                  <span className="font-semibold text-slate-900 dark:text-slate-100 truncate">
                                     {coin.name}
                                   </span>
                                 )}
@@ -1104,18 +1363,18 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
                                 </span>
                               </div>
                               {typeof coin.circulating_supply === 'number' && coin.circulating_supply > 0 && (
-                                <div className="text-[10px] font-mono text-slate-400">
+                                <div className="text-xs font-mono text-slate-500 dark:text-slate-400">
                                   Circ: {formatCompactNumber(coin.circulating_supply)} {coin.symbol.toUpperCase()}
                                 </div>
                               )}
                             </div>
                           </div>
                         </td>
-                        <td className="py-2.5 px-3 text-right font-mono tabular-nums text-xs text-slate-900 dark:text-slate-100">
+                        <td className="py-3 px-4 text-right font-mono tabular-nums font-bold text-slate-900 dark:text-slate-100">
                           {formatUsd(coin.current_price)}
                         </td>
                         <td
-                          className={`py-2.5 px-3 text-right font-mono tabular-nums text-xs font-medium ${
+                          className={`py-3 px-4 text-right font-mono tabular-nums font-semibold ${
                             isPositive
                               ? 'text-emerald-600 dark:text-[#10B981]'
                               : 'text-rose-600 dark:text-[#EF4444]'
@@ -1123,28 +1382,38 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
                         >
                           {formatPercent(change)}
                         </td>
-                        <td className="py-2.5 px-3 text-right font-mono tabular-nums text-xs hidden sm:table-cell">
-                          <div className="text-slate-800 dark:text-slate-200">
+                        <td className="py-3 px-4 text-right font-mono tabular-nums hidden sm:table-cell">
+                          <div className="text-slate-800 dark:text-slate-200 font-semibold">
                             {formatUsd(coin.market_cap, true)}
                           </div>
                           {typeof coin.fully_diluted_valuation === 'number' && coin.fully_diluted_valuation > 0 && (
-                            <div className="text-[10px] text-slate-400">
+                            <div className="text-xs text-slate-400">
                               FDV {formatUsd(coin.fully_diluted_valuation, true)}
                             </div>
                           )}
                         </td>
-                        <td className="py-2.5 px-3 text-right hidden md:table-cell">
+                        <td className="py-3 px-4 text-right hidden md:table-cell">
                           <div className="inline-flex justify-end">
                             <SparklineSvg prices={coin.sparkline_in_7d?.price} positive={isPositive} />
                           </div>
                         </td>
-                        <td className="py-2.5 px-3 text-right">
-                          <div className="inline-flex items-center gap-1.5">
+                        <td className="py-3 px-5 text-right">
+                          <div className="inline-flex items-center justify-end gap-2">
+                            <a
+                              href={buyUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={(e) => openExternalUrl(e, buyUrl)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-[#0052FF] hover:bg-blue-600 text-xs font-semibold text-white whitespace-nowrap transition-colors"
+                            >
+                              <ShoppingBag className="w-3.5 h-3.5" />
+                              <span>Buy</span>
+                            </a>
                             <button
                               type="button"
                               onClick={() => toggleCompare(coin.id)}
                               title="Compare asset"
-                              className={`px-2 py-1 rounded text-[11px] font-medium border transition-colors ${
+                              className={`px-2.5 py-1.5 rounded-md text-xs font-medium border transition-colors ${
                                 isComparing
                                   ? 'bg-[#0052FF] border-[#0052FF] text-white'
                                   : 'bg-slate-50 dark:bg-[#070B12] border-slate-200 dark:border-[#1E293B] text-slate-600 dark:text-slate-300 hover:border-[#0052FF]'
@@ -1160,7 +1429,7 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
                               aria-label={`View ${coin.name} on CoinGecko`}
                               className="text-slate-400 hover:text-[#0052FF] dark:hover:text-[#38BDF8]"
                             >
-                              <ArrowUpRight className="w-3.5 h-3.5" />
+                              <ArrowUpRight className="w-4 h-4" />
                             </a>
                           </div>
                         </td>
@@ -1169,7 +1438,7 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
                   })}
                   {pagedCoins.length === 0 && (
                     <tr>
-                      <td colSpan={7} className="py-8 text-center text-xs text-slate-500 dark:text-slate-400">
+                      <td colSpan={7} className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">
                         No assets matched your filter on {activeChainName}.
                       </td>
                     </tr>
@@ -1187,25 +1456,25 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
             />
           </section>
 
-          {/* Trending DEX Pairs */}
-          <section className="xl:col-span-5 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] overflow-hidden flex flex-col shadow-sm dark:shadow-none">
-            <div className="p-4 border-b border-slate-200 dark:border-[#1E293B] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          {/* Full-width Trending DEX Pairs for clean readable inspection */}
+          <section className="rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] overflow-hidden flex flex-col shadow-sm dark:shadow-none">
+            <div className="p-5 border-b border-slate-200 dark:border-[#1E293B] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                <h3 className="text-base font-semibold text-slate-900 dark:text-white">
                   Trending DEX Pairs · {activeChainName}
                 </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  Live DexScreener pools · Click Scan Safety to audit token contract
+                <p className="text-[13px] text-slate-500 dark:text-slate-400 mt-0.5">
+                  Live DexScreener pools · Click Scan Safety to audit token smart contract
                 </p>
               </div>
               <div className="relative">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   value={pairSearch}
                   onChange={(e) => setPairSearch(e.target.value)}
-                  placeholder="Filter pair/DEX..."
-                  className="pl-8 pr-3 py-1.5 w-36 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#0052FF]"
+                  placeholder="Filter pair or DEX..."
+                  className="pl-9 pr-3 py-2 w-48 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] text-[13px] text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#0052FF]"
                 />
               </div>
             </div>
@@ -1213,15 +1482,16 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
             <div className="overflow-x-auto flex-1">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-slate-200 dark:border-[#1E293B] text-xs font-medium text-slate-500 dark:text-slate-400 bg-slate-50/70 dark:bg-transparent">
-                    <th className="py-3 px-4">Pair</th>
-                    <th className="py-3 px-4 text-right">Price</th>
-                    <th className="py-3 px-4 text-right">24h</th>
-                    <th className="py-3 px-4 text-right hidden sm:table-cell">Liquidity</th>
-                    <th className="py-3 px-4 text-right">Audit</th>
+                  <tr className="border-b border-slate-200 dark:border-[#1E293B] text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 bg-slate-50/70 dark:bg-transparent">
+                    <th className="py-3.5 px-5">Pair &amp; Pool</th>
+                    <th className="py-3.5 px-4 text-right">Price</th>
+                    <th className="py-3.5 px-4 text-right">24h</th>
+                    <th className="py-3.5 px-4 text-right hidden sm:table-cell">Liquidity</th>
+                    <th className="py-3.5 px-4 text-right hidden md:table-cell">24h Volume</th>
+                    <th className="py-3.5 px-5 text-right">Contract Security &amp; Pool</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200 dark:divide-[#1E293B] text-sm">
+                <tbody className="divide-y divide-slate-200 dark:divide-[#1E293B] text-[13px] md:text-sm">
                   {pagedDexPairs.map((pair) => {
                     const change = pair.priceChange?.h24 ?? 0;
                     const price = Number(pair.priceUsd || 0);
@@ -1230,11 +1500,11 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
                     return (
                       <tr
                         key={pair.pairAddress + pair.chainId}
-                        className="hover:bg-slate-50 dark:hover:bg-[#1E293B]/40 transition-colors h-12"
+                        className="hover:bg-slate-50 dark:hover:bg-[#1E293B]/40 transition-colors h-14"
                       >
-                        <td className="py-2.5 px-4">
-                          <div className="flex items-center gap-1.5">
-                            <span className="font-medium text-slate-900 dark:text-slate-100">
+                        <td className="py-3 px-5">
+                          <div className="flex items-center gap-2">
+                            <span className="font-semibold text-slate-900 dark:text-slate-100">
                               {pair.baseToken.symbol}/{pair.quoteToken.symbol}
                             </span>
                             <a
@@ -1245,18 +1515,18 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
                               aria-label={`View ${pair.baseToken.symbol} on DexScreener`}
                               className="text-slate-400 hover:text-[#0052FF] dark:hover:text-slate-200"
                             >
-                              <ArrowUpRight className="w-3 h-3" />
+                              <ArrowUpRight className="w-4 h-4" />
                             </a>
                           </div>
-                          <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
-                            {pair.chainId} · {pair.dexId} · {shortenAddress(pair.baseToken.address, 3)}
+                          <div className="text-xs text-slate-500 dark:text-slate-400 font-mono">
+                            {pair.chainId} · {pair.dexId} · {shortenAddress(pair.baseToken.address, 4)}
                           </div>
                         </td>
-                        <td className="py-2.5 px-4 text-right font-mono tabular-nums text-xs text-slate-900 dark:text-slate-100">
+                        <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
                           {formatUsd(price)}
                         </td>
                         <td
-                          className={`py-2.5 px-4 text-right font-mono tabular-nums text-xs font-medium ${
+                          className={`py-3 px-4 text-right font-mono tabular-nums font-semibold ${
                             change >= 0
                               ? 'text-emerald-600 dark:text-[#10B981]'
                               : 'text-rose-600 dark:text-[#EF4444]'
@@ -1264,25 +1534,39 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
                         >
                           {formatPercent(change)}
                         </td>
-                        <td className="py-2.5 px-4 text-right font-mono tabular-nums text-xs text-slate-700 dark:text-slate-300 hidden sm:table-cell">
+                        <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-700 dark:text-slate-300 hidden sm:table-cell">
                           {formatUsd(pair.liquidity?.usd || 0, true)}
                         </td>
-                        <td className="py-2.5 px-4 text-right">
-                          <button
-                            type="button"
-                            onClick={() => onScanToken(pair.baseToken.address, targetChain)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-[#0052FF]/10 hover:bg-[#0052FF] text-[#0052FF] dark:text-[#38BDF8] hover:text-white border border-[#0052FF]/30 text-xs font-medium transition-colors whitespace-nowrap"
-                          >
-                            <ShieldAlert className="w-3 h-3" />
-                            <span>Scan Safety</span>
-                          </button>
+                        <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-700 dark:text-slate-300 hidden md:table-cell">
+                          {formatUsd(pair.volume?.h24 || 0, true)}
+                        </td>
+                        <td className="py-3 px-5 text-right">
+                          <div className="inline-flex items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => onScanToken(pair.baseToken.address, targetChain)}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#0052FF]/10 hover:bg-[#0052FF] text-[#0052FF] dark:text-[#38BDF8] hover:text-white border border-[#0052FF]/30 text-xs font-semibold transition-colors whitespace-nowrap"
+                            >
+                              <ShieldAlert className="w-3.5 h-3.5" />
+                              <span>Scan Safety</span>
+                            </button>
+                            <a
+                              href={safeUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={(e) => openExternalUrl(e, safeUrl)}
+                              className="px-2.5 py-1.5 rounded-md bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap"
+                            >
+                              Trade DEX
+                            </a>
+                          </div>
                         </td>
                       </tr>
                     );
                   })}
                   {pagedDexPairs.length === 0 && (
                     <tr>
-                      <td colSpan={5} className="py-8 text-center text-xs text-slate-500 dark:text-slate-400">
+                      <td colSpan={6} className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">
                         No DEX pairs matched your filter.
                       </td>
                     </tr>
@@ -1299,14 +1583,75 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
               itemLabel="pairs"
             />
           </section>
-          </div>
         </div>
       )}
 
-      {/* FULL INTERACTIVE CRYPTO HEATMAP */}
+      {/* DEDICATED ON-CHAIN STOCKS & MARKET INFO DIRECTORY */}
+      {subTab === 'onchain-stocks' && (
+        <div className="space-y-6">
+          <section className="rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] overflow-hidden shadow-sm dark:shadow-none">
+            <div className="p-5 border-b border-slate-200 dark:border-[#1E293B] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <Building2 className="w-5 h-5 text-[#0052FF] dark:text-[#38BDF8]" />
+                  <h3 className="text-lg font-semibold text-slate-900 dark:text-white">
+                    On-Chain Tokenized Stocks · Coinbase, Binance (bStocks) &amp; Robinhood
+                  </h3>
+                  <span className="text-xs font-mono text-teal-600 dark:text-[#14B8A6]">
+                    {stocksLive ? `${onChainStocks.length} Live Markets` : 'Loading live equities...'}
+                  </span>
+                </div>
+                <p className="text-[13px] text-slate-600 dark:text-slate-300">
+                  Live market capitalization, price action, 7-day trendlines, and official direct Buy links across Coinbase, Binance Web3 bStocks, Robinhood Stock Tokens, and Kraken xStocks.
+                </p>
+              </div>
+              <div className="relative">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={stockSearch}
+                  onChange={(e) => setStockSearch(e.target.value)}
+                  placeholder="Search NVDA, TSLA, SpaceX, Coinbase..."
+                  className="pl-9 pr-3 py-2 w-64 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] text-[13px] text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#0052FF]"
+                />
+              </div>
+            </div>
+
+            <div className="px-5 py-3 bg-slate-50/70 dark:bg-[#070B12] border-b border-slate-200 dark:border-[#1E293B] flex flex-wrap items-center gap-2">
+              {(['All', 'Coinbase', 'Binance / bStocks', 'Robinhood', 'Ondo / xStocks'] as const).map((issuer) => (
+                <button
+                  key={issuer}
+                  type="button"
+                  onClick={() => setStockIssuerFilter(issuer)}
+                  className={`px-3.5 py-1.5 rounded-lg text-[13px] font-semibold border transition-colors whitespace-nowrap ${
+                    stockIssuerFilter === issuer
+                      ? 'bg-[#0052FF] border-[#0052FF] text-white'
+                      : 'bg-white dark:bg-[#0F1623] border-slate-200 dark:border-[#1E293B] text-slate-600 dark:text-slate-300 hover:border-[#0052FF]'
+                  }`}
+                >
+                  {issuer} ({stockIssuerCounts[issuer]})
+                </button>
+              ))}
+            </div>
+
+            {renderStockRows(pagedStocks)}
+
+            <PaginationBar
+              currentPage={stockPage}
+              totalItems={filteredStocks.length}
+              pageSize={PAGE_SIZE}
+              onPageChange={setStockPage}
+              itemLabel="on-chain stocks"
+            />
+          </section>
+        </div>
+      )}
+
+      {/* FULL INTERACTIVE CRYPTO + ON-CHAIN STOCKS HEATMAP */}
       {subTab === 'heatmap' && (
         <CryptoHeatmap
           coins={coins}
+          stocks={onChainStocks}
           selectedChain={selectedChain}
           onOpenBinanceTerminal={handleOpenSpotTerminal}
           onOpenVenueTerminal={handleOpenVenueTerminal}
@@ -1345,34 +1690,34 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
         />
       )}
 
-      {/* SUB-TAB 2: STABLECOIN PEG & DOMINANCE MONITOR */}
+      {/* STABLECOIN PEG & DOMINANCE MONITOR */}
       {subTab === 'stablecoins' && (
         <div className="space-y-5">
           {stablecoinChains.length > 0 && (
-            <section className="p-4 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] space-y-3">
+            <section className="p-5 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                  <h3 className="text-base font-semibold text-slate-900 dark:text-white">
                     Live Chain Stablecoin Liquidity Distribution
                   </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                  <p className="text-[13px] text-slate-500 dark:text-slate-400">
                     Top blockchains ranked by on-chain circulating stablecoin supply via DefiLlama Stablecoin Chains API
                   </p>
                 </div>
-                <span className="text-[11px] font-mono text-teal-600 dark:text-[#14B8A6]">
+                <span className="text-xs font-mono text-teal-600 dark:text-[#14B8A6]">
                   Live · {stablecoinChains.length} Chains Indexed
                 </span>
               </div>
-              <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-8 gap-2.5">
+              <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-8 gap-3">
                 {stablecoinChains.slice(0, 8).map((sc) => (
                   <div
                     key={sc.name}
-                    className="p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]"
+                    className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]"
                   >
-                    <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                    <div className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
                       {sc.name}
                     </div>
-                    <div className="mt-1 text-sm font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+                    <div className="mt-1 text-base font-bold font-mono tabular-nums text-slate-900 dark:text-white">
                       {formatUsd(sc.totalCirculatingUsd, true)}
                     </div>
                   </div>
@@ -1382,159 +1727,155 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
           )}
 
           <section className="rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] overflow-hidden shadow-sm dark:shadow-none">
-          <div className="p-4 border-b border-slate-200 dark:border-[#1E293B] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <Coins className="w-4 h-4 text-[#10B981]" />
-              <div>
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-                  Stablecoin Peg &amp; Dominance Monitor
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Live circulating supply &amp; USD peg stability via DefiLlama Stablecoins API
-                </p>
+            <div className="p-5 border-b border-slate-200 dark:border-[#1E293B] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <Coins className="w-5 h-5 text-[#10B981]" />
+                <div>
+                  <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+                    Stablecoin Peg &amp; Dominance Monitor
+                  </h3>
+                  <p className="text-[13px] text-slate-500 dark:text-slate-400">
+                    Live circulating supply &amp; USD peg stability via DefiLlama Stablecoins API
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="relative">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={stableSearch}
+                    onChange={(e) => setStableSearch(e.target.value)}
+                    placeholder="Search stablecoin..."
+                    className="pl-9 pr-3 py-2 w-48 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] text-[13px] text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#0052FF]"
+                  />
+                </div>
+                <div className="text-[13px] font-mono tabular-nums text-slate-600 dark:text-slate-300">
+                  Top {stablecoins.length} Supply:{' '}
+                  <strong className="text-slate-900 dark:text-white">
+                    {formatUsd(totalStablecoinCap, true)}
+                  </strong>
+                </div>
               </div>
             </div>
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="relative">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={stableSearch}
-                  onChange={(e) => setStableSearch(e.target.value)}
-                  placeholder="Search stablecoin..."
-                  className="pl-8 pr-3 py-1.5 w-44 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#0052FF]"
-                />
-              </div>
-              <div className="text-xs font-mono tabular-nums text-slate-600 dark:text-slate-300">
-                Top {stablecoins.length} Supply:{' '}
-                <strong className="text-slate-900 dark:text-white">
-                  {formatUsd(totalStablecoinCap, true)}
-                </strong>
-              </div>
-            </div>
-          </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-slate-200 dark:border-[#1E293B] text-xs font-medium text-slate-500 dark:text-slate-400 bg-slate-50/70 dark:bg-transparent">
-                  <th className="py-3 px-4">Stablecoin</th>
-                  <th className="py-3 px-4">Backing Mechanism</th>
-                  <th className="py-3 px-4 text-right">Live Price</th>
-                  <th className="py-3 px-4">Peg Health</th>
-                  <th className="py-3 px-4 text-right">Market Cap</th>
-                  <th className="py-3 px-4 text-right">Dominance</th>
-                  <th className="py-3 px-4 text-right hidden sm:table-cell">24h Supply</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200 dark:divide-[#1E293B] text-sm">
-                {pagedStablecoins.map((s) => {
-                  const dev = Math.abs(s.price - 1);
-                  const isHealthy = dev <= 0.005;
-                  const dominance =
-                    totalStablecoinCap > 0 ? (s.circulatingUsd / totalStablecoinCap) * 100 : 0;
-                  return (
-                    <tr
-                      key={s.id}
-                      className="hover:bg-slate-50 dark:hover:bg-[#1E293B]/40 transition-colors h-11"
-                    >
-                      <td className="py-2.5 px-4">
-                        <a
-                          href={sanitizeExternalUrl(
-                            `https://defillama.com/stablecoins`
-                          )}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          onClick={(e) =>
-                            openExternalUrl(e, `https://defillama.com/stablecoins`)
-                          }
-                          className="inline-flex items-center gap-1 font-medium text-slate-900 dark:text-white hover:text-[#0052FF] dark:hover:text-[#38BDF8] hover:underline"
-                        >
-                          <span>{s.name}</span>
-                          <ArrowUpRight className="w-3 h-3 opacity-60" />
-                        </a>
-                        <div className="text-xs font-mono text-slate-500 dark:text-slate-400">
-                          {s.symbol} · {s.chainsCount} chains
-                        </div>
-                      </td>
-                      <td className="py-2.5 px-4 text-xs text-slate-600 dark:text-slate-300">
-                        {s.pegMechanism}
-                      </td>
-                      <td className="py-2.5 px-4 text-right font-mono tabular-nums text-xs text-slate-900 dark:text-white">
-                        ${s.price.toFixed(4)}
-                      </td>
-                      <td className="py-2.5 px-4 text-xs">
-                        <span
-                          className={`inline-flex items-center gap-1 font-medium ${
-                            isHealthy
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-slate-200 dark:border-[#1E293B] text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 bg-slate-50/70 dark:bg-transparent">
+                    <th className="py-3.5 px-5">Stablecoin</th>
+                    <th className="py-3.5 px-4">Backing Mechanism</th>
+                    <th className="py-3.5 px-4 text-right">Live Price</th>
+                    <th className="py-3.5 px-4">Peg Health</th>
+                    <th className="py-3.5 px-4 text-right">Market Cap</th>
+                    <th className="py-3.5 px-4 text-right">Dominance</th>
+                    <th className="py-3.5 px-5 text-right hidden sm:table-cell">24h Supply</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200 dark:divide-[#1E293B] text-[13px] md:text-sm">
+                  {pagedStablecoins.map((s) => {
+                    const dev = Math.abs(s.price - 1);
+                    const isHealthy = dev <= 0.005;
+                    const dominance =
+                      totalStablecoinCap > 0 ? (s.circulatingUsd / totalStablecoinCap) * 100 : 0;
+                    return (
+                      <tr
+                        key={s.id}
+                        className="hover:bg-slate-50 dark:hover:bg-[#1E293B]/40 transition-colors h-13"
+                      >
+                        <td className="py-3 px-5">
+                          <a
+                            href={sanitizeExternalUrl('https://defillama.com/stablecoins')}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) => openExternalUrl(e, 'https://defillama.com/stablecoins')}
+                            className="inline-flex items-center gap-1.5 font-semibold text-slate-900 dark:text-white hover:text-[#0052FF] dark:hover:text-[#38BDF8] hover:underline"
+                          >
+                            <span>{s.name}</span>
+                            <ArrowUpRight className="w-3.5 h-3.5 opacity-60" />
+                          </a>
+                          <div className="text-xs font-mono text-slate-500 dark:text-slate-400">
+                            {s.symbol} · {s.chainsCount} chains
+                          </div>
+                        </td>
+                        <td className="py-3 px-4 text-slate-600 dark:text-slate-300">
+                          {s.pegMechanism}
+                        </td>
+                        <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold text-slate-900 dark:text-white">
+                          ${s.price.toFixed(4)}
+                        </td>
+                        <td className="py-3 px-4">
+                          <span
+                            className={`inline-flex items-center gap-1.5 font-medium ${
+                              isHealthy
+                                ? 'text-emerald-600 dark:text-[#10B981]'
+                                : 'text-amber-600 dark:text-[#F59E0B]'
+                            }`}
+                          >
+                            {isHealthy ? (
+                              <CheckCircle2 className="w-4 h-4" />
+                            ) : (
+                              <AlertTriangle className="w-4 h-4" />
+                            )}
+                            <span>{isHealthy ? 'Peg Nominal' : 'Peg Drift'}</span>
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-900 dark:text-white font-semibold">
+                          {formatUsd(s.circulatingUsd, true)}
+                        </td>
+                        <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-600 dark:text-slate-300">
+                          {dominance.toFixed(2)}%
+                        </td>
+                        <td
+                          className={`py-3 px-5 text-right font-mono tabular-nums hidden sm:table-cell ${
+                            s.change24hPct >= 0
                               ? 'text-emerald-600 dark:text-[#10B981]'
-                              : 'text-amber-600 dark:text-[#F59E0B]'
+                              : 'text-rose-600 dark:text-[#EF4444]'
                           }`}
                         >
-                          {isHealthy ? (
-                            <CheckCircle2 className="w-3.5 h-3.5" />
-                          ) : (
-                            <AlertTriangle className="w-3.5 h-3.5" />
-                          )}
-                          <span>{isHealthy ? 'Peg Nominal' : 'Peg Drift'}</span>
-                        </span>
-                      </td>
-                      <td className="py-2.5 px-4 text-right font-mono tabular-nums text-xs text-slate-900 dark:text-white font-medium">
-                        {formatUsd(s.circulatingUsd, true)}
-                      </td>
-                      <td className="py-2.5 px-4 text-right font-mono tabular-nums text-xs text-slate-600 dark:text-slate-300">
-                        {dominance.toFixed(2)}%
-                      </td>
-                      <td
-                        className={`py-2.5 px-4 text-right font-mono tabular-nums text-xs hidden sm:table-cell ${
-                          s.change24hPct >= 0
-                            ? 'text-emerald-600 dark:text-[#10B981]'
-                            : 'text-rose-600 dark:text-[#EF4444]'
-                        }`}
-                      >
-                        {formatPercent(s.change24hPct)}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                          {formatPercent(s.change24hPct)}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
 
-          <PaginationBar
-            currentPage={stablePage}
-            totalItems={filteredStablecoins.length}
-            pageSize={PAGE_SIZE}
-            onPageChange={setStablePage}
-            itemLabel="stablecoins"
-          />
-        </section>
+            <PaginationBar
+              currentPage={stablePage}
+              totalItems={filteredStablecoins.length}
+              pageSize={PAGE_SIZE}
+              onPageChange={setStablePage}
+              itemLabel="stablecoins"
+            />
+          </section>
         </div>
       )}
 
-      {/* SUB-TAB 3: CRYPTO VC FUNDRAISING & ROUNDS TRACKER */}
+      {/* CRYPTO VC FUNDRAISING & ROUNDS TRACKER */}
       {subTab === 'raises' && (
         <section className="rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] overflow-hidden shadow-sm dark:shadow-none">
-          <div className="p-4 border-b border-slate-200 dark:border-[#1E293B] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="p-5 border-b border-slate-200 dark:border-[#1E293B] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
-              <Landmark className="w-4 h-4 text-[#0052FF] dark:text-[#38BDF8]" />
+              <Landmark className="w-5 h-5 text-[#0052FF] dark:text-[#38BDF8]" />
               <div>
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                <h3 className="text-base font-semibold text-slate-900 dark:text-white">
                   Crypto VC Fundraising &amp; Rounds Tracker
                 </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Evidence-verified Web3 funding rounds indexed with RootData &amp; CryptoRank
+                <p className="text-[13px] text-slate-500 dark:text-slate-400">
+                  Evidence-verified Web3 funding rounds indexed with CryptoRank, The Block, DL News &amp; RootData
                 </p>
               </div>
             </div>
             <div className="relative">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={raiseSearch}
                 onChange={(e) => setRaiseSearch(e.target.value)}
                 placeholder="Filter project, investor, chain..."
-                className="pl-8 pr-3 py-1.5 w-56 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#0052FF]"
+                className="pl-9 pr-3 py-2 w-64 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] text-[13px] text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#0052FF]"
               />
             </div>
           </div>
@@ -1542,17 +1883,17 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-slate-200 dark:border-[#1E293B] text-xs font-medium text-slate-500 dark:text-slate-400 bg-slate-50/70 dark:bg-transparent">
-                  <th className="py-3 px-4">Project &amp; Evidence</th>
-                  <th className="py-3 px-4">Round &amp; Category</th>
-                  <th className="py-3 px-4 text-right">Amount Raised</th>
-                  <th className="py-3 px-4 text-right hidden sm:table-cell">Valuation</th>
-                  <th className="py-3 px-4">Lead Investors</th>
-                  <th className="py-3 px-4 hidden md:table-cell">Chains</th>
-                  <th className="py-3 px-4 text-right">Date</th>
+                <tr className="border-b border-slate-200 dark:border-[#1E293B] text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 bg-slate-50/70 dark:bg-transparent">
+                  <th className="py-3.5 px-5">Project &amp; Evidence</th>
+                  <th className="py-3.5 px-4">Round &amp; Category</th>
+                  <th className="py-3.5 px-4 text-right">Amount Raised</th>
+                  <th className="py-3.5 px-4 text-right hidden sm:table-cell">Valuation</th>
+                  <th className="py-3.5 px-4">Lead Investors</th>
+                  <th className="py-3.5 px-4 hidden md:table-cell">Chains</th>
+                  <th className="py-3.5 px-5 text-right">Date</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200 dark:divide-[#1E293B] text-sm">
+              <tbody className="divide-y divide-slate-200 dark:divide-[#1E293B] text-[13px] md:text-sm">
                 {pagedRaises.map((r, idx) => {
                   const rawUrl = r.sourceUrl || r.source || '';
                   const hasHttpSource = Boolean(rawUrl && /^https?:\/\//i.test(rawUrl));
@@ -1565,9 +1906,9 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
                   return (
                     <tr
                       key={`${r.name}-${r.date}-${idx}`}
-                      className="hover:bg-slate-50 dark:hover:bg-[#1E293B]/40 transition-colors h-12"
+                      className="hover:bg-slate-50 dark:hover:bg-[#1E293B]/40 transition-colors h-14"
                     >
-                      <td className="py-2.5 px-4">
+                      <td className="py-3 px-5">
                         <div className="flex flex-wrap items-center gap-2">
                           {matched && onSelectProject ? (
                             <button
@@ -1591,7 +1932,7 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
                               aria-label={`Source for ${r.name}`}
                               className="text-slate-400 hover:text-[#0052FF] dark:hover:text-[#38BDF8]"
                             >
-                              <ArrowUpRight className="w-3.5 h-3.5" />
+                              <ArrowUpRight className="w-4 h-4" />
                             </a>
                           )}
                           <EvidenceBadge
@@ -1601,15 +1942,15 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
                             compact
                           />
                         </div>
-                        <div className="text-[11px] font-mono text-slate-500 dark:text-[#38BDF8] mt-0.5">
+                        <div className="text-xs font-mono text-slate-500 dark:text-[#38BDF8] mt-0.5">
                           {r.dataReference || 'RootData / CryptoRank'}
                         </div>
                       </td>
-                      <td className="py-2.5 px-4 text-xs text-slate-600 dark:text-slate-300">
+                      <td className="py-3 px-4 text-slate-600 dark:text-slate-300">
                         {r.round} · {r.category}
                       </td>
                       <td
-                        className={`py-2.5 px-4 text-right font-mono tabular-nums text-xs font-semibold ${
+                        className={`py-3 px-4 text-right font-mono tabular-nums font-semibold ${
                           typeof r.amount === 'number' && r.amount > 0
                             ? 'text-emerald-600 dark:text-[#10B981]'
                             : 'text-slate-500 dark:text-slate-400'
@@ -1617,16 +1958,16 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
                       >
                         {amountText}
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono tabular-nums text-xs text-slate-600 dark:text-slate-300 hidden sm:table-cell">
+                      <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-600 dark:text-slate-300 hidden sm:table-cell">
                         {r.valuation || 'Undisclosed'}
                       </td>
-                      <td className="py-2.5 px-4 text-xs text-slate-600 dark:text-slate-300 max-w-[220px] truncate">
+                      <td className="py-3 px-4 text-slate-600 dark:text-slate-300 max-w-[240px] truncate">
                         {r.leadInvestors.length > 0 ? r.leadInvestors.join(', ') : 'Undisclosed'}
                       </td>
-                      <td className="py-2.5 px-4 text-xs text-slate-500 dark:text-slate-400 hidden md:table-cell">
+                      <td className="py-3 px-4 text-slate-500 dark:text-slate-400 hidden md:table-cell">
                         {r.chains.length > 0 ? r.chains.join(', ') : 'Multi-Chain'}
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono tabular-nums text-xs text-slate-500 dark:text-slate-400">
+                      <td className="py-3 px-5 text-right font-mono tabular-nums text-slate-500 dark:text-slate-400">
                         {new Date(r.date * 1000).toLocaleDateString()}
                       </td>
                     </tr>
@@ -1634,7 +1975,7 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
                 })}
                 {pagedRaises.length === 0 && (
                   <tr>
-                    <td colSpan={7} className="py-8 text-center text-xs text-slate-500 dark:text-slate-400">
+                    <td colSpan={7} className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">
                       No fundraising rounds matched your search query.
                     </td>
                   </tr>

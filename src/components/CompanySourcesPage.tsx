@@ -20,10 +20,13 @@ import type { DataHealthLog, MasterConfig } from '../types';
 import { openExternalUrl, sanitizeExternalUrl } from '../utils/links';
 import { QRYNTEX_FAVICON_SVG, QryntexWordmark } from './QryntexLogo';
 import { SocialLinksRow } from './SocialLinksRow';
+import { SqrynmSection } from './SqrynmSection';
 
 interface CompanySourcesPageProps {
   config: MasterConfig;
   scrollToSourcesSignal: number;
+  scrollToSqrynmSignal?: number;
+  onBackToMain?: () => void;
   onOpenSponsorModal: () => void;
   onOpenFeedbackModal?: () => void;
   onOpenSubmitCorrection?: () => void;
@@ -41,6 +44,8 @@ const BRAND_COLORS = [
 export const CompanySourcesPage: React.FC<CompanySourcesPageProps> = ({
   config,
   scrollToSourcesSignal,
+  scrollToSqrynmSignal = 0,
+  onBackToMain,
   onOpenSponsorModal,
   onOpenFeedbackModal,
   onOpenSubmitCorrection,
@@ -66,6 +71,15 @@ export const CompanySourcesPage: React.FC<CompanySourcesPageProps> = ({
     }
   }, [scrollToSourcesSignal]);
 
+  useEffect(() => {
+    if (scrollToSqrynmSignal > 0) {
+      const el = document.getElementById('sqrynm-section');
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
+  }, [scrollToSqrynmSignal]);
+
   const handleCopySvg = () => {
     navigator.clipboard.writeText(QRYNTEX_FAVICON_SVG);
     setSvgCopied(true);
@@ -86,13 +100,13 @@ export const CompanySourcesPage: React.FC<CompanySourcesPageProps> = ({
         <div className="space-y-2">
           <QryntexWordmark logoSize={46} />
           <div>
-            <h2 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight mt-1">
+            <h2 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight mt-1">
               {companyProfile.name}
             </h2>
             <p className="text-sm text-[#0052FF] dark:text-[#38BDF8] font-medium mt-0.5">
               {companyProfile.tagline}
             </p>
-            <p className="text-xs text-slate-600 dark:text-slate-400 mt-2 max-w-2xl leading-relaxed">
+            <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed mt-2 max-w-2xl leading-relaxed">
               Chain-neutral, evidence-based AI crypto intelligence, Web3 infrastructure, and future finance research platform operating across 30+ blockchains under a strict $0 Free-Access Policy.
             </p>
             <div className="mt-3">
@@ -145,7 +159,7 @@ export const CompanySourcesPage: React.FC<CompanySourcesPageProps> = ({
           <h3 className="text-base font-semibold text-slate-900 dark:text-white">
             Current Development Stage (Early-Stage Pilot)
           </h3>
-          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#0052FF]/10 dark:bg-[#38BDF8]/10 text-[#0052FF] dark:text-[#38BDF8] border border-[#0052FF]/25 w-fit">
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#0052FF]/10 dark:bg-[#38BDF8]/10 text-[#0052FF] dark:text-[#38BDF8] border border-[#0052FF]/25 w-fit">
             Pilot Version · Not Yet Commercially Launched
           </span>
         </div>
@@ -196,13 +210,13 @@ export const CompanySourcesPage: React.FC<CompanySourcesPageProps> = ({
       <section className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         <article className="p-5 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] space-y-2 shadow-sm dark:shadow-none">
           <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Mission</h3>
-          <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+          <p className="text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed leading-relaxed">
             {companyProfile.mission}
           </p>
         </article>
         <article className="p-5 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] space-y-2 shadow-sm dark:shadow-none">
           <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Vision</h3>
-          <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+          <p className="text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed leading-relaxed">
             {companyProfile.vision}
           </p>
         </article>
@@ -211,14 +225,17 @@ export const CompanySourcesPage: React.FC<CompanySourcesPageProps> = ({
             <ShieldCheck className="w-4 h-4" />
             <span>$0 Free-Access &amp; Non-Custodial Policy</span>
           </div>
-          <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+          <p className="text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed leading-relaxed">
             {companyProfile.securityStatement}
           </p>
-          <div className="pt-2 text-[11px] font-mono text-slate-500 dark:text-slate-400 break-all">
+          <div className="pt-2 text-xs font-mono text-slate-500 dark:text-slate-400 break-all">
             Public Treasury / Verification Wallet: {monetization.feeRecipientWallet}
           </div>
         </article>
       </section>
+
+      {/* Secondary Community Support Initiative: SQRYNM */}
+      <SqrynmSection onBackToMain={onBackToMain} />
 
       {/* Live API Data Quality & Health Telemetry */}
       <section className="p-5 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] space-y-4 shadow-sm dark:shadow-none">
@@ -245,7 +262,7 @@ export const CompanySourcesPage: React.FC<CompanySourcesPageProps> = ({
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
+          <table className="w-full text-left border-collapse text-[13px]">
             <thead>
               <tr className="border-b border-slate-200 dark:border-[#1E293B] text-slate-500 dark:text-slate-400">
                 <th className="py-2.5 px-3">Provider</th>
@@ -258,10 +275,10 @@ export const CompanySourcesPage: React.FC<CompanySourcesPageProps> = ({
             <tbody className="divide-y divide-slate-200 dark:divide-[#1E293B]">
               {healthLogs.map((log) => (
                 <tr key={log.sourceId}>
-                  <td className="py-2.5 px-3 font-medium text-slate-900 dark:text-white">
+                  <td className="py-3.5 px-3 font-medium text-slate-900 dark:text-white">
                     {log.sourceName}
                   </td>
-                  <td className="py-2.5 px-3">
+                  <td className="py-3.5 px-3">
                     <span
                       className={`inline-flex px-2 py-0.5 rounded font-semibold capitalize ${
                         log.status === 'live'
@@ -274,13 +291,13 @@ export const CompanySourcesPage: React.FC<CompanySourcesPageProps> = ({
                       {log.status}
                     </span>
                   </td>
-                  <td className="py-2.5 px-3 font-mono text-slate-600 dark:text-slate-300">
+                  <td className="py-3.5 px-3 font-mono text-slate-600 dark:text-slate-300">
                     {log.lastObserved}
                   </td>
-                  <td className="py-2.5 px-3 text-right font-mono text-slate-700 dark:text-slate-300">
+                  <td className="py-3.5 px-3 text-right font-mono text-slate-700 dark:text-slate-300">
                     {log.recordCount ?? '—'}
                   </td>
-                  <td className="py-2.5 px-3 text-slate-500 dark:text-slate-400 truncate max-w-[260px]">
+                  <td className="py-3.5 px-3 text-slate-500 dark:text-slate-400 truncate max-w-[260px]">
                     {log.errorDetail || 'Nominal keyless response'}
                   </td>
                 </tr>
@@ -306,7 +323,7 @@ export const CompanySourcesPage: React.FC<CompanySourcesPageProps> = ({
                 Sources &amp; Open Public Infrastructure Attribution
               </h3>
             </div>
-            <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
+            <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed mt-1">
               Intelligence datasets attributed neutrally to Binance, Coinbase Exchange, Kraken, OKX, Crypto.com, Bybit, Base, Ethereum, Solana PublicNode, Mempool.space, DefiLlama, CoinGecko, CoinPaprika, LI.FI, GoPlus Security, DexScreener, Blockscout, RootData, CryptoRank, Snapshot, Cointelegraph, CoinDesk &amp; Watcher.Guru.
             </p>
           </div>
@@ -333,12 +350,12 @@ export const CompanySourcesPage: React.FC<CompanySourcesPageProps> = ({
                   <h4 className="text-sm font-semibold text-slate-900 dark:text-white">
                     {src.name}
                   </h4>
-                  <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                  <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed leading-relaxed">
                     {src.description}
                   </p>
                 </div>
                 <div className="pt-2.5 border-t border-slate-200 dark:border-[#1E293B] flex items-center justify-between text-xs">
-                  <span className="font-mono text-[11px] text-slate-500 truncate max-w-[190px]">
+                  <span className="font-mono text-xs text-slate-500 truncate max-w-[190px]">
                     {src.endpointUrl}
                   </span>
                   <a
@@ -376,7 +393,7 @@ export const CompanySourcesPage: React.FC<CompanySourcesPageProps> = ({
                   </span>
                   <span className="text-xs text-[#0052FF] dark:text-[#38BDF8]">{member.role}</span>
                 </div>
-                <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">
+                <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed mt-1 leading-relaxed">
                   {member.bio}
                 </p>
               </div>
@@ -408,7 +425,7 @@ export const CompanySourcesPage: React.FC<CompanySourcesPageProps> = ({
                     </span>
                     <span className={`font-semibold ${statusColor}`}>{item.status}</span>
                   </div>
-                  <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">
+                  <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed mt-1 leading-relaxed">
                     {item.summary}
                   </p>
                 </div>
@@ -453,7 +470,7 @@ export const CompanySourcesPage: React.FC<CompanySourcesPageProps> = ({
               <div className="text-xs font-medium text-slate-900 dark:text-white truncate">
                 {swatch.name}
               </div>
-              <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-0.5">
+              <div className="text-xs font-mono text-slate-500 dark:text-slate-400 mt-0.5">
                 {copiedHex === swatch.hex ? 'Copied!' : swatch.hex}
               </div>
             </button>

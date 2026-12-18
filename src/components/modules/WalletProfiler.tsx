@@ -220,7 +220,7 @@ export const WalletProfiler: React.FC<WalletProfilerProps> = ({
     <div className="space-y-6">
       <div>
         <div className="flex flex-wrap items-center gap-2.5">
-          <h2 className="text-xl font-semibold text-slate-900 dark:text-white tracking-tight">
+          <h2 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
             Multi-Chain Wallet Profiler &amp; Name Resolver
           </h2>
           <DataProvenanceBadge
@@ -411,7 +411,7 @@ export const WalletProfiler: React.FC<WalletProfilerProps> = ({
           <div className="flex items-center gap-2 text-xs font-semibold text-slate-900 dark:text-white">
             <Bookmark className="w-4 h-4 text-[#0052FF]" />
             <span>Saved Wallet Watchlist</span>
-            <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+            <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
               ·{' '}
               {!SHOW_PRO_PUBLIC
                 ? `${watchlist.length} Saved`
@@ -426,7 +426,7 @@ export const WalletProfiler: React.FC<WalletProfilerProps> = ({
               value={watchLabel}
               onChange={(e) => setWatchLabel(e.target.value)}
               placeholder="Label (e.g. Research Wallet)"
-              className="px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] text-xs text-slate-900 dark:text-white placeholder-slate-400 w-44 focus:outline-none focus:border-[#0052FF]"
+              className="px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] text-[13px] text-slate-900 dark:text-white placeholder-slate-400 w-44 focus:outline-none focus:border-[#0052FF]"
             />
             <button
               type="button"
@@ -606,7 +606,7 @@ export const WalletProfiler: React.FC<WalletProfilerProps> = ({
                 </span>
                 <span className="text-xs text-slate-500 dark:text-slate-400">/ 100</span>
               </div>
-              <div className="mt-2 text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+              <div className="mt-2 text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
                 Txs {evmProfile.scoreBreakdown.txScore}/50 · Tokens{' '}
                 {evmProfile.scoreBreakdown.tokenDiversityScore}/30 · Balance{' '}
                 {evmProfile.scoreBreakdown.holdingScore}/20
@@ -651,21 +651,21 @@ export const WalletProfiler: React.FC<WalletProfilerProps> = ({
                           key={`${tokenKey}-${idx}`}
                           className="hover:bg-slate-50 dark:hover:bg-[#1E293B]/40 transition-colors h-11"
                         >
-                          <td className="py-2.5 px-4">
+                          <td className="py-3.5 px-4">
                             <div className="font-medium text-slate-900 dark:text-white">
                               {item.token?.symbol || 'TOKEN'}
                             </div>
-                            <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-[160px]">
+                            <div className="text-xs text-slate-500 dark:text-slate-400 truncate max-w-[160px]">
                               {item.token?.name || 'Unknown ERC-20'}
                             </div>
                           </td>
-                          <td className="py-2.5 px-4 text-right font-mono tabular-nums text-xs text-slate-700 dark:text-slate-200">
+                          <td className="py-3.5 px-4 text-right font-mono tabular-nums text-xs text-slate-700 dark:text-slate-200">
                             {formatNumber(amount, amount > 100 ? 2 : 4)}
                           </td>
-                          <td className="py-2.5 px-4 text-right font-mono tabular-nums text-xs text-slate-500 dark:text-slate-400">
+                          <td className="py-3.5 px-4 text-right font-mono tabular-nums text-xs text-slate-500 dark:text-slate-400">
                             {rate > 0 ? formatUsd(rate) : '—'}
                           </td>
-                          <td className="py-2.5 px-4 text-right font-mono tabular-nums text-xs font-medium text-slate-900 dark:text-white">
+                          <td className="py-3.5 px-4 text-right font-mono tabular-nums text-xs font-medium text-slate-900 dark:text-white">
                             {usdValue > 0 ? formatUsd(usdValue) : '—'}
                           </td>
                         </tr>
@@ -714,7 +714,7 @@ export const WalletProfiler: React.FC<WalletProfilerProps> = ({
                           key={`${tx.hash || 'tx'}-${idx}`}
                           className="hover:bg-slate-50 dark:hover:bg-[#1E293B]/40 transition-colors h-11"
                         >
-                          <td className="py-2.5 px-4 font-mono text-xs">
+                          <td className="py-3.5 px-4 font-mono text-xs">
                             <a
                               href={txUrl}
                               target="_blank"
@@ -726,10 +726,10 @@ export const WalletProfiler: React.FC<WalletProfilerProps> = ({
                               <ExternalLink className="w-3 h-3" />
                             </a>
                           </td>
-                          <td className="py-2.5 px-4 text-xs font-mono text-slate-600 dark:text-slate-300 truncate max-w-[140px]">
+                          <td className="py-3.5 px-4 text-xs font-mono text-slate-600 dark:text-slate-300 truncate max-w-[140px]">
                             {tx.method || tx.tx_types?.[0] || 'transfer'}
                           </td>
-                          <td className="py-2.5 px-4 text-xs">
+                          <td className="py-3.5 px-4 text-xs">
                             <span
                               className={`inline-flex items-center gap-1 font-medium ${
                                 ok
@@ -745,7 +745,7 @@ export const WalletProfiler: React.FC<WalletProfilerProps> = ({
                               <span>{ok ? 'Confirmed' : 'Reverted'}</span>
                             </span>
                           </td>
-                          <td className="py-2.5 px-4 text-right font-mono tabular-nums text-xs text-slate-500 dark:text-slate-400">
+                          <td className="py-3.5 px-4 text-right font-mono tabular-nums text-xs text-slate-500 dark:text-slate-400">
                             {formatTimeAgo(tx.timestamp)}
                           </td>
                         </tr>
@@ -861,7 +861,7 @@ export const WalletProfiler: React.FC<WalletProfilerProps> = ({
                           key={`${sig.signature || 'sig'}-${idx}`}
                           className="hover:bg-slate-50 dark:hover:bg-[#1E293B]/40 transition-colors h-11"
                         >
-                          <td className="py-2.5 px-4 font-mono text-xs">
+                          <td className="py-3.5 px-4 font-mono text-xs">
                             <a
                               href={solTxUrl}
                               target="_blank"
@@ -873,10 +873,10 @@ export const WalletProfiler: React.FC<WalletProfilerProps> = ({
                               <ExternalLink className="w-3 h-3" />
                             </a>
                           </td>
-                          <td className="py-2.5 px-4 text-right font-mono tabular-nums text-xs text-slate-600 dark:text-slate-300">
+                          <td className="py-3.5 px-4 text-right font-mono tabular-nums text-xs text-slate-600 dark:text-slate-300">
                             {sig.slot.toLocaleString()}
                           </td>
-                          <td className="py-2.5 px-4 text-xs">
+                          <td className="py-3.5 px-4 text-xs">
                             <span
                               className={`inline-flex items-center gap-1 font-medium ${
                                 ok
@@ -892,7 +892,7 @@ export const WalletProfiler: React.FC<WalletProfilerProps> = ({
                               <span>{ok ? sig.confirmationStatus || 'Finalized' : 'Error'}</span>
                             </span>
                           </td>
-                          <td className="py-2.5 px-4 text-right font-mono tabular-nums text-xs text-slate-500 dark:text-slate-400">
+                          <td className="py-3.5 px-4 text-right font-mono tabular-nums text-xs text-slate-500 dark:text-slate-400">
                             {sig.blockTime ? formatTimeAgo(sig.blockTime) : 'Recent'}
                           </td>
                         </tr>

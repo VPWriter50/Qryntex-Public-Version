@@ -124,7 +124,7 @@ export const ExchangesLeaderboard: React.FC<ExchangesLeaderboardProps> = ({
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
-            <h2 className="text-xl font-semibold text-slate-900 dark:text-white tracking-tight">
+            <h2 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
               Crypto Exchanges Leaderboard (Spot, DEX &amp; Derivatives)
             </h2>
             <DataProvenanceBadge
@@ -235,7 +235,7 @@ export const ExchangesLeaderboard: React.FC<ExchangesLeaderboardProps> = ({
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={(e) => openExternalUrl(e, safeHome)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-[11px] font-medium text-slate-700 dark:text-slate-200"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-medium text-slate-700 dark:text-slate-200"
                 >
                   <span>{v.name}</span>
                   <ExternalLink className="w-3 h-3 text-[#0052FF] dark:text-[#38BDF8]" />
@@ -326,10 +326,10 @@ export const ExchangesLeaderboard: React.FC<ExchangesLeaderboardProps> = ({
                       key={`${ex.id}-${idx}`}
                       className="hover:bg-slate-50 dark:hover:bg-[#1E293B]/40 transition-colors h-12"
                     >
-                      <td className="py-2.5 px-4 font-mono tabular-nums text-xs text-slate-500 dark:text-slate-400">
+                      <td className="py-3.5 px-4 font-mono tabular-nums text-xs text-slate-500 dark:text-slate-400">
                         #{ex.trust_score_rank || (page - 1) * PAGE_SIZE + idx + 1}
                       </td>
-                      <td className="py-2.5 px-4">
+                      <td className="py-3.5 px-4">
                         <div className="flex items-center gap-2.5">
                           {ex.image ? (
                             <img
@@ -339,7 +339,7 @@ export const ExchangesLeaderboard: React.FC<ExchangesLeaderboardProps> = ({
                               className="w-5 h-5 rounded-full bg-slate-100 dark:bg-slate-800 shrink-0"
                             />
                           ) : (
-                            <div className="w-5 h-5 rounded-full bg-[#0052FF]/15 border border-[#0052FF]/40 flex items-center justify-center text-[10px] font-bold text-[#0052FF] dark:text-[#38BDF8] shrink-0">
+                            <div className="w-5 h-5 rounded-full bg-[#0052FF]/15 border border-[#0052FF]/40 flex items-center justify-center text-xs font-bold text-[#0052FF] dark:text-[#38BDF8] shrink-0">
                               {ex.name.slice(0, 1)}
                             </div>
                           )}
@@ -354,7 +354,7 @@ export const ExchangesLeaderboard: React.FC<ExchangesLeaderboardProps> = ({
                           </a>
                         </div>
                       </td>
-                      <td className="py-2.5 px-4">
+                      <td className="py-3.5 px-4">
                         <span
                           className={`inline-flex items-center gap-1 font-mono font-semibold text-xs ${trustColor}`}
                         >
@@ -362,16 +362,16 @@ export const ExchangesLeaderboard: React.FC<ExchangesLeaderboardProps> = ({
                           {ex.trust_score ?? 0}/10
                         </span>
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-700 dark:text-slate-200">
+                      <td className="py-3.5 px-4 text-right font-mono tabular-nums text-slate-700 dark:text-slate-200">
                         {formatNumber(ex.trade_volume_24h_btc || 0, 0)} BTC
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono tabular-nums font-medium text-slate-900 dark:text-white">
+                      <td className="py-3.5 px-4 text-right font-mono tabular-nums font-medium text-slate-900 dark:text-white">
                         {formatUsd(estUsd, true)}
                       </td>
-                      <td className="py-2.5 px-4 text-xs text-slate-500 dark:text-slate-400">
+                      <td className="py-3.5 px-4 text-xs text-slate-500 dark:text-slate-400">
                         {ex.country || 'Global'} · {ex.year_established || 'N/A'}
                       </td>
-                      <td className="py-2.5 px-4 text-right">
+                      <td className="py-3.5 px-4 text-right">
                         <a
                           href={tradeUrl}
                           target="_blank"
@@ -428,10 +428,10 @@ export const ExchangesLeaderboard: React.FC<ExchangesLeaderboardProps> = ({
                       key={`${d.id}-${idx}`}
                       className="hover:bg-slate-50 dark:hover:bg-[#1E293B]/40 transition-colors h-12"
                     >
-                      <td className="py-2.5 px-4 font-mono tabular-nums text-xs text-slate-500 dark:text-slate-400">
+                      <td className="py-3.5 px-4 font-mono tabular-nums text-xs text-slate-500 dark:text-slate-400">
                         #{(page - 1) * PAGE_SIZE + idx + 1}
                       </td>
-                      <td className="py-2.5 px-4">
+                      <td className="py-3.5 px-4">
                         <div className="flex items-center gap-2.5">
                           {d.image ? (
                             <img
@@ -452,21 +452,21 @@ export const ExchangesLeaderboard: React.FC<ExchangesLeaderboardProps> = ({
                           </a>
                         </div>
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono tabular-nums text-xs text-slate-900 dark:text-white font-semibold">
+                      <td className="py-3.5 px-4 text-right font-mono tabular-nums text-xs text-slate-900 dark:text-white font-semibold">
                         {typeof d.open_interest_btc === 'number'
                           ? `${formatNumber(d.open_interest_btc, 0)} BTC`
                           : '—'}
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono tabular-nums text-xs text-slate-700 dark:text-slate-200">
+                      <td className="py-3.5 px-4 text-right font-mono tabular-nums text-xs text-slate-700 dark:text-slate-200">
                         {Number.isFinite(volBtc) ? `${formatNumber(volBtc, 0)} BTC` : '—'}
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono tabular-nums text-xs text-slate-600 dark:text-slate-300">
+                      <td className="py-3.5 px-4 text-right font-mono tabular-nums text-xs text-slate-600 dark:text-slate-300">
                         {d.number_of_perpetual_pairs} / {d.number_of_futures_pairs}
                       </td>
-                      <td className="py-2.5 px-4 text-xs text-slate-500 dark:text-slate-400 hidden sm:table-cell">
+                      <td className="py-3.5 px-4 text-xs text-slate-500 dark:text-slate-400 hidden sm:table-cell">
                         {d.country || 'Global'} · {d.year_established || 'N/A'}
                       </td>
-                      <td className="py-2.5 px-4 text-right">
+                      <td className="py-3.5 px-4 text-right">
                         <a
                           href={safeDerivUrl}
                           target="_blank"
@@ -533,13 +533,13 @@ export const ExchangesLeaderboard: React.FC<ExchangesLeaderboardProps> = ({
                       key={`${dex.name}-${idx}`}
                       className="hover:bg-slate-50 dark:hover:bg-[#1E293B]/40 transition-colors h-12"
                     >
-                      <td className="py-2.5 px-4 font-mono tabular-nums text-xs text-slate-500 dark:text-slate-400">
+                      <td className="py-3.5 px-4 font-mono tabular-nums text-xs text-slate-500 dark:text-slate-400">
                         #{(page - 1) * PAGE_SIZE + idx + 1}
                       </td>
-                      <td className="py-2.5 px-4 font-semibold text-slate-900 dark:text-white">
+                      <td className="py-3.5 px-4 font-semibold text-slate-900 dark:text-white">
                         {dex.displayName || dex.name}
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-900 dark:text-white font-medium">
+                      <td className="py-3.5 px-4 text-right font-mono tabular-nums text-slate-900 dark:text-white font-medium">
                         {formatUsd(dex.total24h, true)}
                       </td>
                       <td
@@ -549,11 +549,11 @@ export const ExchangesLeaderboard: React.FC<ExchangesLeaderboardProps> = ({
                           ? `${chg >= 0 ? '+' : ''}${chg.toFixed(2)}%`
                           : '—'}
                       </td>
-                      <td className="py-2.5 px-4 text-xs text-slate-500 dark:text-slate-400 max-w-xs truncate">
+                      <td className="py-3.5 px-4 text-xs text-slate-500 dark:text-slate-400 max-w-xs truncate">
                         {dex.chains.slice(0, 4).join(' · ') || 'Multi-Chain'}
                         {dex.chains.length > 4 ? ` +${dex.chains.length - 4}` : ''}
                       </td>
-                      <td className="py-2.5 px-4 text-right">
+                      <td className="py-3.5 px-4 text-right">
                         <a
                           href={dexUrl}
                           target="_blank"

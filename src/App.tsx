@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AdminCenter } from './components/AdminCenter';
+import { AdminCenter, type AdminSection } from './components/AdminCenter';
 import { AuthModal } from './components/AuthModal';
 import { CommandPalette } from './components/CommandPalette';
 import { CompanySourcesPage } from './components/CompanySourcesPage';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { ContactModal } from './components/ContactModal';
 import { Footer } from './components/Footer';
 import { Header } from './components/Header';
@@ -27,6 +28,7 @@ import { FundraisingHub } from './components/modules/FundraisingHub';
 import { LaunchpadsTracker } from './components/modules/LaunchpadsTracker';
 import { MarketPulse, type MarketSubTab } from './components/modules/MarketPulse';
 import { NewsAggregator } from './components/modules/NewsAggregator';
+import { PointsProgramme } from './components/modules/PointsProgramme';
 import { ProjectsDirectory } from './components/modules/ProjectsDirectory';
 import { SecurityScanner } from './components/modules/SecurityScanner';
 import { SwapTerminal } from './components/modules/SwapTerminal';
@@ -190,9 +192,11 @@ export default function App() {
   const [shareModalTab, setShareModalTab] = useState<'share' | 'launch'>('share');
   const [legalModalTab, setLegalModalTab] = useState<LegalTab | null>(null);
   const [adminOpen, setAdminOpen] = useState(false);
+  const [adminInitialSection, setAdminInitialSection] = useState<AdminSection>('overview');
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [watchlistOpen, setWatchlistOpen] = useState(false);
   const [scrollToSourcesSignal, setScrollToSourcesSignal] = useState(0);
+  const [scrollToSqrynmSignal, setScrollToSqrynmSignal] = useState(0);
 
   const [masterConfig, setMasterConfig] = useState<MasterConfig>(() =>
     loadMasterConfig()
@@ -592,6 +596,11 @@ export default function App() {
     setScrollToSourcesSignal((s) => s + 1);
   };
 
+  const handleOpenSqrynm = () => {
+    setActiveModule('company');
+    setScrollToSqrynmSignal((s) => s + 1);
+  };
+
   const btcPriceUsd =
     coins.find((c) => c.symbol.toLowerCase() === 'btc')?.current_price ||
     livePrices.cbBTC ||
@@ -604,6 +613,7 @@ export default function App() {
         onSelectModule={handleSelectModule}
         collapsed={sidebarCollapsed}
         onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
+        onOpenSqrynm={handleOpenSqrynm}
       />
 
       <div className="flex-1 min-w-0 flex flex-col min-h-screen">
@@ -631,9 +641,11 @@ export default function App() {
             setShareModalTab('share');
             setShareModalOpen(true);
           }}
+          onOpenPoints={() => setActiveModule('points')}
         />
 
-        <main className="flex-1 p-4 md:p-6 max-w-[1440px] w-full mx-auto">
+        <main className="qryntex-main flex-1 px-5 py-6 md:px-8 md:py-7 max-w-[1440px] w-full mx-auto">
+
           {activeModule === 'market' && (
             <MarketPulse
               selectedChain={selectedChain}
@@ -805,6 +817,7 @@ export default function App() {
               globalSelectedChain={selectedChain}
               projects={masterConfig.unifiedProjects}
               onSelectProject={setSelectedProject}
+              onNavigateToPoints={() => setActiveModule('points')}
             />
           )}
 
@@ -814,6 +827,17 @@ export default function App() {
               walletAddress={wallet.address}
               events={masterConfig.events}
             />
+          )}
+
+          {activeModule === 'points' && (
+            <ErrorBoundary fallbackTitle="Points & Community Dashboard Unavailable">
+              <PointsProgramme
+                onOpenAdminPoints={() => {
+                  setAdminInitialSection('points');
+                  setAdminOpen(true);
+                }}
+              />
+            </ErrorBoundary>
           )}
 
           {activeModule === 'profiler' && (
@@ -841,13 +865,15 @@ export default function App() {
           )}
 
           {activeModule === 'tools' && (
-            <DeveloperTools livePrices={livePrices} gasMatrix={gasMatrix} />
+            <DeveloperTools livePrices={livePrices} gasMatrix={gasMatrix} chainTvls={chainTvls} />
           )}
 
           {activeModule === 'company' && (
             <CompanySourcesPage
               config={masterConfig}
               scrollToSourcesSignal={scrollToSourcesSignal}
+              scrollToSqrynmSignal={scrollToSqrynmSignal}
+              onBackToMain={() => setActiveModule('market')}
               onOpenSponsorModal={() => setSponsorModalOpen(true)}
               onOpenFeedbackModal={() => setFeedbackModalOpen(true)}
               onOpenSubmitCorrection={() => handleOpenSubmitCorrection('')}
@@ -872,6 +898,7 @@ export default function App() {
           onOpenSubmitCorrection={() => handleOpenSubmitCorrection('')}
           onOpenCompany={() => setActiveModule('company')}
           onOpenDataSources={handleOpenDataSources}
+          onOpenSqrynm={handleOpenSqrynm}
           onOpenLegalModal={setLegalModalTab}
           onTriggerAdmin={() => setAdminOpen(true)}
         />
@@ -949,7 +976,10 @@ export default function App() {
 
       <AdminCenter
         isOpen={adminOpen}
-        onClose={() => setAdminOpen(false)}
+        onClose={() => {
+          setAdminOpen(false);
+          setAdminInitialSection('overview');
+        }}
         wallet={wallet}
         onConnectBrowserWallet={connectBrowserWallet}
         onSignAdminChallenge={signAdminChallenge}
@@ -957,6 +987,7 @@ export default function App() {
         onUpdateConfig={handleUpdateMasterConfig}
         onResetConfig={handleResetMasterConfig}
         onForceRefreshAllFeeds={bootstrapAll}
+        initialSection={adminInitialSection}
       />
 
       <CommandPalette

@@ -11,6 +11,11 @@
     background-color: #F8FAFC;
     color: #0F172A;
     font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
     color-scheme: light;
   }
 
@@ -20,7 +25,11 @@
     color-scheme: dark;
   }
 
-  /* Custom subtle adaptive scrollbar */
+  h1, h2, h3 {
+    text-wrap: balance;
+  }
+
+  /* Adaptive subtle scrollbars */
   ::-webkit-scrollbar {
     width: 6px;
     height: 6px;
@@ -43,6 +52,20 @@
   }
   html.dark ::-webkit-scrollbar-thumb:hover {
     background: #334155;
+  }
+}
+
+@layer components {
+  .qryntex-main table {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .qryntex-main table th {
+    letter-spacing: 0.025em;
+  }
+
+  .qryntex-main table tbody td {
+    vertical-align: middle;
   }
 }
 

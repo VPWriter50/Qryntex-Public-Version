@@ -107,19 +107,19 @@ export const SourceQualityDashboard: React.FC<SourceQualityDashboardProps> = ({
       {/* Summary KPI Strip */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div className="p-3 rounded-lg bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B]">
-          <div className="text-[11px] text-slate-500 dark:text-slate-400">Live in Session</div>
+          <div className="text-xs text-slate-500 dark:text-slate-400">Live in Session</div>
           <div className="text-lg font-semibold text-emerald-700 dark:text-[#10B981] tabular-nums">
             {liveCount} / {sources.length}
           </div>
         </div>
         <div className="p-3 rounded-lg bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B]">
-          <div className="text-[11px] text-slate-500 dark:text-slate-400">Cached / Stale</div>
+          <div className="text-xs text-slate-500 dark:text-slate-400">Cached / Stale</div>
           <div className="text-lg font-semibold text-[#0052FF] dark:text-[#38BDF8] tabular-nums">
             {cachedOrStaleCount}
           </div>
         </div>
         <div className="p-3 rounded-lg bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B]">
-          <div className="text-[11px] text-slate-500 dark:text-slate-400">
+          <div className="text-xs text-slate-500 dark:text-slate-400">
             Unavailable / Restricted
           </div>
           <div className="text-lg font-semibold text-amber-700 dark:text-[#F59E0B] tabular-nums">
@@ -127,7 +127,7 @@ export const SourceQualityDashboard: React.FC<SourceQualityDashboardProps> = ({
           </div>
         </div>
         <div className="p-3 rounded-lg bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B]">
-          <div className="text-[11px] text-slate-500 dark:text-slate-400">Duplicates Removed</div>
+          <div className="text-xs text-slate-500 dark:text-slate-400">Duplicates Removed</div>
           <div className="text-lg font-semibold text-slate-900 dark:text-white tabular-nums">
             {totalDuplicates}
           </div>
@@ -136,9 +136,9 @@ export const SourceQualityDashboard: React.FC<SourceQualityDashboardProps> = ({
 
       {/* Per-Source Telemetry Table */}
       <div className="rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] overflow-x-auto">
-        <table className="w-full text-left border-collapse text-xs">
+        <table className="w-full text-left border-collapse text-[13px]">
           <thead>
-            <tr className="border-b border-slate-200 dark:border-[#1E293B] text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-[#0B0F17]">
+            <tr className="border-b border-slate-200 dark:border-[#1E293B] text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-[#0B0F17]">
               <th className="py-2.5 px-3 font-semibold">Source &amp; Category</th>
               <th className="py-2.5 px-3 font-semibold">Session Status</th>
               <th className="py-2.5 px-3 font-semibold text-right">Retrieved</th>
@@ -160,7 +160,7 @@ export const SourceQualityDashboard: React.FC<SourceQualityDashboardProps> = ({
                   key={src.id}
                   className="hover:bg-slate-50/80 dark:hover:bg-[#131C2B]/60 transition-colors"
                 >
-                  <td className="py-2.5 px-3 align-top">
+                  <td className="py-3.5 px-3 align-top">
                     <div className="flex items-center gap-1.5">
                       <span className="font-semibold text-slate-900 dark:text-white">
                         {src.name}
@@ -176,14 +176,14 @@ export const SourceQualityDashboard: React.FC<SourceQualityDashboardProps> = ({
                         <ExternalLink className="w-3 h-3" />
                       </a>
                     </div>
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                    <div className="text-xs text-slate-500 dark:text-slate-400">
                       {src.sourceCategory} · {src.feedType.toUpperCase()}
                     </div>
                   </td>
 
-                  <td className="py-2.5 px-3 align-top whitespace-nowrap">
+                  <td className="py-3.5 px-3 align-top whitespace-nowrap">
                     <span
-                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border text-[11px] font-semibold capitalize ${getStatusBadgeClass(
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border text-xs font-semibold capitalize ${getStatusBadgeClass(
                         status
                       )}`}
                     >
@@ -198,32 +198,32 @@ export const SourceQualityDashboard: React.FC<SourceQualityDashboardProps> = ({
                     </span>
                   </td>
 
-                  <td className="py-2.5 px-3 align-top text-right font-mono tabular-nums text-slate-800 dark:text-slate-200">
+                  <td className="py-3.5 px-3 align-top text-right font-mono tabular-nums text-slate-800 dark:text-slate-200">
                     {row?.retrievedCount ?? 0}
                   </td>
 
-                  <td className="py-2.5 px-3 align-top text-right font-mono tabular-nums text-slate-600 dark:text-slate-400">
+                  <td className="py-3.5 px-3 align-top text-right font-mono tabular-nums text-slate-600 dark:text-slate-400">
                     {row?.duplicatesRemoved ?? 0}
                   </td>
 
-                  <td className="py-2.5 px-3 align-top tabular-nums text-[11px] text-slate-600 dark:text-slate-300">
+                  <td className="py-3.5 px-3 align-top tabular-nums text-xs text-slate-600 dark:text-slate-300">
                     <div>Fetch: {formatShortStamp(row?.lastSuccessfulFetch || null)}</div>
                     <div className="text-slate-500 dark:text-slate-400">
                       Latest: {formatShortStamp(row?.latestPublishedAt || null)}
                     </div>
                   </td>
 
-                  <td className="py-2.5 px-3 align-top max-w-[220px] text-[11px] text-slate-500 dark:text-slate-400">
+                  <td className="py-3.5 px-3 align-top max-w-[220px] text-xs text-slate-500 dark:text-slate-400">
                     {row?.errorNote || src.notes || 'Active feed'}
                   </td>
 
-                  <td className="py-2.5 px-3 align-top text-right whitespace-nowrap">
+                  <td className="py-3.5 px-3 align-top text-right whitespace-nowrap">
                     <div className="inline-flex items-center gap-1.5">
                       {onToggleSource && (
                         <button
                           type="button"
                           onClick={() => onToggleSource(src.id)}
-                          className={`px-2 py-1 rounded border text-[11px] font-semibold ${
+                          className={`px-2 py-1 rounded border text-xs font-semibold ${
                             src.enabled
                               ? 'bg-[#10B981]/10 border-[#10B981]/40 text-emerald-700 dark:text-[#10B981]'
                               : 'border-slate-300 dark:border-[#1E293B] text-slate-500 dark:text-slate-400'

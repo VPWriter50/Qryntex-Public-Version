@@ -169,7 +169,7 @@ export const SecurityScanner: React.FC<SecurityScannerProps> = ({
     <div className="space-y-6">
       <div>
         <div className="flex flex-wrap items-center gap-2.5">
-          <h2 className="text-xl font-semibold text-slate-900 dark:text-white tracking-tight">
+          <h2 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
             Multi-Chain Security &amp; Rug Scanner (12 Chains · EVM + Solana)
           </h2>
           <DataProvenanceBadge
@@ -581,7 +581,7 @@ export const SecurityScanner: React.FC<SecurityScannerProps> = ({
                   <ShieldCheck className="w-4 h-4" />
                   <span>Safety Checks Passed</span>
                 </div>
-                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                <p className="text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed leading-relaxed">
                   {report.tokenSymbol} on {CHAIN_CONFIGS[report.chainKey].shortName} cleared automated contract risk checks. Compare audited DEX aggregators and bridges before interacting on-chain.
                 </p>
                 <button
@@ -599,7 +599,7 @@ export const SecurityScanner: React.FC<SecurityScannerProps> = ({
                   <AlertTriangle className="w-4 h-4" />
                   <span>Elevated Risk Warning</span>
                 </div>
-                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                <p className="text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed leading-relaxed">
                   This token triggered elevated risk signals or lacks verified DEX liquidity. Inspect the contract on the chain block explorer before interacting.
                 </p>
                 {(() => {
@@ -630,7 +630,7 @@ export const SecurityScanner: React.FC<SecurityScannerProps> = ({
                 </div>
                 {SHOW_PRO_PUBLIC && (
                   <span
-                    className={`text-[11px] font-medium ${
+                    className={`text-xs font-medium ${
                       isPro ? 'text-emerald-600 dark:text-[#10B981]' : 'text-amber-600 dark:text-[#F59E0B]'
                     }`}
                   >
@@ -767,7 +767,7 @@ export const SecurityScanner: React.FC<SecurityScannerProps> = ({
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
+          <table className="w-full text-left border-collapse text-[13px]">
             <thead>
               <tr className="border-b border-slate-200 dark:border-[#1E293B] text-slate-500 dark:text-slate-400 bg-slate-50/70 dark:bg-transparent">
                 <th className="py-3 px-4">Protocol / Target</th>
@@ -794,7 +794,7 @@ export const SecurityScanner: React.FC<SecurityScannerProps> = ({
                       <div className="font-semibold text-slate-900 dark:text-white">
                         {hack.name}
                       </div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                      <div className="text-xs text-slate-500 dark:text-slate-400">
                         {hack.targetType || 'Protocol'}
                         {hack.bridgeHack ? ' · Bridge Incident' : ''}
                       </div>
@@ -803,7 +803,7 @@ export const SecurityScanner: React.FC<SecurityScannerProps> = ({
                       <div className="font-medium text-rose-600 dark:text-[#EF4444]">
                         {hack.classification || 'Security Incident'}
                       </div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                      <div className="text-xs text-slate-500 dark:text-slate-400">
                         {hack.technique || 'Undisclosed Vector'}
                       </div>
                     </td>

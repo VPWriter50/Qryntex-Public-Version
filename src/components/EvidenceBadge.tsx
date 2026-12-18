@@ -70,17 +70,17 @@ export const EvidenceBadge: React.FC<EvidenceBadgeProps> = ({
 
   const content = (
     <>
-      <Icon className={compact ? 'w-2.5 h-2.5 shrink-0' : 'w-3 h-3 shrink-0'} />
+      <Icon className="w-3.5 h-3.5 shrink-0" />
       <span>{normalized}</span>
       {lastChecked && !compact && (
-        <span className="opacity-70 font-mono text-[10px]">· {lastChecked}</span>
+        <span className="opacity-75 font-mono text-xs">· {lastChecked}</span>
       )}
-      {safeUrl && <ExternalLink className="w-2.5 h-2.5 opacity-75 shrink-0" />}
+      {safeUrl && <ExternalLink className="w-3 h-3 opacity-75 shrink-0" />}
     </>
   );
 
-  const badgeCls = `inline-flex items-center gap-1 rounded-md border font-medium whitespace-nowrap ${
-    compact ? 'px-1.5 py-0.5 text-[10px]' : 'px-2 py-0.5 text-[11px]'
+  const badgeCls = `inline-flex items-center gap-1.5 rounded-md border font-medium whitespace-nowrap ${
+    compact ? 'px-2 py-0.5 text-xs' : 'px-2.5 py-1 text-xs'
   } ${entry.classes}`;
 
   if (safeUrl) {

@@ -313,7 +313,7 @@ export const AlphaHub: React.FC<AlphaHubProps> = ({
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-xl font-semibold text-slate-900 dark:text-white tracking-tight">
+            <h2 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
               Airdrops &amp; Campaigns — Testnets, Points, Quests &amp; Grants
             </h2>
             <DataProvenanceBadge
@@ -554,7 +554,7 @@ export const AlphaHub: React.FC<AlphaHubProps> = ({
                       </span>
                     </div>
 
-                    <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                    <p className="text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed leading-relaxed">
                       {airdrop.description}
                     </p>
 
@@ -630,7 +630,7 @@ export const AlphaHub: React.FC<AlphaHubProps> = ({
                   </div>
 
                   <div className="pt-3 border-t border-slate-200 dark:border-[#1E293B] flex flex-wrap items-center justify-between gap-2.5">
-                    <div className="flex flex-wrap items-center gap-2.5 text-[11px] text-slate-500 dark:text-slate-400">
+                    <div className="flex flex-wrap items-center gap-2.5 text-xs text-slate-500 dark:text-slate-400">
                       <span>
                         Saved:{' '}
                         <span className="font-mono text-slate-700 dark:text-slate-300">
@@ -751,7 +751,7 @@ export const AlphaHub: React.FC<AlphaHubProps> = ({
                   value={saleSearch}
                   onChange={(e) => setSaleSearch(e.target.value)}
                   placeholder="Search sale or launchpad..."
-                  className="pl-8 pr-3 py-1.5 w-48 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#0052FF]"
+                  className="pl-8 pr-3 py-1.5 w-48 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] text-[13px] text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#0052FF]"
                 />
               </div>
             </div>
@@ -785,7 +785,7 @@ export const AlphaHub: React.FC<AlphaHubProps> = ({
                       key={s.id}
                       className="hover:bg-slate-50 dark:hover:bg-[#1E293B]/40 transition-colors h-12"
                     >
-                      <td className="py-2.5 px-4">
+                      <td className="py-3.5 px-4">
                         <div className="flex items-center gap-1.5 font-semibold text-slate-900 dark:text-white">
                           <a
                             href={safeSaleUrl}
@@ -812,25 +812,25 @@ export const AlphaHub: React.FC<AlphaHubProps> = ({
                           />
                         </div>
                       </td>
-                      <td className="py-2.5 px-4 text-xs text-slate-600 dark:text-slate-300">
+                      <td className="py-3.5 px-4 text-xs text-slate-600 dark:text-slate-300">
                         {s.saleType} · {s.launchpad}
                       </td>
-                      <td className="py-2.5 px-4 text-xs text-slate-600 dark:text-slate-300 capitalize">
+                      <td className="py-3.5 px-4 text-xs text-slate-600 dark:text-slate-300 capitalize">
                         {s.chain}
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono tabular-nums text-xs text-slate-900 dark:text-white">
+                      <td className="py-3.5 px-4 text-right font-mono tabular-nums text-xs text-slate-900 dark:text-white">
                         {s.tokenPrice}
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono tabular-nums text-xs font-semibold text-emerald-600 dark:text-[#10B981]">
+                      <td className="py-3.5 px-4 text-right font-mono tabular-nums text-xs font-semibold text-emerald-600 dark:text-[#10B981]">
                         {s.fundraisingGoal}
                       </td>
-                      <td className="py-2.5 px-4 text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+                      <td className="py-3.5 px-4 text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
                         <div>
                           {s.startDate} → {s.endDate}
                         </div>
-                        <div className="font-sans text-[11px]">{s.kycStatus}</div>
+                        <div className="font-sans text-xs">{s.kycStatus}</div>
                       </td>
-                      <td className="py-2.5 px-4 text-right">
+                      <td className="py-3.5 px-4 text-right">
                         <div className="inline-flex items-center gap-2">
                           <button
                             type="button"
@@ -940,7 +940,7 @@ export const AlphaHub: React.FC<AlphaHubProps> = ({
                       key={u.id}
                       className="hover:bg-slate-50 dark:hover:bg-[#1E293B]/40 transition-colors h-12"
                     >
-                      <td className="py-2.5 px-4">
+                      <td className="py-3.5 px-4">
                         <div className="flex items-center gap-1.5 font-medium text-slate-900 dark:text-white">
                           {matched && onSelectProject ? (
                             <button
@@ -977,22 +977,22 @@ export const AlphaHub: React.FC<AlphaHubProps> = ({
                           {u.token}
                         </div>
                       </td>
-                      <td className="py-2.5 px-4 text-xs text-slate-600 dark:text-slate-300 capitalize">
+                      <td className="py-3.5 px-4 text-xs text-slate-600 dark:text-slate-300 capitalize">
                         {u.chain}
                       </td>
-                      <td className="py-2.5 px-4 font-mono tabular-nums text-xs text-slate-600 dark:text-slate-300">
+                      <td className="py-3.5 px-4 font-mono tabular-nums text-xs text-slate-600 dark:text-slate-300">
                         {u.unlockDate} · in {u.daysUntil}d
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono tabular-nums text-sm text-slate-900 dark:text-white font-medium">
+                      <td className="py-3.5 px-4 text-right font-mono tabular-nums text-sm text-slate-900 dark:text-white font-medium">
                         {formatUsd(u.unlockValueUsd, true)}
                       </td>
-                      <td className="py-2.5 px-4">
+                      <td className="py-3.5 px-4">
                         <UnlockDilutionBar percentOfSupply={u.percentOfSupply} />
                       </td>
-                      <td className="py-2.5 px-4 text-xs text-slate-600 dark:text-slate-300">
+                      <td className="py-3.5 px-4 text-xs text-slate-600 dark:text-slate-300">
                         {u.allocationType}
                       </td>
-                      <td className="py-2.5 px-4 text-right">
+                      <td className="py-3.5 px-4 text-right">
                         <div className="inline-flex items-center gap-2">
                           <button
                             type="button"
@@ -1095,7 +1095,7 @@ export const AlphaHub: React.FC<AlphaHubProps> = ({
                       </button>
                     </div>
 
-                    <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                    <p className="text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed leading-relaxed">
                       {g.focus}
                     </p>
                   </div>

@@ -92,7 +92,7 @@ export const SubmitCorrectionModal: React.FC<SubmitCorrectionModalProps> = ({
                 Queued for Admin Verification
               </div>
               <p className="text-xs text-slate-600 dark:text-slate-300">
-                Your entry for <strong>{projectName}</strong> was saved to the local moderation queue. Reviewers check submitted primary links before approving directory changes.
+                Your entry for <strong>{projectName}</strong> was saved to the moderation queue. Reviewers check submitted primary links before approving directory changes — claim verified Points (+3 to +5 pts) under <strong>Points &amp; Community</strong> once approved.
               </p>
               <button
                 type="button"

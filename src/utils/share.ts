@@ -94,6 +94,12 @@ export const MODULE_SEO_META: Record<
     description:
       'Discover upcoming global blockchain summits, developer hackathons, and builder ecosystem meetups.',
   },
+  points: {
+    shortName: 'Points & Community',
+    title: 'Qryntex — Points & Community Engagement Programme',
+    description:
+      'Earn verified contributor points across X (@QryntexHQ), LinkedIn, Telegram, daily check-ins, and original Web3 research.',
+  },
   profiler: {
     shortName: 'Wallet Profiler & Resolver',
     title: 'Qryntex — Multi-Chain Wallet Profiler & ENS Resolver',

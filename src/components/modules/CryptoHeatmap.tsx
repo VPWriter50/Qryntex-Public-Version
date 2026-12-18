@@ -1,17 +1,17 @@
 import React, { useMemo, useState } from 'react';
 import {
-  ArrowUpRight,
   CandlestickChart,
   ExternalLink,
   Flame,
   LayoutGrid,
   Search,
+  ShoppingBag,
   SlidersHorizontal,
   TrendingDown,
   TrendingUp,
 } from 'lucide-react';
 import { CHAIN_CONFIGS } from '../../data/chains';
-import type { ChainKey, CoinMarketItem } from '../../types';
+import type { ChainKey, CoinMarketItem, OnChainStockItem } from '../../types';
 import type { SpotVenueId } from '../../types/venueTerminals';
 import { formatPercent, formatUsd } from '../../utils/format';
 import { openExternalUrl, sanitizeExternalUrl } from '../../utils/links';
@@ -19,6 +19,7 @@ import { SparklineSvg } from '../Infographics';
 
 interface CryptoHeatmapProps {
   coins: CoinMarketItem[];
+  stocks?: OnChainStockItem[];
   selectedChain: ChainKey;
   onOpenBinanceTerminal?: (symbol: string) => void;
   onOpenVenueTerminal?: (venueId: SpotVenueId, asset: string) => void;
@@ -26,21 +27,54 @@ interface CryptoHeatmapProps {
   compactPreview?: boolean;
 }
 
+type HeatmapDataset = 'crypto' | 'stocks';
 type SizeMetric = 'mcap' | 'volume';
 type ColorMetric = '24h' | '7d';
 type TopCount = 25 | 50 | 100;
 
-function compute7dChangePct(coin: CoinMarketItem): number {
-  const prices = coin.sparkline_in_7d?.price;
+interface NormalizedTileItem {
+  id: string;
+  symbol: string;
+  name: string;
+  image: string;
+  rank: number | null;
+  price: number;
+  pct24h: number;
+  pct7d: number;
+  mcap: number;
+  volume: number;
+  sparkline: number[];
+  kind: 'crypto' | 'stock';
+  subtitle: string;
+  buyPrimaryUrl: string;
+  buyPrimaryLabel: string;
+  coinbaseBuyUrl: string;
+  binanceBuyUrl: string;
+  robinhoodBuyUrl?: string;
+  krakenBuyUrl: string;
+  coingeckoUrl: string;
+}
+
+function compute7dChangePct(prices?: number[], fallbackPct = 0): number {
   if (!prices || prices.length < 2) {
-    return coin.price_change_percentage_24h ?? 0;
+    return fallbackPct;
   }
   const first = prices[0];
   const last = prices[prices.length - 1];
   if (!first || first <= 0 || !Number.isFinite(last)) {
-    return coin.price_change_percentage_24h ?? 0;
+    return fallbackPct;
   }
   return ((last - first) / first) * 100;
+}
+
+function getCryptoDirectExchangeUrls(symbol: string) {
+  const sym = symbol.toUpperCase();
+  return {
+    binance: `https://www.binance.com/en/trade/${encodeURIComponent(sym)}_USDT?type=spot`,
+    coinbase: `https://www.coinbase.com/advanced-trade/spot/${encodeURIComponent(sym)}-USD`,
+    kraken: `https://pro.kraken.com/app/trade/${encodeURIComponent(sym === 'BTC' ? 'XBT' : sym)}-USD`,
+    robinhood: `https://robinhood.com/crypto/${encodeURIComponent(sym)}`,
+  };
 }
 
 function getTileColors(pct: number): {
@@ -51,77 +85,77 @@ function getTileColors(pct: number): {
 } {
   if (pct >= 7) {
     return {
-      bgClass: 'bg-emerald-600 hover:bg-emerald-500 dark:bg-emerald-700/90 dark:hover:bg-emerald-600',
-      borderClass: 'border-emerald-500/70',
+      bgClass: 'bg-emerald-600 hover:bg-emerald-500 dark:bg-emerald-700/95 dark:hover:bg-emerald-600',
+      borderClass: 'border-emerald-500/80',
       textClass: 'text-white',
       subTextClass: 'text-emerald-50',
     };
   }
   if (pct >= 2.5) {
     return {
-      bgClass: 'bg-emerald-500/90 hover:bg-emerald-500 dark:bg-emerald-800/80 dark:hover:bg-emerald-700/90',
-      borderClass: 'border-emerald-400/60 dark:border-emerald-600/70',
+      bgClass: 'bg-emerald-500/90 hover:bg-emerald-500 dark:bg-emerald-800/85 dark:hover:bg-emerald-700/90',
+      borderClass: 'border-emerald-400/70 dark:border-emerald-600/70',
       textClass: 'text-white',
       subTextClass: 'text-emerald-50',
     };
   }
   if (pct >= 0) {
     return {
-      bgClass: 'bg-emerald-100 hover:bg-emerald-200 dark:bg-emerald-950/80 dark:hover:bg-emerald-900/80',
+      bgClass: 'bg-emerald-100 hover:bg-emerald-200 dark:bg-emerald-950/85 dark:hover:bg-emerald-900/85',
       borderClass: 'border-emerald-300 dark:border-emerald-700/60',
       textClass: 'text-emerald-950 dark:text-emerald-100',
-      subTextClass: 'text-emerald-800 dark:text-emerald-300',
+      subTextClass: 'text-emerald-900 dark:text-emerald-200',
     };
   }
   if (pct <= -7) {
     return {
-      bgClass: 'bg-rose-600 hover:bg-rose-500 dark:bg-rose-700/90 dark:hover:bg-rose-600',
-      borderClass: 'border-rose-500/70',
+      bgClass: 'bg-rose-600 hover:bg-rose-500 dark:bg-rose-700/95 dark:hover:bg-rose-600',
+      borderClass: 'border-rose-500/80',
       textClass: 'text-white',
       subTextClass: 'text-rose-50',
     };
   }
   if (pct <= -2.5) {
     return {
-      bgClass: 'bg-rose-500/90 hover:bg-rose-500 dark:bg-rose-800/80 dark:hover:bg-rose-700/90',
-      borderClass: 'border-rose-400/60 dark:border-rose-600/70',
+      bgClass: 'bg-rose-500/90 hover:bg-rose-500 dark:bg-rose-800/85 dark:hover:bg-rose-700/90',
+      borderClass: 'border-rose-400/70 dark:border-rose-600/70',
       textClass: 'text-white',
       subTextClass: 'text-rose-50',
     };
   }
   return {
-    bgClass: 'bg-rose-100 hover:bg-rose-200 dark:bg-rose-950/80 dark:hover:bg-rose-900/80',
+    bgClass: 'bg-rose-100 hover:bg-rose-200 dark:bg-rose-950/85 dark:hover:bg-rose-900/85',
     borderClass: 'border-rose-300 dark:border-rose-700/60',
     textClass: 'text-rose-950 dark:text-rose-100',
-    subTextClass: 'text-rose-800 dark:text-rose-300',
+    subTextClass: 'text-rose-900 dark:text-rose-200',
   };
 }
 
 interface HeatmapRow {
-  items: Array<{ coin: CoinMarketItem; weight: number; pct: number }>;
+  items: Array<{ item: NormalizedTileItem; weight: number; pct: number }>;
   heightClass: string;
 }
 
 function buildProportionalRows(
-  items: Array<{ coin: CoinMarketItem; weight: number; pct: number }>,
+  items: Array<{ item: NormalizedTileItem; weight: number; pct: number }>,
   compactPreview: boolean
 ): HeatmapRow[] {
   if (items.length === 0) return [];
   if (compactPreview) {
     return [
-      { items: items.slice(0, 3), heightClass: 'min-h-[120px]' },
-      { items: items.slice(3, 8), heightClass: 'min-h-[96px]' },
-      { items: items.slice(8, 16), heightClass: 'min-h-[82px]' },
+      { items: items.slice(0, 3), heightClass: 'min-h-[136px]' },
+      { items: items.slice(3, 8), heightClass: 'min-h-[112px]' },
+      { items: items.slice(8, 14), heightClass: 'min-h-[98px]' },
     ].filter((r) => r.items.length > 0);
   }
 
   const rows: HeatmapRow[] = [];
   const slices: Array<{ count: number; heightClass: string }> = [
-    { count: 2, heightClass: 'min-h-[152px]' },
-    { count: 4, heightClass: 'min-h-[132px]' },
-    { count: 6, heightClass: 'min-h-[112px]' },
-    { count: 8, heightClass: 'min-h-[96px]' },
-    { count: 10, heightClass: 'min-h-[84px]' },
+    { count: 2, heightClass: 'min-h-[164px]' },
+    { count: 4, heightClass: 'min-h-[144px]' },
+    { count: 5, heightClass: 'min-h-[124px]' },
+    { count: 6, heightClass: 'min-h-[110px]' },
+    { count: 8, heightClass: 'min-h-[100px]' },
   ];
 
   let cursor = 0;
@@ -138,21 +172,66 @@ function buildProportionalRows(
 
 export const CryptoHeatmap: React.FC<CryptoHeatmapProps> = ({
   coins,
+  stocks = [],
   selectedChain,
   onOpenBinanceTerminal,
   onOpenVenueTerminal,
   onOpenFullHeatmap,
   compactPreview = false,
 }) => {
+  const [dataset, setDataset] = useState<HeatmapDataset>('crypto');
   const [sizeMetric, setSizeMetric] = useState<SizeMetric>('mcap');
   const [colorMetric, setColorMetric] = useState<ColorMetric>('24h');
   const [topCount, setTopCount] = useState<TopCount>(compactPreview ? 25 : 50);
   const [chainOnly, setChainOnly] = useState(false);
   const [search, setSearch] = useState('');
-  const [selectedCoinId, setSelectedCoinId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  const filtered = useMemo(() => {
+  const normalizedItems = useMemo<NormalizedTileItem[]>(() => {
     const q = search.trim().toLowerCase();
+
+    if (dataset === 'stocks' && stocks.length > 0) {
+      const list = stocks.filter((s) => {
+        if (!q) return true;
+        return (
+          s.name.toLowerCase().includes(q) ||
+          s.symbol.toLowerCase().includes(q) ||
+          s.underlyingTicker.toLowerCase().includes(q) ||
+          s.issuerPlatform.toLowerCase().includes(q)
+        );
+      });
+
+      const sorted = [...list].sort((a, b) => {
+        const valA = sizeMetric === 'mcap' ? a.marketCapUsd || a.volume24hUsd : a.volume24hUsd || 0;
+        const valB = sizeMetric === 'mcap' ? b.marketCapUsd || b.volume24hUsd : b.volume24hUsd || 0;
+        return valB - valA;
+      });
+
+      const limit = compactPreview ? 14 : topCount;
+      return sorted.slice(0, limit).map((s) => ({
+        id: s.id,
+        symbol: s.symbol,
+        name: s.companyName,
+        image: s.image,
+        rank: s.marketCapRank,
+        price: s.priceUsd,
+        pct24h: s.change24hPct,
+        pct7d: compute7dChangePct(s.sparkline7d, s.change24hPct),
+        mcap: s.marketCapUsd,
+        volume: s.volume24hUsd,
+        sparkline: s.sparkline7d,
+        kind: 'stock',
+        subtitle: `${s.issuerPlatform} · Underlying $${s.underlyingTicker}`,
+        buyPrimaryUrl: s.buyUrls.primary,
+        buyPrimaryLabel: s.buyUrls.primaryLabel,
+        coinbaseBuyUrl: s.buyUrls.coinbase || 'https://www.coinbase.com/advanced-trade',
+        binanceBuyUrl: s.buyUrls.binance || 'https://www.binance.com/en/web3wallet',
+        robinhoodBuyUrl: s.buyUrls.robinhood || `https://robinhood.com/stocks/${s.underlyingTicker}`,
+        krakenBuyUrl: s.buyUrls.kraken || 'https://www.kraken.com/xstocks',
+        coingeckoUrl: s.coingeckoUrl,
+      }));
+    }
+
     const list = coins.filter((c) => {
       if (chainOnly && selectedChain !== 'all' && !c.chains?.includes(selectedChain)) {
         return false;
@@ -169,25 +248,45 @@ export const CryptoHeatmap: React.FC<CryptoHeatmapProps> = ({
       return valB - valA;
     });
 
-    const limit = compactPreview ? 16 : topCount;
-    return sorted.slice(0, limit);
-  }, [coins, chainOnly, selectedChain, search, sizeMetric, topCount, compactPreview]);
+    const limit = compactPreview ? 14 : topCount;
+    return sorted.slice(0, limit).map((c) => {
+      const urls = getCryptoDirectExchangeUrls(c.symbol);
+      return {
+        id: c.id,
+        symbol: c.symbol.toUpperCase(),
+        name: c.name,
+        image: c.image,
+        rank: c.market_cap_rank || null,
+        price: c.current_price,
+        pct24h: c.price_change_percentage_24h ?? 0,
+        pct7d: compute7dChangePct(c.sparkline_in_7d?.price, c.price_change_percentage_24h ?? 0),
+        mcap: c.market_cap,
+        volume: c.total_volume,
+        sparkline: c.sparkline_in_7d?.price || [],
+        kind: 'crypto',
+        subtitle: `Spot Market · Rank #${c.market_cap_rank || '—'}`,
+        buyPrimaryUrl: urls.coinbase,
+        buyPrimaryLabel: `Buy ${c.symbol.toUpperCase()}`,
+        coinbaseBuyUrl: urls.coinbase,
+        binanceBuyUrl: urls.binance,
+        robinhoodBuyUrl: urls.robinhood,
+        krakenBuyUrl: urls.kraken,
+        coingeckoUrl: `https://www.coingecko.com/en/coins/${encodeURIComponent(c.id)}`,
+      };
+    });
+  }, [dataset, stocks, coins, chainOnly, selectedChain, search, sizeMetric, topCount, compactPreview]);
 
   const weightedItems = useMemo(() => {
-    return filtered.map((coin) => {
+    return normalizedItems.map((item) => {
       const rawWeight =
         sizeMetric === 'mcap'
-          ? Math.max(coin.market_cap || 1, 1)
-          : Math.max(coin.total_volume || 1, 1);
-      // Use dampened power scaling so mega-caps stay dominant without hiding mid-caps completely
+          ? Math.max(item.mcap || item.volume || 1, 1)
+          : Math.max(item.volume || item.mcap || 1, 1);
       const weight = Math.pow(rawWeight, 0.42);
-      const pct =
-        colorMetric === '24h'
-          ? coin.price_change_percentage_24h ?? 0
-          : compute7dChangePct(coin);
-      return { coin, weight, pct };
+      const pct = colorMetric === '24h' ? item.pct24h : item.pct7d;
+      return { item, weight, pct };
     });
-  }, [filtered, sizeMetric, colorMetric]);
+  }, [normalizedItems, sizeMetric, colorMetric]);
 
   const rows = useMemo(
     () => buildProportionalRows(weightedItems, compactPreview),
@@ -206,51 +305,84 @@ export const CryptoHeatmap: React.FC<CryptoHeatmapProps> = ({
     };
   }, [weightedItems]);
 
-  const selectedCoin = useMemo(
-    () => filtered.find((c) => c.id === selectedCoinId) || filtered[0] || null,
-    [filtered, selectedCoinId]
+  const selectedItem = useMemo(
+    () => normalizedItems.find((c) => c.id === selectedId) || normalizedItems[0] || null,
+    [normalizedItems, selectedId]
   );
-
-  const selected7dPct = selectedCoin ? compute7dChangePct(selectedCoin) : 0;
 
   return (
     <section className="rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] overflow-hidden shadow-sm dark:shadow-none">
       {/* Header & Controls */}
-      <div className="p-4 md:p-5 border-b border-slate-200 dark:border-[#1E293B] flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+      <div className="p-5 border-b border-slate-200 dark:border-[#1E293B] flex flex-col xl:flex-row xl:items-center justify-between gap-4">
         <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <LayoutGrid className="w-4 h-4 text-[#0052FF] dark:text-[#38BDF8]" />
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-              {compactPreview
-                ? 'Crypto Market Cap Heatmap (Top 16 Live)'
-                : `Interactive Crypto Market Heatmap · Top ${filtered.length} Assets`}
+          <div className="flex flex-wrap items-center gap-2.5">
+            <LayoutGrid className="w-5 h-5 text-[#0052FF] dark:text-[#38BDF8]" />
+            <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+              {dataset === 'stocks'
+                ? `On-Chain Stocks Heatmap · Top ${normalizedItems.length} Tokenized Equities`
+                : compactPreview
+                ? 'Crypto Market Cap Heatmap (Top 14 Live)'
+                : `Interactive Crypto Market Heatmap · Top ${normalizedItems.length} Assets`}
             </h3>
-            <span className="text-[11px] font-mono text-teal-600 dark:text-[#14B8A6]">
-              Free CoinGecko Spot Data · Zero Paywall
+            <span className="text-xs font-mono text-teal-600 dark:text-[#14B8A6]">
+              Live Market Telemetry · Direct Exchange Buy Links
             </span>
           </div>
-          <p className="text-xs text-slate-600 dark:text-slate-400">
-            Proportional block sizing by{' '}
-            <strong className="text-slate-900 dark:text-slate-200">
+          <p className="text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed">
+            Block area scaled by{' '}
+            <strong className="text-slate-900 dark:text-white">
               {sizeMetric === 'mcap' ? 'Market Cap' : '24h Trading Volume'}
             </strong>{' '}
-            colored by{' '}
-            <strong className="text-slate-900 dark:text-slate-200">
-              {colorMetric === '24h' ? '24h Price Change' : '7d Trend'}
+            and shaded by{' '}
+            <strong className="text-slate-900 dark:text-white">
+              {colorMetric === '24h' ? '24h Change' : '7d Trend'}
             </strong>
-            . Click any tile to inspect or open live exchange depth.
+            . Click any tile to view live depth or buy directly on the exchange.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
+          {stocks.length > 0 && (
+            <div className="flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
+              <button
+                type="button"
+                onClick={() => {
+                  setDataset('crypto');
+                  setSelectedId(null);
+                }}
+                className={`px-3 py-1.5 rounded-md text-[13px] font-semibold transition-colors whitespace-nowrap ${
+                  dataset === 'crypto'
+                    ? 'bg-[#0052FF] text-white'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                Crypto Assets
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setDataset('stocks');
+                  setSelectedId(null);
+                }}
+                className={`px-3 py-1.5 rounded-md text-[13px] font-semibold transition-colors whitespace-nowrap ${
+                  dataset === 'stocks'
+                    ? 'bg-[#0052FF] text-white'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                On-Chain Stocks ({stocks.length})
+              </button>
+            </div>
+          )}
+
           <div className="flex items-center gap-1 p-1 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
             <button
               type="button"
               onClick={() => setSizeMetric('mcap')}
-              className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
+              className={`px-3 py-1.5 rounded-md text-[13px] font-medium transition-colors whitespace-nowrap ${
                 sizeMetric === 'mcap'
                   ? 'bg-[#0052FF] text-white'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
               Size: MCap
@@ -258,10 +390,10 @@ export const CryptoHeatmap: React.FC<CryptoHeatmapProps> = ({
             <button
               type="button"
               onClick={() => setSizeMetric('volume')}
-              className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
+              className={`px-3 py-1.5 rounded-md text-[13px] font-medium transition-colors whitespace-nowrap ${
                 sizeMetric === 'volume'
                   ? 'bg-[#0052FF] text-white'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
               Size: 24h Vol
@@ -272,10 +404,10 @@ export const CryptoHeatmap: React.FC<CryptoHeatmapProps> = ({
             <button
               type="button"
               onClick={() => setColorMetric('24h')}
-              className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
+              className={`px-3 py-1.5 rounded-md text-[13px] font-medium transition-colors whitespace-nowrap ${
                 colorMetric === '24h'
                   ? 'bg-slate-900 dark:bg-[#1E293B] text-white'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
               24h %
@@ -283,10 +415,10 @@ export const CryptoHeatmap: React.FC<CryptoHeatmapProps> = ({
             <button
               type="button"
               onClick={() => setColorMetric('7d')}
-              className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
+              className={`px-3 py-1.5 rounded-md text-[13px] font-medium transition-colors whitespace-nowrap ${
                 colorMetric === '7d'
                   ? 'bg-slate-900 dark:bg-[#1E293B] text-white'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
               7d %
@@ -301,10 +433,10 @@ export const CryptoHeatmap: React.FC<CryptoHeatmapProps> = ({
                     key={cnt}
                     type="button"
                     onClick={() => setTopCount(cnt)}
-                    className={`px-2 py-1 rounded-md text-xs font-mono font-medium transition-colors whitespace-nowrap ${
+                    className={`px-2.5 py-1.5 rounded-md text-[13px] font-mono font-medium transition-colors whitespace-nowrap ${
                       topCount === cnt
                         ? 'bg-[#0052FF] text-white'
-                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                     }`}
                   >
                     Top {cnt}
@@ -312,29 +444,29 @@ export const CryptoHeatmap: React.FC<CryptoHeatmapProps> = ({
                 ))}
               </div>
 
-              {selectedChain !== 'all' && (
+              {selectedChain !== 'all' && dataset === 'crypto' && (
                 <button
                   type="button"
                   onClick={() => setChainOnly((prev) => !prev)}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors whitespace-nowrap ${
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-[13px] font-medium transition-colors whitespace-nowrap ${
                     chainOnly
                       ? 'bg-[#0052FF] border-[#0052FF] text-white'
                       : 'bg-slate-50 dark:bg-[#070B12] border-slate-200 dark:border-[#1E293B] text-slate-700 dark:text-slate-200'
                   }`}
                 >
-                  <SlidersHorizontal className="w-3 h-3" />
+                  <SlidersHorizontal className="w-3.5 h-3.5" />
                   <span>{CHAIN_CONFIGS[selectedChain].shortName} Only</span>
                 </button>
               )}
 
               <div className="relative">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Filter tile..."
-                  className="pl-8 pr-3 py-1.5 w-32 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#0052FF]"
+                  className="pl-9 pr-3 py-1.5 w-36 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] text-[13px] text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#0052FF]"
                 />
               </div>
             </>
@@ -344,9 +476,9 @@ export const CryptoHeatmap: React.FC<CryptoHeatmapProps> = ({
             <button
               type="button"
               onClick={onOpenFullHeatmap}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0052FF] hover:bg-blue-600 text-xs font-semibold text-white transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0052FF] hover:bg-blue-600 text-[13px] font-semibold text-white transition-colors whitespace-nowrap"
             >
-              <LayoutGrid className="w-3.5 h-3.5" />
+              <LayoutGrid className="w-4 h-4" />
               <span>Expand Top 100 Heatmap</span>
             </button>
           )}
@@ -354,21 +486,21 @@ export const CryptoHeatmap: React.FC<CryptoHeatmapProps> = ({
       </div>
 
       {/* Market Breadth & Legend Bar */}
-      <div className="px-4 md:px-5 py-2.5 bg-slate-50/70 dark:bg-[#070B12] border-b border-slate-200 dark:border-[#1E293B] flex flex-wrap items-center justify-between gap-3 text-xs">
-        <div className="flex flex-wrap items-center gap-4 font-mono tabular-nums">
+      <div className="px-5 py-3 bg-slate-50/70 dark:bg-[#070B12] border-b border-slate-200 dark:border-[#1E293B] flex flex-wrap items-center justify-between gap-3 text-[13px]">
+        <div className="flex flex-wrap items-center gap-5 font-mono tabular-nums">
           <span className="inline-flex items-center gap-1.5 text-emerald-600 dark:text-[#10B981] font-semibold">
-            <TrendingUp className="w-3.5 h-3.5" />
+            <TrendingUp className="w-4 h-4" />
             <span>{summary.gainers} Advancing</span>
           </span>
           <span className="inline-flex items-center gap-1.5 text-rose-600 dark:text-[#EF4444] font-semibold">
-            <TrendingDown className="w-3.5 h-3.5" />
+            <TrendingDown className="w-4 h-4" />
             <span>{summary.losers} Declining</span>
           </span>
           {summary.best && (
             <span className="text-slate-600 dark:text-slate-300 hidden sm:inline">
               Leader:{' '}
               <strong className="text-emerald-600 dark:text-[#10B981]">
-                {summary.best.coin.symbol.toUpperCase()} {formatPercent(summary.best.pct)}
+                {summary.best.item.symbol} {formatPercent(summary.best.pct)}
               </strong>
             </span>
           )}
@@ -376,26 +508,26 @@ export const CryptoHeatmap: React.FC<CryptoHeatmapProps> = ({
             <span className="text-slate-600 dark:text-slate-300 hidden md:inline">
               Laggard:{' '}
               <strong className="text-rose-600 dark:text-[#EF4444]">
-                {summary.worst.coin.symbol.toUpperCase()} {formatPercent(summary.worst.pct)}
+                {summary.worst.item.symbol} {formatPercent(summary.worst.pct)}
               </strong>
             </span>
           )}
         </div>
 
-        <div className="flex items-center gap-1.5 text-[10px] font-mono text-slate-500 dark:text-slate-400">
-          <span className="px-1.5 py-0.5 rounded bg-rose-600 text-white">&le;-7%</span>
-          <span className="px-1.5 py-0.5 rounded bg-rose-500/85 text-white">-2.5%</span>
-          <span className="px-1.5 py-0.5 rounded bg-rose-100 dark:bg-rose-950 text-rose-900 dark:text-rose-200">-0.1%</span>
-          <span className="px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-900 dark:text-emerald-200">+0.1%</span>
-          <span className="px-1.5 py-0.5 rounded bg-emerald-500/85 text-white">+2.5%</span>
-          <span className="px-1.5 py-0.5 rounded bg-emerald-600 text-white">&ge;+7%</span>
+        <div className="flex items-center gap-1.5 text-xs font-mono text-slate-500 dark:text-slate-400">
+          <span className="px-2 py-0.5 rounded bg-rose-600 text-white">&le;-7%</span>
+          <span className="px-2 py-0.5 rounded bg-rose-500/85 text-white">-2.5%</span>
+          <span className="px-2 py-0.5 rounded bg-rose-100 dark:bg-rose-950 text-rose-900 dark:text-rose-200">-0.1%</span>
+          <span className="px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-900 dark:text-emerald-200">+0.1%</span>
+          <span className="px-2 py-0.5 rounded bg-emerald-500/85 text-white">+2.5%</span>
+          <span className="px-2 py-0.5 rounded bg-emerald-600 text-white">&ge;+7%</span>
         </div>
       </div>
 
       {/* Heatmap Canvas */}
-      <div className="p-3 md:p-4 space-y-1.5 bg-slate-100/60 dark:bg-[#070B12]/70">
+      <div className="p-3.5 md:p-4 space-y-2 bg-slate-100/60 dark:bg-[#070B12]/70">
         {rows.length === 0 ? (
-          <div className="py-12 text-center text-xs text-slate-500 dark:text-slate-400">
+          <div className="py-12 text-center text-sm text-slate-500 dark:text-slate-400">
             No assets matched your heatmap filter criteria.
           </div>
         ) : (
@@ -404,60 +536,66 @@ export const CryptoHeatmap: React.FC<CryptoHeatmapProps> = ({
             return (
               <div
                 key={`heatmap-row-${rowIdx}`}
-                className={`flex flex-wrap sm:flex-nowrap gap-1.5 ${row.heightClass}`}
+                className={`flex flex-wrap sm:flex-nowrap gap-2 ${row.heightClass}`}
               >
-                {row.items.map(({ coin, weight, pct }) => {
-                  const sharePct = Math.max(8, (weight / totalRowWeight) * 100);
+                {row.items.map(({ item, weight, pct }) => {
+                  const sharePct = Math.max(10, (weight / totalRowWeight) * 100);
                   const palette = getTileColors(pct);
-                  const isSelected = selectedCoin?.id === coin.id;
+                  const isSelected = selectedItem?.id === item.id;
                   const isLarge = rowIdx <= 1 && sharePct >= 18;
                   return (
                     <button
-                      key={coin.id}
+                      key={item.id}
                       type="button"
-                      onClick={() => setSelectedCoinId(coin.id)}
-                      style={{ flexGrow: weight, flexBasis: `${Math.min(48, Math.max(11, sharePct)).toFixed(1)}%` }}
-                      title={`${coin.name} (${coin.symbol.toUpperCase()}): ${formatUsd(coin.current_price)} · ${formatPercent(pct)} · MCap ${formatUsd(coin.market_cap, true)}`}
-                      className={`p-2.5 rounded-lg border text-left transition-all flex flex-col justify-between min-w-[84px] overflow-hidden cursor-pointer ${palette.bgClass} ${palette.borderClass} ${
-                        isSelected ? 'ring-2 ring-[#0052FF] dark:ring-[#38BDF8] ring-offset-1 dark:ring-offset-[#070B12]' : ''
+                      onClick={() => setSelectedId(item.id)}
+                      style={{
+                        flexGrow: weight,
+                        flexBasis: `${Math.min(48, Math.max(12, sharePct)).toFixed(1)}%`,
+                      }}
+                      title={`${item.name} (${item.symbol}): ${formatUsd(item.price)} · ${formatPercent(pct)} · MCap ${formatUsd(item.mcap, true)}`}
+                      className={`p-3 rounded-lg border text-left transition-all flex flex-col justify-between min-w-[96px] overflow-hidden cursor-pointer ${palette.bgClass} ${palette.borderClass} ${
+                        isSelected
+                          ? 'ring-2 ring-[#0052FF] dark:ring-[#38BDF8] ring-offset-1 dark:ring-offset-[#070B12]'
+                          : ''
                       }`}
                     >
-                      <div className="flex items-start justify-between gap-1.5 w-full">
+                      <div className="flex items-start justify-between gap-2 w-full">
                         <div className="flex items-center gap-1.5 min-w-0">
-                          {coin.image && (isLarge || rowIdx === 0) && (
+                          {item.image && (isLarge || rowIdx === 0) && (
                             <img
-                              src={coin.image}
-                              alt={coin.symbol}
+                              src={item.image}
+                              alt={item.symbol}
                               referrerPolicy="no-referrer"
-                              className="w-4 h-4 rounded-full shrink-0 bg-white/80"
+                              className="w-5 h-5 rounded-full shrink-0 bg-white/90"
                             />
                           )}
                           <span
                             className={`font-bold font-mono uppercase truncate ${
-                              isLarge ? 'text-sm md:text-base' : 'text-xs'
+                              isLarge ? 'text-base md:text-lg' : 'text-sm'
                             } ${palette.textClass}`}
                           >
-                            {coin.symbol}
+                            {item.symbol}
                           </span>
                         </div>
-                        <span className={`text-[10px] font-mono opacity-75 shrink-0 ${palette.subTextClass}`}>
-                          #{coin.market_cap_rank || '—'}
+                        <span className={`text-xs font-mono opacity-85 shrink-0 ${palette.subTextClass}`}>
+                          {item.rank ? `#${item.rank}` : item.kind === 'stock' ? 'RWA' : '—'}
                         </span>
                       </div>
 
-                      <div className="mt-1 space-y-0.5">
+                      <div className="mt-1.5 space-y-0.5">
                         <div
                           className={`font-mono tabular-nums font-bold ${
-                            isLarge ? 'text-sm md:text-base' : 'text-xs'
+                            isLarge ? 'text-base md:text-lg' : 'text-sm'
                           } ${palette.textClass}`}
                         >
                           {formatPercent(pct)}
                         </div>
-                        {(isLarge || !compactPreview) && (
-                          <div className={`text-[10px] font-mono tabular-nums truncate ${palette.subTextClass}`}>
-                            {formatUsd(coin.current_price)} · {sizeMetric === 'mcap' ? formatUsd(coin.market_cap, true) : formatUsd(coin.total_volume, true)}
-                          </div>
-                        )}
+                        <div className={`text-xs font-mono tabular-nums truncate ${palette.subTextClass}`}>
+                          {formatUsd(item.price)} ·{' '}
+                          {sizeMetric === 'mcap'
+                            ? formatUsd(item.mcap || item.volume, true)
+                            : formatUsd(item.volume, true)}
+                        </div>
                       </div>
                     </button>
                   );
@@ -468,123 +606,140 @@ export const CryptoHeatmap: React.FC<CryptoHeatmapProps> = ({
         )}
       </div>
 
-      {/* Selected Asset Inspector Strip */}
-      {selectedCoin && (
-        <div className="p-4 border-t border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#0F1623] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      {/* Selected Asset Inspector Strip + Direct Buy Actions */}
+      {selectedItem && (
+        <div className="p-5 border-t border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#0F1623] flex flex-col xl:flex-row xl:items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-4">
-            <div className="flex items-center gap-2.5">
-              {selectedCoin.image && (
+            <div className="flex items-center gap-3">
+              {selectedItem.image && (
                 <img
-                  src={selectedCoin.image}
-                  alt={selectedCoin.name}
+                  src={selectedItem.image}
+                  alt={selectedItem.name}
                   referrerPolicy="no-referrer"
-                  className="w-8 h-8 rounded-full bg-slate-100 dark:bg-[#1E293B]"
+                  className="w-10 h-10 rounded-full bg-slate-100 dark:bg-[#1E293B]"
                 />
               )}
               <div>
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-bold text-slate-900 dark:text-white">
-                    {selectedCoin.name}
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-base font-bold text-slate-900 dark:text-white">
+                    {selectedItem.name}
                   </span>
                   <span className="text-xs font-mono uppercase text-slate-500 dark:text-slate-400">
-                    {selectedCoin.symbol} · #{selectedCoin.market_cap_rank || '—'}
+                    {selectedItem.symbol} · {selectedItem.subtitle}
                   </span>
                 </div>
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-mono tabular-nums mt-0.5">
-                  <span className="text-slate-900 dark:text-white font-semibold">
-                    {formatUsd(selectedCoin.current_price)}
+                <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[13px] font-mono tabular-nums mt-1">
+                  <span className="text-slate-900 dark:text-white font-bold">
+                    {formatUsd(selectedItem.price)}
                   </span>
                   <span
                     className={
-                      (selectedCoin.price_change_percentage_24h ?? 0) >= 0
+                      selectedItem.pct24h >= 0
+                        ? 'text-emerald-600 dark:text-[#10B981] font-semibold'
+                        : 'text-rose-600 dark:text-[#EF4444] font-semibold'
+                    }
+                  >
+                    24h: {formatPercent(selectedItem.pct24h)}
+                  </span>
+                  <span
+                    className={
+                      selectedItem.pct7d >= 0
                         ? 'text-emerald-600 dark:text-[#10B981]'
                         : 'text-rose-600 dark:text-[#EF4444]'
                     }
                   >
-                    24h: {formatPercent(selectedCoin.price_change_percentage_24h ?? 0)}
-                  </span>
-                  <span
-                    className={
-                      selected7dPct >= 0
-                        ? 'text-emerald-600 dark:text-[#10B981]'
-                        : 'text-rose-600 dark:text-[#EF4444]'
-                    }
-                  >
-                    7d: {formatPercent(selected7dPct)}
+                    7d: {formatPercent(selectedItem.pct7d)}
                   </span>
                   <span className="text-slate-600 dark:text-slate-300">
-                    MCap: {formatUsd(selectedCoin.market_cap, true)}
+                    MCap: {selectedItem.mcap > 0 ? formatUsd(selectedItem.mcap, true) : '—'}
                   </span>
                   <span className="text-slate-600 dark:text-slate-300">
-                    24h Vol: {formatUsd(selectedCoin.total_volume, true)}
+                    24h Vol: {formatUsd(selectedItem.volume, true)}
                   </span>
                 </div>
               </div>
             </div>
 
-            {selectedCoin.sparkline_in_7d?.price && selectedCoin.sparkline_in_7d.price.length > 2 && (
+            {selectedItem.sparkline.length > 2 && (
               <div className="hidden sm:block">
                 <SparklineSvg
-                  prices={selectedCoin.sparkline_in_7d.price}
-                  positive={selected7dPct >= 0}
+                  prices={selectedItem.sparkline}
+                  positive={selectedItem.pct7d >= 0}
                 />
               </div>
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            {onOpenBinanceTerminal && (
-              <button
-                type="button"
-                onClick={() => onOpenBinanceTerminal(`${selectedCoin.symbol.toUpperCase()}USDT`)}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#0052FF]/10 hover:bg-[#0052FF] text-[#0052FF] dark:text-[#38BDF8] hover:text-white border border-[#0052FF]/30 text-xs font-semibold transition-colors whitespace-nowrap"
-              >
-                <CandlestickChart className="w-3.5 h-3.5" />
-                <span>Binance</span>
-              </button>
-            )}
-            {onOpenVenueTerminal && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => onOpenVenueTerminal('coinbase', selectedCoin.symbol.toUpperCase())}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap"
-                >
-                  <Flame className="w-3 h-3 text-[#0052FF]" />
-                  <span>Coinbase</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onOpenVenueTerminal('kraken', selectedCoin.symbol.toUpperCase())}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap"
-                >
-                  <span>Kraken</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onOpenVenueTerminal('bybit', selectedCoin.symbol.toUpperCase())}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap"
-                >
-                  <span>Bybit</span>
-                </button>
-              </>
-            )}
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Direct Exchange Buy Options (Coinbase, Binance, Robinhood, Kraken) */}
             <a
-              href={sanitizeExternalUrl(`https://www.coingecko.com/en/coins/${encodeURIComponent(selectedCoin.id)}`)}
+              href={sanitizeExternalUrl(selectedItem.coinbaseBuyUrl)}
               target="_blank"
               rel="noopener noreferrer"
-              onClick={(e) =>
-                openExternalUrl(
-                  e,
-                  `https://www.coingecko.com/en/coins/${encodeURIComponent(selectedCoin.id)}`
-                )
-              }
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-medium text-[#0052FF] dark:text-[#38BDF8] whitespace-nowrap"
+              onClick={(e) => openExternalUrl(e, selectedItem.coinbaseBuyUrl)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0052FF] hover:bg-blue-600 text-xs font-semibold text-white transition-colors whitespace-nowrap"
             >
-              <span>CoinGecko</span>
+              <ShoppingBag className="w-3.5 h-3.5" />
+              <span>Buy on Coinbase</span>
               <ExternalLink className="w-3 h-3" />
-              <ArrowUpRight className="w-3 h-3 hidden" />
             </a>
+
+            <a
+              href={sanitizeExternalUrl(selectedItem.binanceBuyUrl)}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => openExternalUrl(e, selectedItem.binanceBuyUrl)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-900 dark:bg-[#F59E0B] hover:opacity-90 text-xs font-semibold text-white dark:text-slate-950 transition-opacity whitespace-nowrap"
+            >
+              <span>Buy on Binance</span>
+              <ExternalLink className="w-3 h-3" />
+            </a>
+
+            {selectedItem.robinhoodBuyUrl && (
+              <a
+                href={sanitizeExternalUrl(selectedItem.robinhoodBuyUrl)}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(e) => openExternalUrl(e, selectedItem.robinhoodBuyUrl!)}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white transition-colors whitespace-nowrap"
+              >
+                <span>Buy on Robinhood</span>
+                <ExternalLink className="w-3 h-3" />
+              </a>
+            )}
+
+            <a
+              href={sanitizeExternalUrl(selectedItem.krakenBuyUrl)}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => openExternalUrl(e, selectedItem.krakenBuyUrl)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap"
+            >
+              <span>Kraken</span>
+              <ExternalLink className="w-3 h-3" />
+            </a>
+
+            {selectedItem.kind === 'crypto' && onOpenBinanceTerminal && (
+              <button
+                type="button"
+                onClick={() => onOpenBinanceTerminal(`${selectedItem.symbol}USDT`)}
+                className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-[#0052FF]/10 hover:bg-[#0052FF] text-[#0052FF] dark:text-[#38BDF8] hover:text-white border border-[#0052FF]/30 text-xs font-semibold transition-colors whitespace-nowrap"
+              >
+                <CandlestickChart className="w-3.5 h-3.5" />
+                <span>Binance Depth</span>
+              </button>
+            )}
+
+            {selectedItem.kind === 'crypto' && onOpenVenueTerminal && (
+              <button
+                type="button"
+                onClick={() => onOpenVenueTerminal('coinbase', selectedItem.symbol)}
+                className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap"
+              >
+                <Flame className="w-3.5 h-3.5 text-[#0052FF]" />
+                <span>Chart</span>
+              </button>
+            )}
           </div>
         </div>
       )}

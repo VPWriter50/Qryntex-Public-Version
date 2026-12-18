@@ -84,17 +84,17 @@ export const DataProvenanceBadge: React.FC<DataProvenanceBadgeProps> = ({
     <span
       title={tooltip}
       className={`inline-flex items-center gap-1.5 rounded-md border font-medium whitespace-nowrap ${
-        compact ? 'px-1.5 py-0.5 text-[10px]' : 'px-2 py-0.5 text-[11px]'
+        compact ? 'px-2 py-0.5 text-xs' : 'px-2.5 py-1 text-xs'
       } ${entry.classes}`}
     >
-      <Icon className={compact ? 'w-2.5 h-2.5 shrink-0' : 'w-3 h-3 shrink-0'} />
+      <Icon className="w-3 h-3 shrink-0" />
       <span>{entry.label}</span>
       {!compact && effectiveSource && (
-        <span className="opacity-80 hidden sm:inline">· {effectiveSource}</span>
+        <span className="opacity-85 hidden sm:inline">· {effectiveSource}</span>
       )}
       {!compact && (observedRaw || fetchedRaw) && (
-        <span className="opacity-75 font-mono text-[10px] inline-flex items-center gap-1">
-          <Database className="w-2.5 h-2.5 opacity-70" />
+        <span className="opacity-80 font-mono text-xs inline-flex items-center gap-1">
+          <Database className="w-3 h-3 opacity-70" />
           <span>Obs {observedLabel}</span>
           {fetchedRaw && fetchedLabel !== observedLabel && (
             <span>/ Fetch {fetchedLabel}</span>

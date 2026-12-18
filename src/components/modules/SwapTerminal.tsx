@@ -23,10 +23,12 @@ import type {
 } from '../../types';
 import {
   fetchDexAggregatorsOverview,
+  fetchDexProtocolSuite,
   fetchLifiLiveRoutingSummary,
   getModuleProvenance,
+  type DexProtocolSuiteData,
 } from '../../services/api';
-import { formatPercent, formatUsd } from '../../utils/format';
+import { formatCompactNumber, formatPercent, formatUsd } from '../../utils/format';
 import { openExternalUrl, sanitizeExternalUrl } from '../../utils/links';
 import { DataProvenanceBadge } from '../DataProvenanceBadge';
 import { EvidenceBadge } from '../EvidenceBadge';
@@ -75,20 +77,24 @@ export const SwapTerminal: React.FC<SwapTerminalProps> = ({
   const [aggregators, setAggregators] = useState<DexAggregatorOverviewItem[]>([]);
   const [aggTotal24h, setAggTotal24h] = useState(0);
   const [lifiSummary, setLifiSummary] = useState<LifiRoutingSummary | null>(null);
+  const [dexSuite, setDexSuite] = useState<DexProtocolSuiteData | null>(null);
+  const [dexSuiteTab, setDexSuiteTab] = useState<'uniswap' | 'jupiter' | 'pancakeswap'>('uniswap');
   const [liveSyncing, setLiveSyncing] = useState(false);
 
   const loadRoutingTelemetry = useCallback(async () => {
     setLiveSyncing(true);
     try {
-      const [aggRes, lifiRes] = await Promise.all([
+      const [aggRes, lifiRes, suiteRes] = await Promise.all([
         fetchDexAggregatorsOverview().catch(() => ({ data: [], total24h: 0, isLive: false })),
         fetchLifiLiveRoutingSummary().catch(() => null),
+        fetchDexProtocolSuite().catch(() => null),
       ]);
       if (aggRes.data.length > 0) {
         setAggregators(aggRes.data);
         setAggTotal24h(aggRes.total24h);
       }
       if (lifiRes) setLifiSummary(lifiRes);
+      if (suiteRes) setDexSuite(suiteRes);
     } finally {
       setLiveSyncing(false);
     }
@@ -196,13 +202,21 @@ export const SwapTerminal: React.FC<SwapTerminalProps> = ({
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-xl font-semibold text-slate-900 dark:text-white tracking-tight">
+            <h2 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
               Verified Swap &amp; Bridge Routers Directory
             </h2>
             <DataProvenanceBadge
               provenance={getModuleProvenance(
-                ['src-defillama-aggregators', 'src-lifi-routing'],
-                aggregators.length > 0 ? 'DefiLlama & LI.FI Live' : 'Curated Verified Registry'
+                [
+                  'src-defillama-aggregators',
+                  'src-lifi-routing',
+                  'src-uniswap-protocol',
+                  'src-jupiter-solana',
+                  'src-pancakeswap-bsc',
+                ],
+                aggregators.length > 0 || dexSuite?.isLive
+                  ? 'Uniswap · Jupiter · PancakeSwap · DefiLlama · LI.FI'
+                  : 'Curated Verified Registry'
               )}
               compact
             />
@@ -260,7 +274,7 @@ export const SwapTerminal: React.FC<SwapTerminalProps> = ({
                 <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
                   Live DEX Aggregator 24h Volume &amp; Cross-Chain Routing Mesh
                 </h3>
-                <span className="text-[11px] font-mono text-teal-600 dark:text-[#14B8A6]">
+                <span className="text-xs font-mono text-teal-600 dark:text-[#14B8A6]">
                   Live · DefiLlama + LI.FI
                 </span>
               </div>
@@ -299,7 +313,7 @@ export const SwapTerminal: React.FC<SwapTerminalProps> = ({
                     <th className="py-2.5 px-4 text-right">Source</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200 dark:divide-[#1E293B] text-xs">
+                <tbody className="divide-y divide-slate-200 dark:divide-[#1E293B] text-[13px]">
                   {aggregators.slice(0, 8).map((agg, idx) => {
                     const chg = agg.change_1d ?? 0;
                     const aggUrl = sanitizeExternalUrl(
@@ -307,11 +321,11 @@ export const SwapTerminal: React.FC<SwapTerminalProps> = ({
                     );
                     return (
                       <tr key={agg.name} className="hover:bg-slate-50 dark:hover:bg-[#1E293B]/40 h-11">
-                        <td className="py-2 px-4 font-mono text-slate-500">#{idx + 1}</td>
-                        <td className="py-2 px-4 font-semibold text-slate-900 dark:text-white">
+                        <td className="py-3 px-4 font-mono text-slate-500">#{idx + 1}</td>
+                        <td className="py-3 px-4 font-semibold text-slate-900 dark:text-white">
                           {agg.displayName || agg.name}
                         </td>
-                        <td className="py-2 px-4 text-right font-mono tabular-nums font-bold text-slate-900 dark:text-white">
+                        <td className="py-3 px-4 text-right font-mono tabular-nums font-bold text-slate-900 dark:text-white">
                           {formatUsd(agg.total24h, true)}
                         </td>
                         <td
@@ -325,11 +339,11 @@ export const SwapTerminal: React.FC<SwapTerminalProps> = ({
                         >
                           {agg.change_1d !== null ? formatPercent(chg) : '—'}
                         </td>
-                        <td className="py-2 px-4 text-slate-500 dark:text-slate-400 hidden sm:table-cell max-w-[220px] truncate">
+                        <td className="py-3 px-4 text-slate-500 dark:text-slate-400 hidden sm:table-cell max-w-[220px] truncate">
                           {agg.chains.slice(0, 4).join(' · ')}
                           {agg.chains.length > 4 ? ` +${agg.chains.length - 4}` : ''}
                         </td>
-                        <td className="py-2 px-4 text-right">
+                        <td className="py-3 px-4 text-right">
                           <a
                             href={aggUrl}
                             target="_blank"
@@ -344,6 +358,337 @@ export const SwapTerminal: React.FC<SwapTerminalProps> = ({
                       </tr>
                     );
                   })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* Live Uniswap, Jupiter & PancakeSwap Venue Telemetry */}
+      {dexSuite && (
+        <section className="rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] overflow-hidden shadow-sm dark:shadow-none">
+          <div className="p-4 border-b border-slate-200 dark:border-[#1E293B] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Compass className="w-4 h-4 text-[#0052FF] dark:text-[#38BDF8]" />
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                  Uniswap · Jupiter · PancakeSwap Protocol Intelligence
+                </h3>
+                <span className="text-xs font-mono text-teal-600 dark:text-[#14B8A6]">
+                  Live · DefiLlama DEXs · GeckoTerminal · Jupiter v2 API
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                24h/7d venue volumes and live top liquidity pools or verified organic tokens across Ethereum, Solana, and BNB Chain.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1 p-1 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
+              <button
+                type="button"
+                onClick={() => setDexSuiteTab('uniswap')}
+                className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
+                  dexSuiteTab === 'uniswap'
+                    ? 'bg-[#0052FF] text-white'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                }`}
+              >
+                Uniswap ETH V3 ({dexSuite.uniswapPools.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setDexSuiteTab('jupiter')}
+                className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
+                  dexSuiteTab === 'jupiter'
+                    ? 'bg-[#0052FF] text-white'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                }`}
+              >
+                Jupiter Solana ({dexSuite.jupiterTopTokens.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setDexSuiteTab('pancakeswap')}
+                className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
+                  dexSuiteTab === 'pancakeswap'
+                    ? 'bg-[#0052FF] text-white'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                }`}
+              >
+                PancakeSwap BSC ({dexSuite.pancakePools.length})
+              </button>
+            </div>
+          </div>
+
+          {/* Protocol Summary Strip */}
+          <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-slate-200 dark:divide-[#1E293B] border-b border-slate-200 dark:border-[#1E293B]">
+            {dexSuite.summaries.map((s) => {
+              const safeAppUrl = sanitizeExternalUrl(s.officialAppUrl);
+              const safeLlamaUrl = sanitizeExternalUrl(s.defillamaUrl);
+              const isSelected = dexSuiteTab === s.id;
+              return (
+                <div
+                  key={s.id}
+                  className={`p-4 flex flex-col justify-between gap-2.5 transition-colors ${
+                    isSelected ? 'bg-slate-50/80 dark:bg-[#070B12]/70' : ''
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="text-sm font-bold text-slate-900 dark:text-white">{s.name}</div>
+                      <div className="text-xs text-slate-500 dark:text-slate-400">{s.primaryChains}</div>
+                    </div>
+                    {s.change1dPct !== null && (
+                      <span
+                        className={`text-xs font-mono font-semibold tabular-nums ${
+                          s.change1dPct >= 0
+                            ? 'text-teal-600 dark:text-[#14B8A6]'
+                            : 'text-rose-600 dark:text-[#EF4444]'
+                        }`}
+                      >
+                        {formatPercent(s.change1dPct)}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 font-mono tabular-nums text-xs">
+                    <div>
+                      <div className="text-xs font-sans text-slate-500 dark:text-slate-400">24h Volume</div>
+                      <div className="font-bold text-slate-900 dark:text-white">
+                        {s.volume24hUsd > 0 ? formatUsd(s.volume24hUsd, true) : 'Unavailable'}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-xs font-sans text-slate-500 dark:text-slate-400">7d Volume</div>
+                      <div className="font-semibold text-slate-700 dark:text-slate-200">
+                        {s.volume7dUsd > 0 ? formatUsd(s.volume7dUsd, true) : 'Unavailable'}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 text-xs pt-1">
+                    <a
+                      href={safeAppUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => openExternalUrl(e, safeAppUrl)}
+                      className="inline-flex items-center gap-1 font-semibold text-[#0052FF] dark:text-[#38BDF8] hover:underline"
+                    >
+                      <span>Open {s.name.split(' ')[0]}</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                    <a
+                      href={safeLlamaUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => openExternalUrl(e, safeLlamaUrl)}
+                      className="inline-flex items-center gap-1 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                    >
+                      <span>DefiLlama</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Venue Detail Table */}
+          {dexSuiteTab === 'uniswap' && (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-slate-200 dark:border-[#1E293B] text-xs font-medium text-slate-500 dark:text-slate-400 bg-slate-50/70 dark:bg-transparent">
+                    <th className="py-2.5 px-4">Uniswap V3 Pool (Ethereum)</th>
+                    <th className="py-2.5 px-4 text-right">Base Price</th>
+                    <th className="py-2.5 px-4 text-right">24h %</th>
+                    <th className="py-2.5 px-4 text-right">24h Volume</th>
+                    <th className="py-2.5 px-4 text-right hidden sm:table-cell">Reserve Liquidity</th>
+                    <th className="py-2.5 px-4 text-right">Pool Source</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200 dark:divide-[#1E293B] text-[13px]">
+                  {dexSuite.uniswapPools.map((pool) => {
+                    const safeUrl = sanitizeExternalUrl(pool.externalUrl);
+                    const isUp = pool.priceChange24hPct >= 0;
+                    return (
+                      <tr key={pool.id} className="hover:bg-slate-50 dark:hover:bg-[#1E293B]/40 h-11">
+                        <td className="py-3 px-4 font-semibold text-slate-900 dark:text-white">{pool.name}</td>
+                        <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-900 dark:text-white">
+                          {formatUsd(pool.basePriceUsd)}
+                        </td>
+                        <td
+                          className={`py-2 px-4 text-right font-mono tabular-nums font-semibold ${
+                            isUp ? 'text-teal-600 dark:text-[#14B8A6]' : 'text-rose-600 dark:text-[#EF4444]'
+                          }`}
+                        >
+                          {formatPercent(pool.priceChange24hPct)}
+                        </td>
+                        <td className="py-3 px-4 text-right font-mono tabular-nums font-bold text-slate-900 dark:text-white">
+                          {formatUsd(pool.volume24hUsd, true)}
+                        </td>
+                        <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-600 dark:text-slate-300 hidden sm:table-cell">
+                          {formatUsd(pool.liquidityUsd, true)}
+                        </td>
+                        <td className="py-3 px-4 text-right">
+                          <a
+                            href={safeUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) => openExternalUrl(e, safeUrl)}
+                            className="inline-flex items-center gap-1 text-[#0052FF] dark:text-[#38BDF8] hover:underline font-medium"
+                          >
+                            <span>Verify Pool</span>
+                            <ExternalLink className="w-3 h-3" />
+                          </a>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {dexSuite.uniswapPools.length === 0 && (
+                    <tr>
+                      <td colSpan={6} className="py-6 text-center text-slate-500 dark:text-slate-400">
+                        Live Uniswap ETH V3 pool list unavailable right now. Click Sync Routing to retry.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {dexSuiteTab === 'jupiter' && (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-slate-200 dark:border-[#1E293B] text-xs font-medium text-slate-500 dark:text-slate-400 bg-slate-50/70 dark:bg-transparent">
+                    <th className="py-2.5 px-4">Solana Token (Jupiter Verified 24h)</th>
+                    <th className="py-2.5 px-4 text-right">Organic Score</th>
+                    <th className="py-2.5 px-4 text-right">Holders</th>
+                    <th className="py-2.5 px-4 text-right">Market Cap</th>
+                    <th className="py-2.5 px-4 text-right hidden sm:table-cell">FDV</th>
+                    <th className="py-2.5 px-4 text-right">Jupiter Page</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200 dark:divide-[#1E293B] text-[13px]">
+                  {dexSuite.jupiterTopTokens.map((tok) => {
+                    const safeUrl = sanitizeExternalUrl(tok.jupiterUrl);
+                    return (
+                      <tr key={tok.id} className="hover:bg-slate-50 dark:hover:bg-[#1E293B]/40 h-11">
+                        <td className="py-3 px-4">
+                          <div className="flex items-center gap-2">
+                            {tok.icon && (
+                              <img
+                                src={tok.icon}
+                                alt={tok.symbol}
+                                referrerPolicy="no-referrer"
+                                className="w-5 h-5 rounded-full bg-slate-100 dark:bg-[#1E293B] object-cover"
+                              />
+                            )}
+                            <div>
+                              <span className="font-semibold text-slate-900 dark:text-white">{tok.name}</span>
+                              <span className="ml-1.5 font-mono text-slate-400">{tok.symbol}</span>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold text-teal-600 dark:text-[#14B8A6]">
+                          {tok.organicScore.toFixed(1)}
+                        </td>
+                        <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-700 dark:text-slate-300">
+                          {formatCompactNumber(tok.holderCount)}
+                        </td>
+                        <td className="py-3 px-4 text-right font-mono tabular-nums font-bold text-slate-900 dark:text-white">
+                          {tok.mcapUsd > 0 ? formatUsd(tok.mcapUsd, true) : '—'}
+                        </td>
+                        <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-600 dark:text-slate-300 hidden sm:table-cell">
+                          {tok.fdvUsd > 0 ? formatUsd(tok.fdvUsd, true) : '—'}
+                        </td>
+                        <td className="py-3 px-4 text-right">
+                          <a
+                            href={safeUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) => openExternalUrl(e, safeUrl)}
+                            className="inline-flex items-center gap-1 text-[#0052FF] dark:text-[#38BDF8] hover:underline font-medium"
+                          >
+                            <span>Open jup.ag</span>
+                            <ExternalLink className="w-3 h-3" />
+                          </a>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {dexSuite.jupiterTopTokens.length === 0 && (
+                    <tr>
+                      <td colSpan={6} className="py-6 text-center text-slate-500 dark:text-slate-400">
+                        Live Jupiter Solana token feed unavailable right now. Click Sync Routing to retry.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {dexSuiteTab === 'pancakeswap' && (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-slate-200 dark:border-[#1E293B] text-xs font-medium text-slate-500 dark:text-slate-400 bg-slate-50/70 dark:bg-transparent">
+                    <th className="py-2.5 px-4">PancakeSwap Pool (BNB Chain)</th>
+                    <th className="py-2.5 px-4 text-right">Base Price</th>
+                    <th className="py-2.5 px-4 text-right">24h %</th>
+                    <th className="py-2.5 px-4 text-right">24h Volume</th>
+                    <th className="py-2.5 px-4 text-right hidden sm:table-cell">Reserve Liquidity</th>
+                    <th className="py-2.5 px-4 text-right">Pool Source</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200 dark:divide-[#1E293B] text-[13px]">
+                  {dexSuite.pancakePools.map((pool) => {
+                    const safeUrl = sanitizeExternalUrl(pool.externalUrl);
+                    const isUp = pool.priceChange24hPct >= 0;
+                    return (
+                      <tr key={pool.id} className="hover:bg-slate-50 dark:hover:bg-[#1E293B]/40 h-11">
+                        <td className="py-3 px-4 font-semibold text-slate-900 dark:text-white">{pool.name}</td>
+                        <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-900 dark:text-white">
+                          {formatUsd(pool.basePriceUsd)}
+                        </td>
+                        <td
+                          className={`py-2 px-4 text-right font-mono tabular-nums font-semibold ${
+                            isUp ? 'text-teal-600 dark:text-[#14B8A6]' : 'text-rose-600 dark:text-[#EF4444]'
+                          }`}
+                        >
+                          {formatPercent(pool.priceChange24hPct)}
+                        </td>
+                        <td className="py-3 px-4 text-right font-mono tabular-nums font-bold text-slate-900 dark:text-white">
+                          {formatUsd(pool.volume24hUsd, true)}
+                        </td>
+                        <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-600 dark:text-slate-300 hidden sm:table-cell">
+                          {formatUsd(pool.liquidityUsd, true)}
+                        </td>
+                        <td className="py-3 px-4 text-right">
+                          <a
+                            href={safeUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) => openExternalUrl(e, safeUrl)}
+                            className="inline-flex items-center gap-1 text-[#0052FF] dark:text-[#38BDF8] hover:underline font-medium"
+                          >
+                            <span>Verify Pool</span>
+                            <ExternalLink className="w-3 h-3" />
+                          </a>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {dexSuite.pancakePools.length === 0 && (
+                    <tr>
+                      <td colSpan={6} className="py-6 text-center text-slate-500 dark:text-slate-400">
+                        Live PancakeSwap BSC pool list unavailable right now. Click Sync Routing to retry.
+                      </td>
+                    </tr>
+                  )}
                 </tbody>
               </table>
             </div>
@@ -411,11 +756,11 @@ export const SwapTerminal: React.FC<SwapTerminalProps> = ({
                   <EvidenceBadge status={router.evidenceStatus} compact />
                 </div>
 
-                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                <p className="text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed leading-relaxed">
                   {router.keyAdvantage}
                 </p>
 
-                <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                <div className="text-xs text-slate-500 dark:text-slate-400">
                   <strong className="text-slate-700 dark:text-slate-200">Security &amp; Audit Tier:</strong>{' '}
                   {router.securityTier}
                 </div>
@@ -424,7 +769,7 @@ export const SwapTerminal: React.FC<SwapTerminalProps> = ({
                   {router.supportedChains.map((c) => (
                     <span
                       key={c}
-                      className="px-2 py-0.5 rounded bg-slate-100 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] text-[10px] text-slate-700 dark:text-slate-300"
+                      className="px-2 py-0.5 rounded bg-slate-100 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] text-xs text-slate-700 dark:text-slate-300"
                     >
                       {c}
                     </span>
@@ -692,7 +1037,7 @@ export const SwapTerminal: React.FC<SwapTerminalProps> = ({
               <HardDrive className="w-4 h-4 text-[#0052FF]" />
               <span>{PARTNER_LINKS.hardwareWallet.name}</span>
             </div>
-            <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+            <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed leading-relaxed">
               {PARTNER_LINKS.hardwareWallet.description}
             </p>
           </div>
@@ -714,7 +1059,7 @@ export const SwapTerminal: React.FC<SwapTerminalProps> = ({
               <CreditCard className="w-4 h-4 text-[#10B981]" />
               <span>{PARTNER_LINKS.fiatOnRamp.name}</span>
             </div>
-            <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+            <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed leading-relaxed">
               {PARTNER_LINKS.fiatOnRamp.description}
             </p>
           </div>
@@ -736,7 +1081,7 @@ export const SwapTerminal: React.FC<SwapTerminalProps> = ({
               <ShieldOff className="w-4 h-4 text-[#F59E0B]" />
               <span>{PARTNER_LINKS.approvalRevoker.name}</span>
             </div>
-            <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+            <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed leading-relaxed">
               {PARTNER_LINKS.approvalRevoker.description}
             </p>
           </div>
@@ -779,7 +1124,7 @@ export const SwapTerminal: React.FC<SwapTerminalProps> = ({
                       </span>
                       <ExternalLink className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                     </div>
-                    <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                    <div className="flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
                       <span className="truncate">{item.subtitle}</span>
                       <span className="font-mono text-[#10B981] shrink-0">{item.metricLabel}</span>
                     </div>

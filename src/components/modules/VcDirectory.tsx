@@ -109,7 +109,7 @@ export const VcDirectory: React.FC<VcDirectoryProps> = ({
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-xl font-semibold text-slate-900 dark:text-white tracking-tight">
+            <h2 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
               Web3 VCs &amp; Institutional Investors Directory
             </h2>
             <DataProvenanceBadge
@@ -231,7 +231,7 @@ export const VcDirectory: React.FC<VcDirectoryProps> = ({
               <h3 className="text-lg font-bold text-slate-900 dark:text-white mt-1">
                 {selectedVc.name}
               </h3>
-              <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
+              <p className="text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed mt-1">
                 {selectedVc.aumOrFocus}
               </p>
             </div>
@@ -246,7 +246,7 @@ export const VcDirectory: React.FC<VcDirectoryProps> = ({
           </div>
 
           {selectedVc.description && (
-            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+            <p className="text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed leading-relaxed">
               {selectedVc.description}
             </p>
           )}
@@ -346,7 +346,7 @@ export const VcDirectory: React.FC<VcDirectoryProps> = ({
                       <span className="text-slate-400">·</span>
                       <span className="text-slate-500 dark:text-slate-400">{vc.hqRegion}</span>
                       {vc.isFeatured && (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#F59E0B]">
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#F59E0B]">
                           <Star className="w-3 h-3 fill-[#F59E0B]" />
                           Featured
                         </span>
@@ -373,7 +373,7 @@ export const VcDirectory: React.FC<VcDirectoryProps> = ({
                         </span>
                       )}
                     </div>
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                    <div className="text-xs text-slate-500 dark:text-slate-400">
                       {liveMatched > 0 ? 'Deals + Live' : 'Deals'}
                     </div>
                   </div>
@@ -384,7 +384,7 @@ export const VcDirectory: React.FC<VcDirectoryProps> = ({
                 </div>
 
                 {vc.description && (
-                  <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed line-clamp-2">
+                  <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed leading-relaxed line-clamp-2">
                     {vc.description}
                   </p>
                 )}

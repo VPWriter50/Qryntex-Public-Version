@@ -80,7 +80,7 @@
       "feedUrl": "https://www.binance.com/bapi/apex/v1/public/apex/cms/article/list/query?type=1&pageNo=1&pageSize=15",
       "siteUrl": "https://www.binance.com/en/support/announcement",
       "enabled": true,
-      "defaultCategory": "Announcements"
+      "defaultCategory": "Market Reports"
     },
     {
       "id": "src-coinbase-blog",
@@ -90,7 +90,17 @@
       "feedUrl": "https://medium.com/feed/the-coinbase-blog",
       "siteUrl": "https://www.coinbase.com/blog",
       "enabled": true,
-      "defaultCategory": "Announcements"
+      "defaultCategory": "Market Reports"
+    },
+    {
+      "id": "src-coinbase-learn",
+      "name": "Coinbase Learn",
+      "sourceCategory": "Exchange",
+      "feedType": "rss",
+      "feedUrl": "https://news.google.com/rss/search?q=site:coinbase.com/learn&hl=en-US&gl=US&ceid=US:en",
+      "siteUrl": "https://www.coinbase.com/learn",
+      "enabled": true,
+      "defaultCategory": "Educational Articles"
     },
     {
       "id": "src-kraken-blog",
@@ -100,7 +110,7 @@
       "feedUrl": "https://blog.kraken.com/feed",
       "siteUrl": "https://blog.kraken.com",
       "enabled": true,
-      "defaultCategory": "Announcements"
+      "defaultCategory": "Market Reports"
     },
     {
       "id": "src-bybit-announcements",
@@ -110,7 +120,7 @@
       "feedUrl": "https://api.bybit.com/v5/announcements/index?locale=en-US&limit=25",
       "siteUrl": "https://announcements.bybit.com",
       "enabled": true,
-      "defaultCategory": "Announcements"
+      "defaultCategory": "Market Reports"
     },
     {
       "id": "src-cryptocom-news",
@@ -120,7 +130,7 @@
       "feedUrl": "https://news.google.com/rss/search?q=site:crypto.com&hl=en-US&gl=US&ceid=US:en",
       "siteUrl": "https://crypto.com/en/company-news",
       "enabled": true,
-      "defaultCategory": "Announcements"
+      "defaultCategory": "Market Reports"
     },
     {
       "id": "src-coindesk",
@@ -130,7 +140,7 @@
       "feedUrl": "https://www.coindesk.com/arc/outboundfeeds/rss/",
       "siteUrl": "https://www.coindesk.com",
       "enabled": true,
-      "defaultCategory": "Latest"
+      "defaultCategory": "Market Reports"
     },
     {
       "id": "src-cointelegraph",
@@ -140,7 +150,7 @@
       "feedUrl": "https://cointelegraph.com/rss",
       "siteUrl": "https://cointelegraph.com",
       "enabled": true,
-      "defaultCategory": "Latest"
+      "defaultCategory": "Market Reports"
     },
     {
       "id": "src-the-block",
@@ -150,7 +160,7 @@
       "feedUrl": "https://www.theblock.co/rss.xml",
       "siteUrl": "https://www.theblock.co",
       "enabled": true,
-      "defaultCategory": "Latest"
+      "defaultCategory": "Market Reports"
     },
     {
       "id": "src-decrypt",
@@ -160,7 +170,7 @@
       "feedUrl": "https://decrypt.co/feed",
       "siteUrl": "https://decrypt.co",
       "enabled": true,
-      "defaultCategory": "Latest"
+      "defaultCategory": "Educational Articles"
     },
     {
       "id": "src-dlnews",
@@ -170,7 +180,7 @@
       "feedUrl": "https://www.dlnews.com/arc/outboundfeeds/rss/",
       "siteUrl": "https://www.dlnews.com",
       "enabled": true,
-      "defaultCategory": "Latest"
+      "defaultCategory": "Research Articles"
     },
     {
       "id": "src-blockworks",
@@ -180,7 +190,7 @@
       "feedUrl": "https://blockworks.co/feed",
       "siteUrl": "https://blockworks.co",
       "enabled": true,
-      "defaultCategory": "Research"
+      "defaultCategory": "Market Reports"
     },
     {
       "id": "src-the-defiant",
@@ -190,7 +200,7 @@
       "feedUrl": "https://thedefiant.io/feed",
       "siteUrl": "https://thedefiant.io",
       "enabled": true,
-      "defaultCategory": "Latest"
+      "defaultCategory": "Research Articles"
     },
     {
       "id": "src-bitcoin-magazine",
@@ -200,7 +210,7 @@
       "feedUrl": "https://bitcoinmagazine.com/feed",
       "siteUrl": "https://bitcoinmagazine.com",
       "enabled": true,
-      "defaultCategory": "Latest"
+      "defaultCategory": "Market Reports"
     },
     {
       "id": "src-messari",
@@ -210,7 +220,7 @@
       "feedUrl": "https://messari.io/rss",
       "siteUrl": "https://messari.io/research",
       "enabled": true,
-      "defaultCategory": "Research"
+      "defaultCategory": "Research Articles"
     },
     {
       "id": "src-glassnode",
@@ -220,7 +230,7 @@
       "feedUrl": "https://insights.glassnode.com/rss/",
       "siteUrl": "https://insights.glassnode.com",
       "enabled": true,
-      "defaultCategory": "Research"
+      "defaultCategory": "Market Reports"
     },
     {
       "id": "src-ethereum-foundation",
@@ -230,7 +240,7 @@
       "feedUrl": "https://blog.ethereum.org/feed.xml",
       "siteUrl": "https://blog.ethereum.org",
       "enabled": true,
-      "defaultCategory": "Announcements"
+      "defaultCategory": "Research Articles"
     },
     {
       "id": "src-qryntex-original",
@@ -240,7 +250,7 @@
       "feedUrl": "local://qryntex-research-desk",
       "siteUrl": "https://x.com/QryntexHQ",
       "enabled": true,
-      "defaultCategory": "Education"
+      "defaultCategory": "Educational Articles"
     }
   ]
 }

@@ -319,7 +319,7 @@ export const ExchangeSpotTerminal: React.FC<ExchangeSpotTerminalProps> = ({
               )}
             </span>
           </div>
-          <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
+          <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed mt-1">
             {meta.subtitle} · Active Catalog:{' '}
             <strong className="font-mono text-slate-800 dark:text-slate-200">{pairs.length}</strong> pairs ·{' '}
             Updated{' '}
@@ -406,7 +406,7 @@ export const ExchangeSpotTerminal: React.FC<ExchangeSpotTerminalProps> = ({
                 </span>
                 {row.change24hPct !== null && (
                   <span
-                    className={`text-[11px] font-mono font-semibold tabular-nums inline-flex items-center gap-0.5 ${
+                    className={`text-xs font-mono font-semibold tabular-nums inline-flex items-center gap-0.5 ${
                       isUp ? 'text-teal-600 dark:text-[#14B8A6]' : 'text-rose-600 dark:text-[#EF4444]'
                     }`}
                   >
@@ -418,7 +418,7 @@ export const ExchangeSpotTerminal: React.FC<ExchangeSpotTerminalProps> = ({
               <div className="text-base font-bold font-mono tabular-nums text-slate-900 dark:text-white">
                 {formatSpotPrice(row.lastPrice)}
               </div>
-              <div className="text-[10px] font-mono text-slate-500 dark:text-slate-400 tabular-nums">
+              <div className="text-xs font-mono text-slate-500 dark:text-slate-400 tabular-nums">
                 Vol {row.quoteVolume24hUsd ? `$${formatCompactNumber(row.quoteVolume24hUsd)}` : '—'}
               </div>
             </button>
@@ -458,7 +458,7 @@ export const ExchangeSpotTerminal: React.FC<ExchangeSpotTerminalProps> = ({
                   </span>
                 )}
               </div>
-              <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono text-slate-500 dark:text-slate-400 tabular-nums">
+              <div className="flex flex-wrap items-center gap-3 text-xs font-mono text-slate-500 dark:text-slate-400 tabular-nums">
                 <span>H: {formatSpotPrice(detailTicker?.high24h)}</span>
                 <span>L: {formatSpotPrice(detailTicker?.low24h)}</span>
                 <span>
@@ -481,7 +481,7 @@ export const ExchangeSpotTerminal: React.FC<ExchangeSpotTerminalProps> = ({
                     key={iv}
                     type="button"
                     onClick={() => setInterval(iv)}
-                    className={`px-2 py-1 rounded text-[11px] font-mono font-medium transition-colors whitespace-nowrap ${
+                    className={`px-2 py-1 rounded text-xs font-mono font-medium transition-colors whitespace-nowrap ${
                       interval === iv
                         ? 'bg-[#0052FF] text-white'
                         : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -492,7 +492,7 @@ export const ExchangeSpotTerminal: React.FC<ExchangeSpotTerminalProps> = ({
                 ))}
               </div>
 
-              <div className="flex items-center gap-1 text-[11px]">
+              <div className="flex items-center gap-1 text-xs">
                 <button
                   type="button"
                   onClick={() => setShowSma20((v) => !v)}
@@ -556,14 +556,14 @@ export const ExchangeSpotTerminal: React.FC<ExchangeSpotTerminalProps> = ({
                 <Layers className="w-3.5 h-3.5 text-[#0052FF]" />
                 <span>Level-2 Order Book</span>
               </div>
-              <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+              <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
                 Mid {orderBook ? formatSpotPrice(orderBook.midPrice) : '—'}
               </span>
             </div>
 
             {orderBook && (
               <div className="px-3.5 py-2 border-b border-slate-100 dark:border-[#1E293B]">
-                <div className="flex items-center justify-between text-[10px] font-mono mb-1">
+                <div className="flex items-center justify-between text-xs font-mono mb-1">
                   <span className="text-teal-600 dark:text-[#14B8A6]">
                     Bids {depthTotals.bidRatio.toFixed(1)}%
                   </span>
@@ -580,9 +580,9 @@ export const ExchangeSpotTerminal: React.FC<ExchangeSpotTerminalProps> = ({
               </div>
             )}
 
-            <div className="grid grid-cols-2 divide-x divide-slate-200 dark:divide-[#1E293B] text-[11px] font-mono tabular-nums">
+            <div className="grid grid-cols-2 divide-x divide-slate-200 dark:divide-[#1E293B] text-xs font-mono tabular-nums">
               <div className="p-2.5 space-y-1">
-                <div className="flex justify-between text-[10px] text-slate-400 pb-1">
+                <div className="flex justify-between text-xs text-slate-400 pb-1">
                   <span>Bid Price</span>
                   <span>Qty</span>
                 </div>
@@ -594,7 +594,7 @@ export const ExchangeSpotTerminal: React.FC<ExchangeSpotTerminalProps> = ({
                 ))}
               </div>
               <div className="p-2.5 space-y-1">
-                <div className="flex justify-between text-[10px] text-slate-400 pb-1">
+                <div className="flex justify-between text-xs text-slate-400 pb-1">
                   <span>Ask Price</span>
                   <span>Qty</span>
                 </div>
@@ -614,9 +614,9 @@ export const ExchangeSpotTerminal: React.FC<ExchangeSpotTerminalProps> = ({
                 <Activity className="w-3.5 h-3.5 text-[#0052FF]" />
                 <span>Recent Spot Trades</span>
               </div>
-              <span className="text-[10px] font-mono text-slate-500">{recentTrades.length} prints</span>
+              <span className="text-xs font-mono text-slate-500">{recentTrades.length} prints</span>
             </div>
-            <div className="max-h-56 overflow-y-auto divide-y divide-slate-100 dark:divide-[#1E293B]/60 text-[11px] font-mono tabular-nums">
+            <div className="max-h-56 overflow-y-auto divide-y divide-slate-100 dark:divide-[#1E293B]/60 text-xs font-mono tabular-nums">
               {recentTrades.slice(0, 18).map((t) => (
                 <div key={t.id} className="px-3.5 py-1.5 flex items-center justify-between">
                   <span
@@ -668,7 +668,7 @@ export const ExchangeSpotTerminal: React.FC<ExchangeSpotTerminalProps> = ({
                     setQuoteFilter(q);
                     setPage(1);
                   }}
-                  className={`px-2 py-1 rounded text-[11px] font-mono font-medium whitespace-nowrap ${
+                  className={`px-2 py-1 rounded text-xs font-mono font-medium whitespace-nowrap ${
                     quoteFilter === q
                       ? 'bg-[#0052FF] text-white'
                       : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -689,14 +689,14 @@ export const ExchangeSpotTerminal: React.FC<ExchangeSpotTerminalProps> = ({
                   setPage(1);
                 }}
                 placeholder="Search BTC, SOL..."
-                className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] text-xs text-slate-900 dark:text-white focus:outline-none focus:border-[#0052FF]"
+                className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] text-[13px] text-slate-900 dark:text-white focus:outline-none focus:border-[#0052FF]"
               />
             </div>
           </div>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
+          <table className="w-full text-left border-collapse text-[13px]">
             <thead>
               <tr className="border-b border-slate-200 dark:border-[#1E293B] text-slate-500 dark:text-slate-400 bg-slate-50/70 dark:bg-transparent">
                 <th className="py-2.5 px-4">Pair</th>
@@ -757,13 +757,13 @@ export const ExchangeSpotTerminal: React.FC<ExchangeSpotTerminalProps> = ({
                         : 'hover:bg-slate-50 dark:hover:bg-[#1E293B]/40'
                     }`}
                   >
-                    <td className="py-2 px-4 font-mono font-semibold text-slate-900 dark:text-white">
+                    <td className="py-3 px-4 font-mono font-semibold text-slate-900 dark:text-white">
                       {t.displaySymbol}
                     </td>
-                    <td className="py-2 px-4 text-right font-mono tabular-nums font-bold text-slate-900 dark:text-white">
+                    <td className="py-3 px-4 text-right font-mono tabular-nums font-bold text-slate-900 dark:text-white">
                       {formatSpotPrice(t.lastPrice)}
                     </td>
-                    <td className="py-2 px-4 text-right font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                    <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-500 dark:text-slate-400">
                       {t.bidPrice && t.askPrice
                         ? `${formatSpotPrice(t.bidPrice)} / ${formatSpotPrice(t.askPrice)}`
                         : '—'}
@@ -779,10 +779,10 @@ export const ExchangeSpotTerminal: React.FC<ExchangeSpotTerminalProps> = ({
                     >
                       {t.change24hPct !== null ? formatPercent(t.change24hPct) : '—'}
                     </td>
-                    <td className="py-2 px-4 text-right font-mono tabular-nums text-slate-700 dark:text-slate-300">
+                    <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-700 dark:text-slate-300">
                       {t.quoteVolume24hUsd ? `$${formatCompactNumber(t.quoteVolume24hUsd)}` : '—'}
                     </td>
-                    <td className="py-2 px-4 text-right" onClick={(e) => e.stopPropagation()}>
+                    <td className="py-3 px-4 text-right" onClick={(e) => e.stopPropagation()}>
                       <a
                         href={safeTrade}
                         target="_blank"

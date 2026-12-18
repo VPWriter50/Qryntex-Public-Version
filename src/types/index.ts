@@ -31,6 +31,7 @@ export type ModuleId =
   | 'news'
   | 'articles'
   | 'events'
+  | 'points'
   | 'fundraising'
   | 'vcs'
   | 'tools'
@@ -241,6 +242,38 @@ export interface RwaAssetItem {
   evidenceStatus: AnyEvidenceStatus;
   sourceUrl: string;
   lastChecked: string;
+}
+
+export type OnChainStockIssuer =
+  | 'Coinbase'
+  | 'Binance / bStocks'
+  | 'Robinhood'
+  | 'Ondo / xStocks';
+
+export interface OnChainStockItem {
+  id: string;
+  symbol: string;
+  name: string;
+  image: string;
+  underlyingTicker: string;
+  companyName: string;
+  issuerPlatform: OnChainStockIssuer;
+  priceUsd: number;
+  change24hPct: number;
+  marketCapUsd: number;
+  marketCapRank: number | null;
+  volume24hUsd: number;
+  sparkline7d: number[];
+  lastUpdated: string;
+  buyUrls: {
+    coinbase?: string;
+    binance?: string;
+    robinhood?: string;
+    kraken?: string;
+    primary: string;
+    primaryLabel: string;
+  };
+  coingeckoUrl: string;
 }
 
 export interface VcRaiseItem {

@@ -124,7 +124,7 @@ export const PilotFeedbackModal: React.FC<PilotFeedbackModalProps> = ({
                     Feedback Saved to Admin Review Queue
                   </div>
                   <p>
-                    You can also send this formatted feedback directly to the Qryntex team in 1 click via Email or Telegram.
+                    You can also send this formatted feedback directly to the Qryntex team in 1 click via Email or Telegram, or claim <strong>+3 Points</strong> under <strong>Points &amp; Community</strong> once verified.
                   </p>
                 </div>
               </div>

@@ -12,12 +12,49 @@ import type {
   SourceFetchTelemetry,
 } from '../types/articles';
 
-const NEWS_ENGINE_CACHE_KEY = 'qryntex_news_intel_cache_v2';
+const NEWS_ENGINE_CACHE_KEY = 'qryntex_news_intel_cache_v4';
 const CACHE_FRESH_TTL_MS = 5 * 60 * 1000; // 5 minutes fresh cache
 const CACHE_STALE_MAX_MS = 6 * 60 * 60 * 1000; // 6 hours stale fallback limit
 const FETCH_TIMEOUT_MS = 9500;
 
 export const DEFAULT_ARTICLE_SOURCE_REGISTRY: ArticleSourceConfig[] = [
+  // Primary Market Aggregators & Academies (CoinMarketCap, CoinGecko, CryptoRank)
+  {
+    id: 'src-coinmarketcap-articles',
+    name: 'CoinMarketCap Academy',
+    sourceCategory: 'Research',
+    feedType: 'rss',
+    feedUrl:
+      'https://news.google.com/rss/search?q=site:coinmarketcap.com/academy+OR+site:coinmarketcap.com/community/articles&hl=en-US&gl=US&ceid=US:en',
+    siteUrl: 'https://coinmarketcap.com/academy/',
+    enabled: true,
+    defaultCategory: 'Educational Articles',
+    notes: 'Live articles, guides, and deep dives indexed from CoinMarketCap Academy & Community Articles.',
+  },
+  {
+    id: 'src-coingecko-learn',
+    name: 'CoinGecko Learn',
+    sourceCategory: 'Research',
+    feedType: 'rss',
+    feedUrl:
+      'https://news.google.com/rss/search?q=site:coingecko.com/learn&hl=en-US&gl=US&ceid=US:en',
+    siteUrl: 'https://www.coingecko.com/learn',
+    enabled: true,
+    defaultCategory: 'Educational Articles',
+    notes: 'Live CoinGecko Learn tutorials, DeFi methodology guides, and Web3 explainers.',
+  },
+  {
+    id: 'src-cryptorank-articles',
+    name: 'CryptoRank Insights',
+    sourceCategory: 'Research',
+    feedType: 'rss',
+    feedUrl:
+      'https://news.google.com/rss/search?q=site:cryptorank.io/insights+OR+site:cryptorank.io/news&hl=en-US&gl=US&ceid=US:en',
+    siteUrl: 'https://cryptorank.io/insights',
+    enabled: true,
+    defaultCategory: 'Research Articles',
+    notes: 'Live fundraising intelligence, token unlock briefs, and market insights from CryptoRank.',
+  },
   // Official Exchange Portals (Categorized by Native Exchange Taxonomies)
   {
     id: 'src-binance-cms',
@@ -28,7 +65,7 @@ export const DEFAULT_ARTICLE_SOURCE_REGISTRY: ArticleSourceConfig[] = [
       'https://www.binance.com/bapi/apex/v1/public/apex/cms/article/list/query?type=1&pageNo=1&pageSize=15',
     siteUrl: 'https://www.binance.com/en/support/announcement',
     enabled: true,
-    defaultCategory: 'Announcements',
+    defaultCategory: 'Market Reports',
     notes:
       'Official Binance CMS catalogs: New Cryptocurrency Listing, Latest Binance News, Latest Activities, Crypto Airdrop, Delisting, API & Maintenance Updates.',
   },
@@ -40,8 +77,19 @@ export const DEFAULT_ARTICLE_SOURCE_REGISTRY: ArticleSourceConfig[] = [
     feedUrl: 'https://medium.com/feed/the-coinbase-blog',
     siteUrl: 'https://www.coinbase.com/blog',
     enabled: true,
-    defaultCategory: 'Announcements',
+    defaultCategory: 'Market Reports',
     notes: 'Official Coinbase announcements, engineering notes, policy updates, and product launches.',
+  },
+  {
+    id: 'src-coinbase-learn',
+    name: 'Coinbase Learn',
+    sourceCategory: 'Exchange',
+    feedType: 'rss',
+    feedUrl: 'https://news.google.com/rss/search?q=site:coinbase.com/learn&hl=en-US&gl=US&ceid=US:en',
+    siteUrl: 'https://www.coinbase.com/learn',
+    enabled: true,
+    defaultCategory: 'Educational Articles',
+    notes: 'Official Coinbase Learn educational explainers covering crypto fundamentals, wallets, staking, and security.',
   },
   {
     id: 'src-kraken-blog',
@@ -51,7 +99,7 @@ export const DEFAULT_ARTICLE_SOURCE_REGISTRY: ArticleSourceConfig[] = [
     feedUrl: 'https://blog.kraken.com/feed',
     siteUrl: 'https://blog.kraken.com',
     enabled: true,
-    defaultCategory: 'Announcements',
+    defaultCategory: 'Market Reports',
     notes: 'Kraken Pro product launches, listings, security engineering posts, and market notes.',
   },
   {
@@ -62,7 +110,7 @@ export const DEFAULT_ARTICLE_SOURCE_REGISTRY: ArticleSourceConfig[] = [
     feedUrl: 'https://api.bybit.com/v5/announcements/index?locale=en-US&limit=25',
     siteUrl: 'https://announcements.bybit.com',
     enabled: true,
-    defaultCategory: 'Announcements',
+    defaultCategory: 'Market Reports',
     notes:
       'Official Bybit v5 announcement center: New Listings, Latest Bybit News, Latest Activities, and Maintenance Updates.',
   },
@@ -74,7 +122,7 @@ export const DEFAULT_ARTICLE_SOURCE_REGISTRY: ArticleSourceConfig[] = [
     feedUrl: 'https://news.google.com/rss/search?q=site:crypto.com&hl=en-US&gl=US&ceid=US:en',
     siteUrl: 'https://crypto.com/en/company-news',
     enabled: true,
-    defaultCategory: 'Announcements',
+    defaultCategory: 'Market Reports',
     notes: 'Crypto.com exchange, regulatory, and research releases indexed from crypto.com.',
   },
 
@@ -87,7 +135,7 @@ export const DEFAULT_ARTICLE_SOURCE_REGISTRY: ArticleSourceConfig[] = [
     feedUrl: 'https://www.coindesk.com/arc/outboundfeeds/rss/',
     siteUrl: 'https://www.coindesk.com',
     enabled: true,
-    defaultCategory: 'Latest',
+    defaultCategory: 'Market Reports',
     notes: 'Primary institutional news, regulation, ETFs, and market structure.',
   },
   {
@@ -98,7 +146,7 @@ export const DEFAULT_ARTICLE_SOURCE_REGISTRY: ArticleSourceConfig[] = [
     feedUrl: 'https://cointelegraph.com/rss',
     siteUrl: 'https://cointelegraph.com',
     enabled: true,
-    defaultCategory: 'Latest',
+    defaultCategory: 'Market Reports',
     notes: 'Multi-chain market news, L1/L2 developments, and industry reporting.',
   },
   {
@@ -109,7 +157,7 @@ export const DEFAULT_ARTICLE_SOURCE_REGISTRY: ArticleSourceConfig[] = [
     feedUrl: 'https://www.theblock.co/rss.xml',
     siteUrl: 'https://www.theblock.co',
     enabled: true,
-    defaultCategory: 'Latest',
+    defaultCategory: 'Market Reports',
     notes: 'Capital markets, venture funding, and digital asset infrastructure.',
   },
   {
@@ -120,8 +168,8 @@ export const DEFAULT_ARTICLE_SOURCE_REGISTRY: ArticleSourceConfig[] = [
     feedUrl: 'https://decrypt.co/feed',
     siteUrl: 'https://decrypt.co',
     enabled: true,
-    defaultCategory: 'Latest',
-    notes: 'Web3 consumer apps, AI + crypto, protocol upgrades, and culture.',
+    defaultCategory: 'Educational Articles',
+    notes: 'Web3 consumer apps, explainers, AI + crypto, protocol upgrades, and culture.',
   },
   {
     id: 'src-dlnews',
@@ -131,8 +179,8 @@ export const DEFAULT_ARTICLE_SOURCE_REGISTRY: ArticleSourceConfig[] = [
     feedUrl: 'https://www.dlnews.com/arc/outboundfeeds/rss/',
     siteUrl: 'https://www.dlnews.com',
     enabled: true,
-    defaultCategory: 'Latest',
-    notes: 'DeFi governance, security incidents, and regulatory investigations.',
+    defaultCategory: 'Research Articles',
+    notes: 'DeFi governance, security investigations, and regulatory research.',
   },
   {
     id: 'src-blockworks',
@@ -142,7 +190,7 @@ export const DEFAULT_ARTICLE_SOURCE_REGISTRY: ArticleSourceConfig[] = [
     feedUrl: 'https://blockworks.co/feed',
     siteUrl: 'https://blockworks.co',
     enabled: true,
-    defaultCategory: 'Research',
+    defaultCategory: 'Market Reports',
     notes: 'Macro liquidity, institutional adoption, and protocol economics.',
   },
   {
@@ -153,8 +201,8 @@ export const DEFAULT_ARTICLE_SOURCE_REGISTRY: ArticleSourceConfig[] = [
     feedUrl: 'https://thedefiant.io/feed',
     siteUrl: 'https://thedefiant.io',
     enabled: true,
-    defaultCategory: 'Latest',
-    notes: 'DeFi protocols, stablecoins, restaking, and onchain markets.',
+    defaultCategory: 'Research Articles',
+    notes: 'DeFi protocols, stablecoins, restaking, and onchain analysis.',
   },
   {
     id: 'src-bitcoin-magazine',
@@ -164,7 +212,7 @@ export const DEFAULT_ARTICLE_SOURCE_REGISTRY: ArticleSourceConfig[] = [
     feedUrl: 'https://bitcoinmagazine.com/feed',
     siteUrl: 'https://bitcoinmagazine.com',
     enabled: true,
-    defaultCategory: 'Latest',
+    defaultCategory: 'Market Reports',
     notes: 'Bitcoin protocol engineering, Lightning, and sovereign macro coverage.',
   },
 
@@ -177,7 +225,7 @@ export const DEFAULT_ARTICLE_SOURCE_REGISTRY: ArticleSourceConfig[] = [
     feedUrl: 'https://messari.io/rss',
     siteUrl: 'https://messari.io/research',
     enabled: true,
-    defaultCategory: 'Research',
+    defaultCategory: 'Research Articles',
     notes: 'Institutional protocol research and sector reports.',
   },
   {
@@ -188,7 +236,7 @@ export const DEFAULT_ARTICLE_SOURCE_REGISTRY: ArticleSourceConfig[] = [
     feedUrl: 'https://insights.glassnode.com/rss/',
     siteUrl: 'https://insights.glassnode.com',
     enabled: true,
-    defaultCategory: 'Research',
+    defaultCategory: 'Market Reports',
     notes: 'On-chain capital flows, UTXO/realized-cap analytics, and derivatives positioning.',
   },
   {
@@ -199,7 +247,7 @@ export const DEFAULT_ARTICLE_SOURCE_REGISTRY: ArticleSourceConfig[] = [
     feedUrl: 'https://blog.ethereum.org/feed.xml',
     siteUrl: 'https://blog.ethereum.org',
     enabled: true,
-    defaultCategory: 'Announcements',
+    defaultCategory: 'Research Articles',
     notes: 'Core protocol upgrades, EF research grants, and roadmap milestones.',
   },
 
@@ -212,7 +260,7 @@ export const DEFAULT_ARTICLE_SOURCE_REGISTRY: ArticleSourceConfig[] = [
     feedUrl: 'local://qryntex-research-desk',
     siteUrl: 'https://x.com/QryntexHQ',
     enabled: true,
-    defaultCategory: 'Education',
+    defaultCategory: 'Educational Articles',
     notes: 'First-party playbooks, multi-chain education, and evidence-based research memos.',
   },
 ];
@@ -336,44 +384,57 @@ export function extractTags(text: string, fallbackChain?: string): string[] {
   return found.slice(0, 5);
 }
 
+function stripGoogleNewsTitleSuffix(headline: string): string {
+  return headline
+    .replace(/\s+-\s+(CoinMarketCap|CoinGecko|CryptoRank|Coinbase|Crypto\.com|Binance|Kraken|Bybit)$/i, '')
+    .trim();
+}
+
 function classifyArticleCategory(
   headline: string,
   excerpt: string,
-  source: ArticleSourceConfig,
-  isFeaturedHint = false
+  source: ArticleSourceConfig
 ): ArticleIntelligenceCategory {
-  if (isFeaturedHint) return 'Featured';
+  if (source.id === 'src-coinbase-learn' || source.id === 'src-coingecko-learn') {
+    return 'Educational Articles';
+  }
   const text = `${headline} ${excerpt}`.toLowerCase();
 
+  // 1. Educational Articles (tutorials, beginner guides, security hygiene, how-tos, explainers)
   if (
-    /\b(guide|explained|beginner|how to|101|tutorial|academy|what is|playbook)\b/.test(text)
-  ) {
-    return 'Education';
-  }
-  if (
-    source.sourceCategory === 'Exchange' ||
-    /\b(upgrade|mainnet|launch|announc|release|listing|partnership|roadmap|governance proposal)\b/.test(
+    /\b(guide|explained|beginner|how to|101|tutorial|academy|learn|what is|playbook|primer|basics|checklist|step-by-step|self-custody|seed phrase|wallet security|avoid scam|glossary)\b/.test(
       text
     )
   ) {
-    return 'Announcements';
+    return 'Educational Articles';
   }
+
+  // 2. Research Articles (protocol architecture, deep dives, tokenomics, EIPs, security engineering, DeFi mechanics)
   if (
-    source.sourceCategory === 'Research' ||
-    /\b(research|report|onchain|data|analysis|valuation|tokenomics|deep dive|quarterly|insights)\b/.test(
+    /\b(research|deep dive|tokenomics|architecture|eip-\d+|zk|zero-knowledge|rollup|restaking|consensus|whitepaper|cryptograph|protocol upgrade|validator|mev|governance framework|security audit|vulnerability|devcon|thesis)\b/.test(
       text
     )
   ) {
-    return 'Research';
+    return 'Research Articles';
   }
+
+  // 3. Market Reports (price action, ETF/capital flows, trading, exchange listings, macro, funding, quarterly market digests)
   if (
-    /\b(surge|record|etf|sec|hack|exploit|all-time|breaking|billion|raises|acquisition)\b/.test(
+    /\b(report|weekly|monthly|quarterly|market|etf|price|rally|surge|drop|inflow|outflow|volume|liquidity|sec|fed|macro|inflation|listing|delisting|trading|futures|options|open interest|dominance|raises|funding|series [abc]|seed round)\b/.test(
       text
     )
   ) {
-    return 'Trending';
+    return 'Market Reports';
   }
-  return source.defaultCategory || 'Latest';
+
+  if (
+    source.defaultCategory === 'Educational Articles' ||
+    source.defaultCategory === 'Research Articles' ||
+    source.defaultCategory === 'Market Reports'
+  ) {
+    return source.defaultCategory;
+  }
+  return source.sourceCategory === 'Research' ? 'Research Articles' : 'Market Reports';
 }
 
 function parseIsoTimestamp(rawDate?: string | number | null): string {
@@ -441,11 +502,14 @@ export function convertCuratedOriginalsToItems(
   return (originals || []).map((art) => {
     const combinedText = `${art.title} ${art.summary} ${art.body}`;
     const tags = extractTags(combinedText, art.chainTag);
-    const cat: ArticleIntelligenceCategory = art.isFeatured
-      ? 'Featured'
-      : art.category === 'Beginner Guides' || art.category === 'Crypto Education'
-      ? 'Education'
-      : 'Research';
+    const cat: ArticleIntelligenceCategory =
+      art.category === 'Beginner Guides' ||
+      art.category === 'Crypto Education' ||
+      art.category === 'Security & Anti-Scam'
+        ? 'Educational Articles'
+        : art.category === 'Macro & Finance'
+        ? 'Market Reports'
+        : 'Research Articles';
 
     return {
       id: `orig-${art.id}`,
@@ -862,11 +926,11 @@ export async function fetchIntelligenceFeeds(
                 art.code
               )}`;
               const tags = extractTags(`${cleanHeadline} ${catalogName}`);
-              const category: ArticleIntelligenceCategory =
-                catalogName.toLowerCase().includes('airdrop') ||
-                catalogName.toLowerCase().includes('listing')
-                  ? 'Announcements'
-                  : classifyArticleCategory(cleanHeadline, catalogName, source);
+              const category: ArticleIntelligenceCategory = classifyArticleCategory(
+                cleanHeadline,
+                catalogName,
+                source
+              );
               parsed.push({
                 id: `bnc-${art.id || art.code}`,
                 headline: cleanHeadline,
@@ -1122,15 +1186,26 @@ export async function fetchIntelligenceFeeds(
         return;
       }
 
-      // Standard RSS via keyless rss2json
+      // Standard RSS via first-party /api/rss server proxy (fallback to rss2json if proxy unavailable)
       try {
-        const proxyUrl = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(
-          source.feedUrl
-        )}`;
-        const res = await fetchJsonWithTimeout<Rss2JsonResponse>(
-          proxyUrl,
-          FETCH_TIMEOUT_MS
-        );
+        const localProxyUrl = `/api/rss?url=${encodeURIComponent(source.feedUrl)}${
+          options.forceRefresh ? '&force=1' : ''
+        }`;
+        let res: Rss2JsonResponse;
+        try {
+          res = await fetchJsonWithTimeout<Rss2JsonResponse>(
+            localProxyUrl,
+            FETCH_TIMEOUT_MS
+          );
+        } catch {
+          const fallbackProxyUrl = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(
+            source.feedUrl
+          )}`;
+          res = await fetchJsonWithTimeout<Rss2JsonResponse>(
+            fallbackProxyUrl,
+            FETCH_TIMEOUT_MS
+          );
+        }
         if (res?.status && res.status !== 'ok') {
           throw new Error(res.message || `RSS status ${res.status}`);
         }
@@ -1141,13 +1216,21 @@ export async function fetchIntelligenceFeeds(
 
         const parsed: ArticleItem[] = items
           .filter((it) => Boolean(it.title && it.link))
-          .slice(0, 12)
+          .slice(0, 14)
           .map((it, idx) => {
-            const cleanHeadline = stripHtml(it.title || '');
-            const { summaryStatus, cleanExcerpt } = makeShortSummaryFromExcerpt(
+            const cleanHeadline = stripGoogleNewsTitleSuffix(stripHtml(it.title || ''));
+            const { summaryStatus: rawStatus, cleanExcerpt: rawExcerpt } = makeShortSummaryFromExcerpt(
               it.description || it.content || '',
               source.name
             );
+            const isRepeatedGoogleStub =
+              rawExcerpt.length > 0 &&
+              (rawExcerpt.toLowerCase().startsWith(cleanHeadline.slice(0, 28).toLowerCase()) ||
+                rawExcerpt.length < cleanHeadline.length + 24);
+            const cleanExcerpt = isRepeatedGoogleStub ? '' : rawExcerpt;
+            const summaryStatus: ArticleSummaryStatus = cleanExcerpt
+              ? rawStatus
+              : 'excerpt-only';
             const publishedAt = parseIsoTimestamp(it.pubDate);
             const tags = extractTags(`${cleanHeadline} ${cleanExcerpt}`);
             const category = classifyArticleCategory(cleanHeadline, cleanExcerpt, source);
@@ -1366,21 +1449,17 @@ export function buildDeterministicArticleBrief(
   const involvedEntities = Array.from(new Set([...item.tags, ...matchedProjects])).slice(0, 8);
 
   const categoryContextMap: Record<ArticleIntelligenceCategory, string> = {
-    Featured:
-      'Flagged as high-signal market or ecosystem coverage relevant across multi-chain capital allocation and infrastructure.',
-    Latest:
-      'Timely news development impacting ecosystem liquidity, market participants, or protocol operations.',
-    Trending:
-      'High-velocity market narrative or regulatory catalyst attracting elevated cross-publisher coverage.',
-    Announcements:
-      'Primary ecosystem, exchange, or protocol milestone that may affect integrations, governance timelines, or asset availability.',
-    Research:
-      'Analytical framing covering structural tokenomics, capital flows, or technical protocol architecture.',
-    Education:
-      'Foundational explainer supporting risk-aware onchain participation and security hygiene.',
+    'Educational Articles':
+      'Foundational explainer or practical security playbook supporting informed, risk-aware onchain and exchange participation.',
+    'Research Articles':
+      'Deep-dive technical, tokenomic, or protocol engineering analysis covering blockchain infrastructure and governance mechanics.',
+    'Market Reports':
+      'Data-driven market structure, liquidity flow, exchange listing, institutional capital, or macro regulatory report.',
   };
 
-  const interpretation = `${categoryContextMap[item.category]} Provided strictly for neutral informational awareness — not financial or investment advice.`;
+  const fallbackContext =
+    'Structured intelligence report synthesized strictly for informational awareness — not financial or investment advice.';
+  const interpretation = `${categoryContextMap[item.category] || fallbackContext} Provided strictly for neutral informational awareness — not financial or investment advice.`;
 
   const risksAndUncertainties: string[] = [
     item.isExternal

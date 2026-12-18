@@ -124,18 +124,18 @@ export const EventsCalendar: React.FC<EventsCalendarProps> = ({
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-xl font-semibold text-slate-900 dark:text-white tracking-tight">
+            <h2 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
               Global Web3 Events, Conferences &amp; Hackathons
             </h2>
             <DataProvenanceBadge
               state={isLiveLoaded ? 'live' : 'cached'}
-              sourceName={isLiveLoaded ? 'Flagship + Live Ecosystem RSS' : 'Curated Verified Registry'}
+              sourceName={isLiveLoaded ? 'CoinMarketCal + Flagship Ecosystem RSS' : 'Curated Verified Registry'}
               lastObserved={isLiveLoaded ? new Date().toISOString() : '2026-12-10'}
               compact
             />
           </div>
           <p className="text-sm text-slate-600 dark:text-slate-400 mt-0.5">
-            Track {mergedEvents.length} flagship summits, live hackathon announcements, and ecosystem meetups with bookmarks and .ics invites.
+            Track {mergedEvents.length} CoinMarketCal market catalysts, flagship summits, and global Web3 hackathons with bookmarks and .ics invites.
           </p>
         </div>
 
@@ -265,7 +265,7 @@ export const EventsCalendar: React.FC<EventsCalendarProps> = ({
                   </span>
                 </div>
 
-                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed leading-relaxed">
                   {evt.description}
                 </p>
               </div>

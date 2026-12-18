@@ -771,7 +771,7 @@ export const BinanceMarkets: React.FC<BinanceMarketsProps> = ({
                 Binance Live Spot Terminal
               </h3>
             ) : (
-              <h2 className="text-xl font-semibold text-slate-900 dark:text-white tracking-tight">
+              <h2 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
                 Binance Markets Intelligence
               </h2>
             )}
@@ -780,7 +780,7 @@ export const BinanceMarkets: React.FC<BinanceMarketsProps> = ({
             </span>
             <span
               title={detailWsDetail || 'Binance Spot WebSocket Status'}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md border text-[11px] font-medium whitespace-nowrap ${detailWsBadge.tone}`}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md border text-xs font-medium whitespace-nowrap ${detailWsBadge.tone}`}
             >
               {detailWsStatus === 'live' ? (
                 <Radio className="w-3 h-3 shrink-0" />
@@ -790,7 +790,7 @@ export const BinanceMarkets: React.FC<BinanceMarketsProps> = ({
               <span>{detailWsBadge.label}</span>
             </span>
           </div>
-          <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
+          <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed mt-1">
             Provider: <strong className="text-slate-900 dark:text-slate-200">Binance</strong>{' '}
             (<span className="font-mono">data-api.binance.vision</span> &amp;{' '}
             <span className="font-mono">stream.binance.com:9443</span>) · Weight/1m:{' '}
@@ -907,7 +907,7 @@ export const BinanceMarkets: React.FC<BinanceMarketsProps> = ({
               Combined stream ({overviewWsBadgeText(overviewWsStatus, overviewWsDetail)}) · Click any market card to load chart, order book &amp; indicators
             </p>
           </div>
-          <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+          <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
             GET /api/v3/ticker/24hr + WS @ticker
           </span>
         </div>
@@ -954,7 +954,7 @@ export const BinanceMarkets: React.FC<BinanceMarketsProps> = ({
                       {pairLabel}
                     </span>
                     <span
-                      className={`text-[11px] font-mono font-semibold tabular-nums inline-flex items-center gap-0.5 ${
+                      className={`text-xs font-mono font-semibold tabular-nums inline-flex items-center gap-0.5 ${
                         t
                           ? isUp
                             ? 'text-teal-600 dark:text-[#14B8A6]'
@@ -981,7 +981,7 @@ export const BinanceMarkets: React.FC<BinanceMarketsProps> = ({
                     {t ? formatSpotPrice(t.lastPrice) : 'Loading...'}
                   </div>
 
-                  <div className="mt-2 grid grid-cols-2 gap-1 text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+                  <div className="mt-2 grid grid-cols-2 gap-1 text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
                     <div>H {t ? formatRawDecimal(t.highPrice, 4) : '—'}</div>
                     <div className="text-right">L {t ? formatRawDecimal(t.lowPrice, 4) : '—'}</div>
                     <div>Vol {t ? `$${formatCompactNumber(t.quoteVolume)}` : '—'}</div>
@@ -990,7 +990,7 @@ export const BinanceMarkets: React.FC<BinanceMarketsProps> = ({
                     </div>
                   </div>
 
-                  <div className="mt-2 pt-2 border-t border-slate-100 dark:border-[#1E293B] flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400">
+                  <div className="mt-2 pt-2 border-t border-slate-100 dark:border-[#1E293B] flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
                     <span
                       className={
                         t?.origin === 'Live'
@@ -1043,7 +1043,7 @@ export const BinanceMarkets: React.FC<BinanceMarketsProps> = ({
               </div>
 
               {selectedSymbolMeta && (
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-mono text-slate-500 dark:text-slate-400">
                   <span>Permissions: {selectedSymbolMeta.permissions.slice(0, 4).join(', ') || 'SPOT'}</span>
                   {selectedSymbolMeta.filters.tickSize && (
                     <span>Tick: {selectedSymbolMeta.filters.tickSize}</span>
@@ -1061,7 +1061,7 @@ export const BinanceMarkets: React.FC<BinanceMarketsProps> = ({
             {detailTicker24hr ? (
               <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs">
                 <div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                  <div className="text-xs text-slate-500 dark:text-slate-400">
                     Last Price ({detailTicker24hr.origin})
                   </div>
                   <div className="text-xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
@@ -1072,7 +1072,7 @@ export const BinanceMarkets: React.FC<BinanceMarketsProps> = ({
                   </div>
                 </div>
                 <div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400">24h Change</div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400">24h Change</div>
                   <div
                     className={`font-mono font-semibold tabular-nums ${
                       detailTicker24hr.priceChangePercent >= 0
@@ -1086,21 +1086,21 @@ export const BinanceMarkets: React.FC<BinanceMarketsProps> = ({
                   </div>
                 </div>
                 <div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400">24h High / Low</div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400">24h High / Low</div>
                   <div className="font-mono tabular-nums text-slate-800 dark:text-slate-200">
                     {formatRawDecimal(detailTicker24hr.highPrice, 4)} /{' '}
                     {formatRawDecimal(detailTicker24hr.lowPrice, 4)}
                   </div>
                 </div>
                 <div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400">24h Quote Vol</div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400">24h Quote Vol</div>
                   <div className="font-mono tabular-nums text-slate-800 dark:text-slate-200">
                     {formatCompactNumber(detailTicker24hr.quoteVolume)}{' '}
                     {selectedSymbolMeta?.quoteAsset || ''}
                   </div>
                 </div>
                 <div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400">24h Trades</div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400">24h Trades</div>
                   <div className="font-mono tabular-nums text-slate-800 dark:text-slate-200">
                     {detailTicker24hr.count.toLocaleString()}
                   </div>
@@ -1120,7 +1120,7 @@ export const BinanceMarkets: React.FC<BinanceMarketsProps> = ({
                 <span className="font-semibold text-slate-900 dark:text-white">
                   Best Bid / Ask (bookTicker)
                 </span>
-                <span className="ml-2 text-[11px] text-slate-500 dark:text-slate-400">
+                <span className="ml-2 text-xs text-slate-500 dark:text-slate-400">
                   {bookTicker ? `${bookTicker.origin} · ${formatTimestampShort(bookTicker.updatedAt)}` : 'Unavailable'}
                 </span>
               </div>
@@ -1152,7 +1152,7 @@ export const BinanceMarkets: React.FC<BinanceMarketsProps> = ({
                       key={w}
                       type="button"
                       onClick={() => setRollingWindow(w)}
-                      className={`px-2 py-0.5 rounded text-[11px] font-mono font-medium transition-colors ${
+                      className={`px-2 py-0.5 rounded text-xs font-mono font-medium transition-colors ${
                         rollingWindow === w
                           ? 'bg-[#8B5CF6] text-white'
                           : 'bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] text-slate-600 dark:text-slate-300 hover:border-[#8B5CF6]'
@@ -1187,7 +1187,7 @@ export const BinanceMarkets: React.FC<BinanceMarketsProps> = ({
             </div>
           </div>
 
-          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+          <p className="text-xs text-slate-500 dark:text-slate-400">
             <strong>Endpoint note:</strong> <code className="font-mono">/api/v3/ticker/24hr</code> returns fixed trailing 24-hour stats plus previous close and best bid/ask snapshot fields, whereas <code className="font-mono">/api/v3/ticker?windowSize={rollingWindow}</code> computes rolling window open/high/low/VWAP strictly across the selected <span className="font-mono">{rollingWindow}</span> bucket.
           </p>
         </div>
@@ -1207,7 +1207,7 @@ export const BinanceMarkets: React.FC<BinanceMarketsProps> = ({
                       setInterval(tf.value);
                       setHistoricalEndTime(null);
                     }}
-                    className={`px-2 py-1 rounded text-[11px] font-mono font-medium transition-colors whitespace-nowrap ${
+                    className={`px-2 py-1 rounded text-xs font-mono font-medium transition-colors whitespace-nowrap ${
                       interval === tf.value
                         ? 'bg-[#0052FF] text-white'
                         : 'bg-slate-100 dark:bg-[#070B12] text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -1257,13 +1257,13 @@ export const BinanceMarkets: React.FC<BinanceMarketsProps> = ({
             {/* Overlay Toggles */}
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-[11px] text-slate-500 dark:text-slate-400 mr-1">
+                <span className="text-xs text-slate-500 dark:text-slate-400 mr-1">
                   Chart Overlays:
                 </span>
                 <button
                   type="button"
                   onClick={() => setShowSma20((v) => !v)}
-                  className={`px-2.5 py-1 rounded-md border text-[11px] font-medium transition-colors ${
+                  className={`px-2.5 py-1 rounded-md border text-xs font-medium transition-colors ${
                     showSma20
                       ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#0052FF] dark:text-[#38BDF8]'
                       : 'bg-slate-50 dark:bg-[#070B12] border-slate-200 dark:border-[#1E293B] text-slate-600 dark:text-slate-400'
@@ -1274,7 +1274,7 @@ export const BinanceMarkets: React.FC<BinanceMarketsProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowEma12((v) => !v)}
-                  className={`px-2.5 py-1 rounded-md border text-[11px] font-medium transition-colors ${
+                  className={`px-2.5 py-1 rounded-md border text-xs font-medium transition-colors ${
                     showEma12
                       ? 'bg-[#8B5CF6]/15 border-[#8B5CF6] text-[#8B5CF6]'
                       : 'bg-slate-50 dark:bg-[#070B12] border-slate-200 dark:border-[#1E293B] text-slate-600 dark:text-slate-400'
@@ -1285,7 +1285,7 @@ export const BinanceMarkets: React.FC<BinanceMarketsProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowBollinger((v) => !v)}
-                  className={`px-2.5 py-1 rounded-md border text-[11px] font-medium transition-colors ${
+                  className={`px-2.5 py-1 rounded-md border text-xs font-medium transition-colors ${
                     showBollinger
                       ? 'bg-slate-200 dark:bg-[#1E293B] border-slate-400 dark:border-slate-500 text-slate-900 dark:text-white'
                       : 'bg-slate-50 dark:bg-[#070B12] border-slate-200 dark:border-[#1E293B] text-slate-600 dark:text-slate-400'
@@ -1295,7 +1295,7 @@ export const BinanceMarkets: React.FC<BinanceMarketsProps> = ({
                 </button>
               </div>
               {historicalEndTime !== null && (
-                <span className="text-[11px] font-mono text-amber-600 dark:text-[#F59E0B]">
+                <span className="text-xs font-mono text-amber-600 dark:text-[#F59E0B]">
                   Historical Window (ending {formatTimestampShort(historicalEndTime)})
                 </span>
               )}
@@ -1330,7 +1330,7 @@ export const BinanceMarkets: React.FC<BinanceMarketsProps> = ({
                     <span>Order Book</span>
                     {orderBook && (
                       <span
-                        className={`text-[10px] font-mono ${
+                        className={`text-xs font-mono ${
                           orderBook.syncStatus === 'synced'
                             ? 'text-teal-600 dark:text-[#14B8A6]'
                             : orderBook.syncStatus === 'syncing'
@@ -1342,7 +1342,7 @@ export const BinanceMarkets: React.FC<BinanceMarketsProps> = ({
                       </span>
                     )}
                   </div>
-                  <div className="text-[10px] font-mono text-slate-500 dark:text-slate-400">
+                  <div className="text-xs font-mono text-slate-500 dark:text-slate-400">
                     {orderBook
                       ? `Update ID: ${orderBook.lastUpdateId} · Imbalance: ${orderBook.imbalancePct >= 0 ? '+' : ''}${orderBook.imbalancePct.toFixed(1)}%`
                       : 'REST snapshot + @depth diff'}
@@ -1356,7 +1356,7 @@ export const BinanceMarkets: React.FC<BinanceMarketsProps> = ({
                     onChange={(e) =>
                       handleChangeDepthLimit(Number(e.target.value) as BinanceOrderBookDepthLimit)
                     }
-                    className="px-2 py-1 rounded bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] text-[11px] font-mono text-slate-800 dark:text-slate-200"
+                    className="px-2 py-1 rounded bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] text-xs font-mono text-slate-800 dark:text-slate-200"
                   >
                     {DEPTH_LIMIT_OPTIONS.map((lim) => (
                       <option key={lim} value={lim}>
@@ -1380,7 +1380,7 @@ export const BinanceMarkets: React.FC<BinanceMarketsProps> = ({
                   Order book unavailable: {orderBook.note || 'Snapshot request failed'}
                 </div>
               ) : orderBook && (orderBook.asks.length > 0 || orderBook.bids.length > 0) ? (
-                <div className="space-y-1 text-[11px] font-mono tabular-nums">
+                <div className="space-y-1 text-xs font-mono tabular-nums">
                   <div className="grid grid-cols-3 text-slate-500 dark:text-slate-400 pb-1">
                     <span>Price</span>
                     <span className="text-right">Qty</span>
@@ -1424,7 +1424,7 @@ export const BinanceMarkets: React.FC<BinanceMarketsProps> = ({
                           );
                         })}
 
-                        <div className="my-1.5 py-1.5 px-2 rounded bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] flex items-center justify-between text-[11px]">
+                        <div className="my-1.5 py-1.5 px-2 rounded bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] flex items-center justify-between text-xs">
                           <span className="text-slate-500 dark:text-slate-400">
                             Mid: <strong className="text-slate-900 dark:text-white">{formatRawDecimal(orderBook.midPrice, 6)}</strong>
                           </span>
@@ -1474,12 +1474,12 @@ export const BinanceMarkets: React.FC<BinanceMarketsProps> = ({
                   <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-900 dark:text-white">
                     <ArrowLeftRight className="w-3.5 h-3.5 text-[#8B5CF6]" />
                     <span>Market Trades</span>
-                    <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400">
+                    <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
                       · {tradesOrigin}
                     </span>
                   </div>
                 </div>
-                <div className="flex items-center gap-1 p-0.5 rounded-md bg-slate-100 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] text-[11px]">
+                <div className="flex items-center gap-1 p-0.5 rounded-md bg-slate-100 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] text-xs">
                   <button
                     type="button"
                     onClick={() => setTradeFeedMode('agg')}
@@ -1512,7 +1512,7 @@ export const BinanceMarkets: React.FC<BinanceMarketsProps> = ({
                   Loading Binance {tradeFeedMode === 'agg' ? 'aggTrades' : 'trades'}...
                 </div>
               ) : (
-                <div className="max-h-60 overflow-y-auto space-y-1 text-[11px] font-mono tabular-nums pr-1">
+                <div className="max-h-60 overflow-y-auto space-y-1 text-xs font-mono tabular-nums pr-1">
                   <div className="grid grid-cols-4 text-slate-500 dark:text-slate-400 pb-1 sticky top-0 bg-white dark:bg-[#0F1623]">
                     <span>Price</span>
                     <span className="text-right">Qty</span>
@@ -1584,11 +1584,11 @@ export const BinanceMarkets: React.FC<BinanceMarketsProps> = ({
 
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 text-xs">
           <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
-            <div className="text-[11px] text-slate-500 dark:text-slate-400">SMA (20) / SMA (50)</div>
+            <div className="text-xs text-slate-500 dark:text-slate-400">SMA (20) / SMA (50)</div>
             <div className="mt-1 font-mono font-semibold text-slate-900 dark:text-white tabular-nums">
               {indicators.sma20 !== null ? formatRawDecimal(indicators.sma20, 4) : 'Need >=20 bars'}
             </div>
-            <div className="mt-0.5 text-[11px] font-mono text-slate-500 dark:text-slate-400 tabular-nums">
+            <div className="mt-0.5 text-xs font-mono text-slate-500 dark:text-slate-400 tabular-nums">
               SMA50:{' '}
               {indicators.sma50 !== null
                 ? formatRawDecimal(indicators.sma50, 4)
@@ -1597,11 +1597,11 @@ export const BinanceMarkets: React.FC<BinanceMarketsProps> = ({
           </div>
 
           <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
-            <div className="text-[11px] text-slate-500 dark:text-slate-400">EMA (12) / EMA (26)</div>
+            <div className="text-xs text-slate-500 dark:text-slate-400">EMA (12) / EMA (26)</div>
             <div className="mt-1 font-mono font-semibold text-[#8B5CF6] tabular-nums">
               {indicators.ema12 !== null ? formatRawDecimal(indicators.ema12, 4) : 'Need >=12 bars'}
             </div>
-            <div className="mt-0.5 text-[11px] font-mono text-slate-500 dark:text-slate-400 tabular-nums">
+            <div className="mt-0.5 text-xs font-mono text-slate-500 dark:text-slate-400 tabular-nums">
               EMA26:{' '}
               {indicators.ema26 !== null
                 ? formatRawDecimal(indicators.ema26, 4)
@@ -1610,11 +1610,11 @@ export const BinanceMarkets: React.FC<BinanceMarketsProps> = ({
           </div>
 
           <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
-            <div className="text-[11px] text-slate-500 dark:text-slate-400">RSI (14 · Wilder)</div>
+            <div className="text-xs text-slate-500 dark:text-slate-400">RSI (14 · Wilder)</div>
             <div className="mt-1 font-mono font-semibold text-slate-900 dark:text-white tabular-nums">
               {indicators.rsi14 !== null ? indicators.rsi14.toFixed(2) : 'Need >=15 bars'}
             </div>
-            <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+            <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
               {indicators.rsi14 === null
                 ? 'Insufficient closed history'
                 : indicators.rsi14 >= 70
@@ -1626,45 +1626,45 @@ export const BinanceMarkets: React.FC<BinanceMarketsProps> = ({
           </div>
 
           <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
-            <div className="text-[11px] text-slate-500 dark:text-slate-400">MACD (12, 26, 9)</div>
+            <div className="text-xs text-slate-500 dark:text-slate-400">MACD (12, 26, 9)</div>
             {indicators.macd ? (
               <>
                 <div className="mt-1 font-mono font-semibold text-slate-900 dark:text-white tabular-nums">
                   {indicators.macd.line.toFixed(4)}
                 </div>
-                <div className="mt-0.5 text-[11px] font-mono text-slate-500 dark:text-slate-400 tabular-nums">
+                <div className="mt-0.5 text-xs font-mono text-slate-500 dark:text-slate-400 tabular-nums">
                   Sig {indicators.macd.signal9.toFixed(4)} · Hist{' '}
                   {indicators.macd.histogram.toFixed(4)}
                 </div>
               </>
             ) : (
-              <div className="mt-1 text-[11px] font-mono text-slate-500 dark:text-slate-400">
+              <div className="mt-1 text-xs font-mono text-slate-500 dark:text-slate-400">
                 Need &gt;=34 closed bars
               </div>
             )}
           </div>
 
           <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
-            <div className="text-[11px] text-slate-500 dark:text-slate-400">Bollinger Bands (20, 2)</div>
+            <div className="text-xs text-slate-500 dark:text-slate-400">Bollinger Bands (20, 2)</div>
             {indicators.bollinger20 ? (
               <>
                 <div className="mt-1 font-mono font-semibold text-slate-900 dark:text-white tabular-nums">
                   BW {indicators.bollinger20.bandwidthPct.toFixed(2)}%
                 </div>
-                <div className="mt-0.5 text-[11px] font-mono text-slate-500 dark:text-slate-400 tabular-nums truncate">
+                <div className="mt-0.5 text-xs font-mono text-slate-500 dark:text-slate-400 tabular-nums truncate">
                   {formatRawDecimal(indicators.bollinger20.lower, 2)} –{' '}
                   {formatRawDecimal(indicators.bollinger20.upper, 2)}
                 </div>
               </>
             ) : (
-              <div className="mt-1 text-[11px] font-mono text-slate-500 dark:text-slate-400">
+              <div className="mt-1 text-xs font-mono text-slate-500 dark:text-slate-400">
                 Need &gt;=20 closed bars
               </div>
             )}
           </div>
 
           <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
-            <div className="text-[11px] text-slate-500 dark:text-slate-400">Bar Volume Change</div>
+            <div className="text-xs text-slate-500 dark:text-slate-400">Bar Volume Change</div>
             <div
               className={`mt-1 font-mono font-semibold tabular-nums ${
                 (indicators.volumeChangePct ?? 0) >= 0
@@ -1676,7 +1676,7 @@ export const BinanceMarkets: React.FC<BinanceMarketsProps> = ({
                 ? formatPercent(indicators.volumeChangePct)
                 : 'Need >=2 bars'}
             </div>
-            <div className="mt-0.5 text-[11px] font-mono text-slate-500 dark:text-slate-400 tabular-nums">
+            <div className="mt-0.5 text-xs font-mono text-slate-500 dark:text-slate-400 tabular-nums">
               vs 20-Avg:{' '}
               {indicators.volumeVsAvg20Pct !== null
                 ? formatPercent(indicators.volumeVsAvg20Pct)
@@ -1685,31 +1685,31 @@ export const BinanceMarkets: React.FC<BinanceMarketsProps> = ({
           </div>
 
           <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
-            <div className="text-[11px] text-slate-500 dark:text-slate-400">Volatility (20-bar Log SD)</div>
+            <div className="text-xs text-slate-500 dark:text-slate-400">Volatility (20-bar Log SD)</div>
             <div className="mt-1 font-mono font-semibold text-slate-900 dark:text-white tabular-nums">
               {indicators.volatility20Pct !== null
                 ? `${indicators.volatility20Pct.toFixed(3)}%`
                 : 'Need >=21 bars'}
             </div>
-            <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+            <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
               Per {interval} candle dispersion
             </div>
           </div>
 
           <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
-            <div className="text-[11px] text-slate-500 dark:text-slate-400">Bid-Ask Spread</div>
+            <div className="text-xs text-slate-500 dark:text-slate-400">Bid-Ask Spread</div>
             <div className="mt-1 font-mono font-semibold text-[#0052FF] dark:text-[#38BDF8] tabular-nums">
               {indicators.bidAskSpreadBps !== null
                 ? `${indicators.bidAskSpreadBps.toFixed(2)} bps`
                 : 'Unavailable'}
             </div>
-            <div className="mt-0.5 text-[11px] font-mono text-slate-500 dark:text-slate-400 tabular-nums">
+            <div className="mt-0.5 text-xs font-mono text-slate-500 dark:text-slate-400 tabular-nums">
               Abs: {indicators.bidAskSpread !== null ? formatRawDecimal(indicators.bidAskSpread, 6) : '—'}
             </div>
           </div>
 
           <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] sm:col-span-2 lg:col-span-2">
-            <div className="text-[11px] text-slate-500 dark:text-slate-400">
+            <div className="text-xs text-slate-500 dark:text-slate-400">
               Top-10 Order Book Depth Imbalance
             </div>
             <div className="mt-1 flex items-center justify-between gap-3">
@@ -1726,7 +1726,7 @@ export const BinanceMarkets: React.FC<BinanceMarketsProps> = ({
                     }`
                   : 'Order book syncing/unavailable'}
               </span>
-              <span className="text-[11px] text-slate-500 dark:text-slate-400">
+              <span className="text-xs text-slate-500 dark:text-slate-400">
                 Synced REST + WS @depth
               </span>
             </div>
@@ -1741,12 +1741,12 @@ export const BinanceMarkets: React.FC<BinanceMarketsProps> = ({
                 className="p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] space-y-1"
               >
                 <div className="font-semibold text-slate-900 dark:text-white">
-                  {spec.name} <span className="text-[11px] font-normal text-slate-500">· {spec.period}</span>
+                  {spec.name} <span className="text-xs font-normal text-slate-500">· {spec.period}</span>
                 </div>
-                <div className="font-mono text-[11px] text-[#0052FF] dark:text-[#38BDF8]">
+                <div className="font-mono text-xs text-[#0052FF] dark:text-[#38BDF8]">
                   {spec.formula}
                 </div>
-                <p className="text-[11px] text-slate-600 dark:text-slate-400">
+                <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
                   {spec.interpretationNote}
                 </p>
               </div>
@@ -1777,7 +1777,7 @@ export const BinanceMarkets: React.FC<BinanceMarketsProps> = ({
                 onChange={(e) => setExplorerSearch(e.target.value)}
                 placeholder="Search symbol (SOL, PEPE...)"
                 aria-label="Filter Binance Explorer Pairs"
-                className="pl-8 pr-3 py-1.5 w-48 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#0052FF]"
+                className="pl-8 pr-3 py-1.5 w-48 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] text-[13px] text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#0052FF]"
               />
             </div>
 
@@ -1862,7 +1862,7 @@ export const BinanceMarkets: React.FC<BinanceMarketsProps> = ({
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200 dark:divide-[#1E293B] text-xs">
+              <tbody className="divide-y divide-slate-200 dark:divide-[#1E293B] text-[13px]">
                 {pagedExplorer.map((row) => {
                   const meta = exchangeMeta?.symbolMap[row.symbol];
                   const isTrading = !meta || (meta.status === 'TRADING' && meta.isSpotTradingAllowed);
@@ -1878,13 +1878,13 @@ export const BinanceMarkets: React.FC<BinanceMarketsProps> = ({
                           : 'hover:bg-slate-50 dark:hover:bg-[#1E293B]/40'
                       }`}
                     >
-                      <td className="py-2.5 px-4 font-semibold text-slate-900 dark:text-white">
+                      <td className="py-3.5 px-4 font-semibold text-slate-900 dark:text-white">
                         {meta ? meta.pairLabel : row.symbol}
-                        <span className="ml-1.5 font-mono text-[11px] font-normal text-slate-400">
+                        <span className="ml-1.5 font-mono text-xs font-normal text-slate-400">
                           {row.symbol}
                         </span>
                       </td>
-                      <td className="py-2.5 px-4 font-mono">
+                      <td className="py-3.5 px-4 font-mono">
                         <span
                           className={
                             isTrading
@@ -1895,7 +1895,7 @@ export const BinanceMarkets: React.FC<BinanceMarketsProps> = ({
                           {meta ? meta.status : 'SPOT'}
                         </span>
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-900 dark:text-white font-semibold">
+                      <td className="py-3.5 px-4 text-right font-mono tabular-nums text-slate-900 dark:text-white font-semibold">
                         {formatRawDecimal(row.lastPrice, 6)}
                       </td>
                       <td
@@ -1907,14 +1907,14 @@ export const BinanceMarkets: React.FC<BinanceMarketsProps> = ({
                       >
                         {formatPercent(row.priceChangePercent)}
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-600 dark:text-slate-300 hidden md:table-cell">
+                      <td className="py-3.5 px-4 text-right font-mono tabular-nums text-slate-600 dark:text-slate-300 hidden md:table-cell">
                         {formatRawDecimal(row.highPrice, 4)} / {formatRawDecimal(row.lowPrice, 4)}
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-800 dark:text-slate-200">
+                      <td className="py-3.5 px-4 text-right font-mono tabular-nums text-slate-800 dark:text-slate-200">
                         {formatCompactNumber(row.quoteVolume)}{' '}
                         <span className="text-slate-400">{meta?.quoteAsset || ''}</span>
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-500 dark:text-slate-400 hidden sm:table-cell">
+                      <td className="py-3.5 px-4 text-right font-mono tabular-nums text-slate-500 dark:text-slate-400 hidden sm:table-cell">
                         {row.count.toLocaleString()}
                       </td>
                     </tr>
@@ -1944,7 +1944,7 @@ export const BinanceMarkets: React.FC<BinanceMarketsProps> = ({
       </section>
 
       {/* Non-Custodial Scope Note */}
-      <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] flex items-start gap-2.5 text-[11px] text-slate-600 dark:text-slate-400">
+      <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] flex items-start gap-2.5 text-xs text-slate-600 dark:text-slate-400">
         <Info className="w-4 h-4 text-[#0052FF] dark:text-[#38BDF8] shrink-0 mt-0.5" />
         <p>
           <strong>Read-Only Public Spot Intelligence:</strong> All data is streamed directly from Binance public Spot hosts (<code className="font-mono">data-api.binance.vision</code> and <code className="font-mono">stream.binance.com:9443</code>) with zero API keys, zero account linking, and zero order/trading execution. Historical depth per candlestick request is capped at Binance&apos;s documented maximum of 1,000 bars per call.

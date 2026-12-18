@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   Activity,
+  Award,
   BarChart3,
   BookOpen,
   Briefcase,
@@ -24,6 +25,7 @@ import {
 } from 'lucide-react';
 import type { ModuleId } from '../types';
 import { QryntexLogo, QryntexWordmark } from './QryntexLogo';
+import { SqrynmTopHighlight } from './SqrynmTopHighlight';
 
 interface NavItem {
   id: ModuleId;
@@ -45,8 +47,9 @@ export const MODULE_NAV_ITEMS: NavItem[] = [
   { id: 'fundraising', label: 'Fundraising & Rounds', shortLabel: 'Rounds', group: 'Markets & Alpha', icon: Briefcase },
   { id: 'vcs', label: 'VCs & Investors', shortLabel: 'VCs', group: 'Markets & Alpha', icon: Landmark },
   { id: 'news', label: 'Crypto News & Alpha', shortLabel: 'News', group: 'Markets & Alpha', icon: Newspaper },
-  { id: 'articles', label: 'Articles & Research', shortLabel: 'Research', group: 'Markets & Alpha', icon: BookOpen },
+  { id: 'articles', label: 'Articles & Research', shortLabel: 'Articles', group: 'Markets & Alpha', icon: BookOpen },
   { id: 'events', label: 'Events & Hackathons', shortLabel: 'Events', group: 'Markets & Alpha', icon: CalendarDays },
+  { id: 'points', label: 'Points & Community', shortLabel: 'Points', group: 'Markets & Alpha', icon: Award },
   { id: 'profiler', label: 'Wallet Profiler', shortLabel: 'Profiler', group: 'Tools', icon: UserCheck },
   { id: 'swap', label: 'Swap & Bridge Directory', shortLabel: 'Routers', group: 'Tools', icon: Compass },
   { id: 'tools', label: 'Trader & Dev Tools', shortLabel: 'Tools', group: 'Tools', icon: Wrench },
@@ -59,6 +62,7 @@ interface SidebarProps {
   onSelectModule: (id: ModuleId) => void;
   collapsed: boolean;
   onToggleCollapse: () => void;
+  onOpenSqrynm: () => void;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -66,6 +70,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onSelectModule,
   collapsed,
   onToggleCollapse,
+  onOpenSqrynm,
 }) => {
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
 
@@ -79,7 +84,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* Desktop Collapsible Sidebar */}
       <aside
         className={`hidden md:flex flex-col shrink-0 bg-white dark:bg-[#070B12] border-r border-slate-200 dark:border-[#1E293B] transition-[width] duration-200 ${
-          collapsed ? 'w-[72px]' : 'w-[248px]'
+          collapsed ? 'w-[72px]' : 'w-[260px]'
         }`}
       >
         <div className="h-16 flex items-center justify-between px-4 border-b border-slate-200 dark:border-[#1E293B] shrink-0">
@@ -116,7 +121,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             return (
               <React.Fragment key={item.id}>
                 {showGroupHeading && (
-                  <div className="pt-2.5 pb-1 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                  <div className="pt-3 pb-1 px-3 text-xs font-semibold text-slate-400 dark:text-slate-500">
                     {item.group}
                   </div>
                 )}
@@ -124,10 +129,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   type="button"
                   onClick={() => onSelectModule(item.id)}
                   title={collapsed ? item.label : undefined}
-                  className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors whitespace-nowrap min-h-[38px] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0052FF] ${
+                  className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors whitespace-nowrap min-h-[40px] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0052FF] ${
                     isActive
                       ? 'bg-[#0052FF] text-white'
-                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-[#0F1623]'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#0F1623]'
                   }`}
                 >
                   <Icon className="w-4 h-4 shrink-0" />
@@ -138,12 +143,27 @@ export const Sidebar: React.FC<SidebarProps> = ({
           })}
         </nav>
 
-        <div className="p-3 border-t border-slate-200 dark:border-[#1E293B] space-y-2 shrink-0">
+        <div className="p-3 border-t border-slate-200 dark:border-[#1E293B] space-y-2.5 shrink-0">
+          {/* Uniswap CCA Community Support Side Box */}
+          {!collapsed ? (
+            <SqrynmTopHighlight onOpenFullSqrynm={onOpenSqrynm} variant="sidebar" />
+          ) : (
+            <button
+              type="button"
+              onClick={onOpenSqrynm}
+              title="Uniswap CCA · Community Support (SQRYNM)"
+              aria-label="Open SQRYNM Uniswap CCA Details"
+              className="w-full flex items-center justify-center p-2 rounded-lg bg-slate-50 dark:bg-[#0B1220] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-[#0052FF] dark:text-[#38BDF8] transition-colors min-h-[40px]"
+            >
+              <Layers className="w-4 h-4" />
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => onSelectModule('company')}
             title={collapsed ? 'Company & Sources' : undefined}
-            className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium transition-colors whitespace-nowrap min-h-[38px] ${
+            className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-[13px] font-medium transition-colors whitespace-nowrap min-h-[40px] ${
               activeModule === 'company'
                 ? 'bg-[#0052FF] text-white'
                 : 'bg-slate-50 dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:border-slate-400 dark:hover:border-slate-600'
@@ -157,7 +177,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             type="button"
             onClick={onToggleCollapse}
             aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-[#0F1623] border border-transparent hover:border-slate-200 dark:hover:border-[#1E293B] transition-colors min-h-[38px]"
+            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-[#0F1623] border border-transparent hover:border-slate-200 dark:hover:border-[#1E293B] transition-colors min-h-[38px]"
           >
             {collapsed ? (
               <ChevronRight className="w-4 h-4" />
@@ -185,7 +205,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               key={item.id}
               type="button"
               onClick={() => handleMobileSelect(item.id)}
-              className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors min-h-[44px] ${
+              className={`flex flex-col items-center justify-center gap-0.5 text-xs font-medium transition-colors min-h-[44px] ${
                 isActive
                   ? 'text-[#0052FF] dark:text-[#38BDF8]'
                   : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
@@ -199,7 +219,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <button
           type="button"
           onClick={() => setMobileDrawerOpen((v) => !v)}
-          className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors min-h-[44px] ${
+          className={`flex flex-col items-center justify-center gap-0.5 text-xs font-medium transition-colors min-h-[44px] ${
             mobileDrawerOpen
               ? 'text-[#0052FF] dark:text-[#38BDF8]'
               : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
@@ -213,20 +233,29 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* Mobile More Drawer */}
       {mobileDrawerOpen && (
         <div className="md:hidden fixed inset-0 z-50 bg-black/75 flex items-end">
-          <div className="w-full rounded-t-2xl bg-white dark:bg-[#070B12] border-t border-slate-200 dark:border-[#1E293B] p-4 max-h-[80vh] overflow-y-auto space-y-3">
+          <div className="w-full rounded-t-2xl bg-white dark:bg-[#070B12] border-t border-slate-200 dark:border-[#1E293B] p-4 max-h-[82vh] overflow-y-auto space-y-3">
             <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-[#1E293B]">
-              <span className="text-sm font-semibold text-slate-900 dark:text-white">
+              <span className="text-base font-semibold text-slate-900 dark:text-white">
                 All Qryntex Modules
               </span>
               <button
                 type="button"
                 onClick={() => setMobileDrawerOpen(false)}
                 aria-label="Close modules drawer"
-                className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                className="p-2 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
+
+            <SqrynmTopHighlight
+              onOpenFullSqrynm={() => {
+                setMobileDrawerOpen(false);
+                onOpenSqrynm();
+              }}
+              variant="drawer"
+            />
+
             <div className="grid grid-cols-2 gap-2">
               {MODULE_NAV_ITEMS.map((item) => {
                 const Icon = item.icon;
@@ -236,7 +265,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     key={item.id}
                     type="button"
                     onClick={() => handleMobileSelect(item.id)}
-                    className={`flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-xs font-medium border text-left ${
+                    className={`flex items-center gap-2.5 px-3 py-3 rounded-lg text-[13px] font-medium border text-left ${
                       isActive
                         ? 'bg-[#0052FF] border-[#0052FF] text-white'
                         : 'bg-slate-50 dark:bg-[#0F1623] border-slate-200 dark:border-[#1E293B] text-slate-800 dark:text-slate-200'
@@ -250,7 +279,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <button
                 type="button"
                 onClick={() => handleMobileSelect('company')}
-                className={`col-span-2 flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-xs font-medium border text-left ${
+                className={`col-span-2 flex items-center gap-2.5 px-3 py-3 rounded-lg text-[13px] font-medium border text-left ${
                   activeModule === 'company'
                     ? 'bg-[#0052FF] border-[#0052FF] text-white'
                     : 'bg-slate-50 dark:bg-[#0F1623] border-slate-200 dark:border-[#1E293B] text-slate-800 dark:text-slate-200'

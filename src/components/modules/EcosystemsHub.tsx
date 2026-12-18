@@ -90,7 +90,7 @@ export const EcosystemsHub: React.FC<EcosystemsHubProps> = ({
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-xl font-semibold text-slate-900 dark:text-white tracking-tight">
+            <h2 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
               Blockchain Ecosystems &amp; Architecture Hub
             </h2>
             <DataProvenanceBadge
@@ -157,7 +157,7 @@ export const EcosystemsHub: React.FC<EcosystemsHubProps> = ({
               <Cpu className="w-3.5 h-3.5 text-[#F59E0B]" />
               <span>Bitcoin L1 Mempool</span>
             </span>
-            <span className="text-[11px] font-mono text-teal-600 dark:text-[#14B8A6]">
+            <span className="text-xs font-mono text-teal-600 dark:text-[#14B8A6]">
               {btcMempool?.isLive ? 'Live · Mempool.space' : 'Loading...'}
             </span>
           </div>
@@ -183,7 +183,7 @@ export const EcosystemsHub: React.FC<EcosystemsHubProps> = ({
               <Activity className="w-3.5 h-3.5 text-[#14B8A6]" />
               <span>Solana Mainnet Perf</span>
             </span>
-            <span className="text-[11px] font-mono text-teal-600 dark:text-[#14B8A6]">
+            <span className="text-xs font-mono text-teal-600 dark:text-[#14B8A6]">
               {solanaPerf?.isLive ? 'Live · PublicNode RPC' : 'Loading...'}
             </span>
           </div>
@@ -209,7 +209,7 @@ export const EcosystemsHub: React.FC<EcosystemsHubProps> = ({
               <Coins className="w-3.5 h-3.5 text-[#0052FF] dark:text-[#38BDF8]" />
               <span>Top Stablecoin Chain</span>
             </span>
-            <span className="text-[11px] font-mono text-teal-600 dark:text-[#14B8A6]">
+            <span className="text-xs font-mono text-teal-600 dark:text-[#14B8A6]">
               {stablecoinChains.length > 0 ? `Live · ${stablecoinChains.length} Chains` : 'Loading...'}
             </span>
           </div>
@@ -264,31 +264,31 @@ export const EcosystemsHub: React.FC<EcosystemsHubProps> = ({
                   <EvidenceBadge status={eco.evidenceStatus} compact />
                 </div>
 
-                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                <p className="text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed leading-relaxed">
                   {eco.summary}
                 </p>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
                   <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400">Live DeFi TVL</div>
+                    <div className="text-xs text-slate-500 dark:text-slate-400">Live DeFi TVL</div>
                     <div className="font-mono font-semibold text-slate-900 dark:text-white mt-0.5 tabular-nums">
                       {tvlMatch ? formatUsd(tvlMatch.tvl, true) : 'Indexed / Pre-Mainnet'}
                     </div>
                   </div>
                   <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400">Stablecoins</div>
+                    <div className="text-xs text-slate-500 dark:text-slate-400">Stablecoins</div>
                     <div className="font-mono font-semibold text-[#0052FF] dark:text-[#38BDF8] mt-0.5 tabular-nums">
                       {stableMatch ? formatUsd(stableMatch.totalCirculatingUsd, true) : '—'}
                     </div>
                   </div>
                   <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400">Gas Token</div>
+                    <div className="text-xs text-slate-500 dark:text-slate-400">Gas Token</div>
                     <div className="font-mono font-semibold text-slate-900 dark:text-white mt-0.5">
                       {eco.nativeToken}
                     </div>
                   </div>
                   <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1">
+                    <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1">
                       <Fuel className="w-3 h-3 text-[#10B981]" />
                       <span>21k Fee</span>
                     </div>
@@ -303,7 +303,7 @@ export const EcosystemsHub: React.FC<EcosystemsHubProps> = ({
                 </div>
 
                 <div className="space-y-1.5">
-                  <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                  <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
                     Anchor Protocols &amp; Grants ({eco.grantsProgram})
                   </div>
                   <div className="flex flex-wrap gap-1.5">
@@ -315,7 +315,7 @@ export const EcosystemsHub: React.FC<EcosystemsHubProps> = ({
                             key={protoName}
                             type="button"
                             onClick={() => onSelectProject(matched)}
-                            className="px-2 py-0.5 rounded bg-blue-50 dark:bg-[#0052FF]/15 border border-blue-200 dark:border-[#0052FF]/35 text-[11px] font-medium text-[#0052FF] dark:text-[#38BDF8] hover:underline"
+                            className="px-2 py-0.5 rounded bg-blue-50 dark:bg-[#0052FF]/15 border border-blue-200 dark:border-[#0052FF]/35 text-xs font-medium text-[#0052FF] dark:text-[#38BDF8] hover:underline"
                           >
                             {protoName}
                           </button>
@@ -324,7 +324,7 @@ export const EcosystemsHub: React.FC<EcosystemsHubProps> = ({
                       return (
                         <span
                           key={protoName}
-                          className="px-2 py-0.5 rounded bg-slate-100 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] text-[11px] text-slate-700 dark:text-slate-300"
+                          className="px-2 py-0.5 rounded bg-slate-100 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] text-xs text-slate-700 dark:text-slate-300"
                         >
                           {protoName}
                         </span>

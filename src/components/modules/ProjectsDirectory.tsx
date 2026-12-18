@@ -107,7 +107,7 @@ export const ProjectsDirectory: React.FC<ProjectsDirectoryProps> = ({
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-xl font-semibold text-slate-900 dark:text-white tracking-tight">
+            <h2 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
               Unified Web3 Projects Intelligence Directory
             </h2>
             <DataProvenanceBadge
@@ -149,7 +149,7 @@ export const ProjectsDirectory: React.FC<ProjectsDirectoryProps> = ({
                 setPage(1);
               }}
               placeholder="Search protocol, ticker, investor..."
-              className="w-full pl-8 pr-3 py-2 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#0052FF]"
+              className="w-full pl-8 pr-3 py-2 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] text-[13px] text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#0052FF]"
             />
           </div>
 
@@ -160,7 +160,7 @@ export const ProjectsDirectory: React.FC<ProjectsDirectoryProps> = ({
               setCategoryFilter(e.target.value);
               setPage(1);
             }}
-            className="px-3 py-2 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-[#0052FF]"
+            className="px-3 py-2 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] text-[13px] text-slate-800 dark:text-slate-200 focus:outline-none focus:border-[#0052FF]"
           >
             {categories.map((c) => (
               <option key={c} value={c}>
@@ -176,7 +176,7 @@ export const ProjectsDirectory: React.FC<ProjectsDirectoryProps> = ({
               setEvidenceFilter(e.target.value as 'All' | EvidenceStatus);
               setPage(1);
             }}
-            className="px-3 py-2 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-[#0052FF]"
+            className="px-3 py-2 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] text-[13px] text-slate-800 dark:text-slate-200 focus:outline-none focus:border-[#0052FF]"
           >
             <option value="All">All Evidence Tiers</option>
             <option value="Verified">Verified</option>
@@ -249,7 +249,7 @@ export const ProjectsDirectory: React.FC<ProjectsDirectoryProps> = ({
                   <EvidenceBadge status={proj.primaryEvidenceStatus} compact />
                 </div>
 
-                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed line-clamp-2">
+                <p className="text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed leading-relaxed line-clamp-2">
                   {proj.tagline}
                 </p>
 
@@ -261,10 +261,10 @@ export const ProjectsDirectory: React.FC<ProjectsDirectoryProps> = ({
                     onClick={(e) =>
                       openExternalUrl(e, `https://www.coingecko.com/en/coins/${matchedCoin.id}`)
                     }
-                    className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-[11px] transition-colors"
+                    className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs transition-colors"
                   >
                     <span className="text-slate-500 dark:text-slate-400">
-                      Spot <span className="text-[10px]">(CoinGecko)</span>
+                      Spot <span className="text-xs">(CoinGecko)</span>
                     </span>
                     <span className="flex items-center gap-2 font-mono tabular-nums font-semibold">
                       <span className="text-slate-900 dark:text-white">
@@ -283,7 +283,7 @@ export const ProjectsDirectory: React.FC<ProjectsDirectoryProps> = ({
                   </a>
                 )}
 
-                <div className="grid grid-cols-2 gap-2 pt-1 text-[11px]">
+                <div className="grid grid-cols-2 gap-2 pt-1 text-xs">
                   <div className="p-2 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
                     <div className="text-slate-500 dark:text-slate-400">Funding</div>
                     <div className="font-mono font-semibold text-slate-900 dark:text-white truncate mt-0.5">
@@ -302,13 +302,13 @@ export const ProjectsDirectory: React.FC<ProjectsDirectoryProps> = ({
                   {proj.chains.slice(0, 4).map((chain) => (
                     <span
                       key={chain}
-                      className="px-2 py-0.5 rounded bg-slate-100 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] text-[10px] text-slate-700 dark:text-slate-300"
+                      className="px-2 py-0.5 rounded bg-slate-100 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] text-xs text-slate-700 dark:text-slate-300"
                     >
                       {chain}
                     </span>
                   ))}
                   {proj.chains.length > 4 && (
-                    <span className="text-[10px] font-mono text-slate-400 self-center">
+                    <span className="text-xs font-mono text-slate-400 self-center">
                       +{proj.chains.length - 4}
                     </span>
                   )}

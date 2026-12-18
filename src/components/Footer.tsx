@@ -20,6 +20,7 @@ interface FooterProps {
   onOpenSubmitCorrection: () => void;
   onOpenCompany: () => void;
   onOpenDataSources: () => void;
+  onOpenSqrynm?: () => void;
   onOpenLegalModal: (tab: LegalTab) => void;
   onTriggerAdmin: () => void;
 }
@@ -38,6 +39,7 @@ export const Footer: React.FC<FooterProps> = ({
   onOpenSubmitCorrection,
   onOpenCompany,
   onOpenDataSources,
+  onOpenSqrynm,
   onOpenLegalModal,
   onTriggerAdmin,
 }) => {
@@ -61,16 +63,16 @@ export const Footer: React.FC<FooterProps> = ({
     'Flexible Membership';
 
   return (
-    <footer className="border-t border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#070B12] px-4 md:px-6 py-6 mt-8 mb-14 md:mb-0 space-y-5">
+    <footer className="border-t border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#070B12] px-5 md:px-8 py-7 mt-8 mb-14 md:mb-0 space-y-5">
       {/* Bottom Showcase: Pilot Feedback & Open Inquiries */}
-      <section className="p-4 sm:p-5 rounded-xl bg-slate-50 dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+      <section className="p-5 sm:p-6 rounded-xl bg-slate-50 dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="space-y-1.5">
+          <h2 className="text-base font-semibold text-slate-900 dark:text-white">
             {SHOW_PRO_PUBLIC
               ? 'Qryntex Pro & Ecosystem Partnerships'
               : 'Early-Stage Pilot Feedback & Open Inquiries'}
           </h2>
-          <p className="text-xs text-slate-600 dark:text-slate-400 max-w-2xl">
+          <p className="text-[13px] text-slate-600 dark:text-slate-300 max-w-2xl leading-relaxed">
             {SHOW_PRO_PUBLIC
               ? `Core intelligence remains strictly $0/month free access. Unlock institutional exports via Qryntex Pro (${dynamicProLabel}), collaborate via ecosystem sponsorships, or submit project data corrections.`
               : 'Qryntex operates under a strict $0/month free-access policy during its early-stage pilot. Share bug reports or suggestions, submit project corrections, or contact our team directly.'}
@@ -81,13 +83,13 @@ export const Footer: React.FC<FooterProps> = ({
             <button
               type="button"
               onClick={onOpenProModal}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border text-xs font-semibold transition-colors min-h-[38px] ${
+              className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border text-[13px] font-semibold transition-colors min-h-[40px] ${
                 isPro
                   ? 'bg-emerald-50 dark:bg-[#10B981]/15 border-emerald-200 dark:border-[#10B981]/40 text-emerald-700 dark:text-[#10B981]'
                   : 'bg-amber-50 dark:bg-[#F59E0B]/15 border-amber-200 dark:border-[#F59E0B]/40 text-amber-700 dark:text-[#F59E0B] hover:border-[#F59E0B]'
               }`}
             >
-              <Crown className="w-3.5 h-3.5" />
+              <Crown className="w-4 h-4" />
               <span>{isPro ? 'Qryntex Pro Active' : 'Upgrade to Qryntex Pro'}</span>
             </button>
           )}
@@ -96,9 +98,9 @@ export const Footer: React.FC<FooterProps> = ({
             <button
               type="button"
               onClick={onOpenShareKit}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-semibold text-slate-800 dark:text-slate-200 transition-colors min-h-[38px]"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-[13px] font-semibold text-slate-800 dark:text-slate-200 transition-colors min-h-[40px]"
             >
-              <Share2 className="w-3.5 h-3.5 text-[#0052FF]" />
+              <Share2 className="w-4 h-4 text-[#0052FF]" />
               <span>Share &amp; Launch Kit</span>
             </button>
           )}
@@ -107,9 +109,9 @@ export const Footer: React.FC<FooterProps> = ({
             <button
               type="button"
               onClick={onOpenFeedbackModal}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-semibold text-slate-800 dark:text-slate-200 transition-colors min-h-[38px]"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-[13px] font-semibold text-slate-800 dark:text-slate-200 transition-colors min-h-[40px]"
             >
-              <MessageSquarePlus className="w-3.5 h-3.5 text-[#0052FF]" />
+              <MessageSquarePlus className="w-4 h-4 text-[#0052FF]" />
               <span>Pilot Feedback</span>
             </button>
           )}
@@ -117,30 +119,30 @@ export const Footer: React.FC<FooterProps> = ({
           <button
             type="button"
             onClick={onOpenSubmitCorrection}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-medium text-slate-800 dark:text-slate-200 transition-colors min-h-[38px]"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-[13px] font-medium text-slate-800 dark:text-slate-200 transition-colors min-h-[40px]"
           >
-            <FileEdit className="w-3.5 h-3.5 text-[#0052FF]" />
+            <FileEdit className="w-4 h-4 text-[#0052FF]" />
             <span>Submit Project / Correction</span>
           </button>
 
           <button
             type="button"
             onClick={onOpenSponsorModal}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0052FF] hover:bg-blue-600 text-xs font-semibold text-white transition-colors min-h-[38px]"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0052FF] hover:bg-blue-600 text-[13px] font-semibold text-white transition-colors min-h-[40px]"
           >
-            <Mail className="w-3.5 h-3.5" />
+            <Mail className="w-4 h-4" />
             <span>Contact Us</span>
           </button>
         </div>
       </section>
 
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-2.5 text-xs">
+        <div className="flex flex-wrap items-center gap-2.5 text-[13px]">
           <QryntexWordmark logoSize={22} />
           <button
             type="button"
             onClick={onTriggerAdmin}
-            className="text-[11px] font-mono text-slate-400 hover:text-slate-700 dark:text-slate-600 dark:hover:text-slate-400 transition-colors"
+            className="text-xs font-mono text-slate-400 hover:text-slate-700 dark:text-slate-600 dark:hover:text-slate-400 transition-colors"
             title="Qryntex Terminal Build v1.0"
           >
             v1.0
@@ -163,6 +165,18 @@ export const Footer: React.FC<FooterProps> = ({
           >
             Data Sources
           </button>
+          {onOpenSqrynm && (
+            <>
+              <span className="text-slate-300 dark:text-slate-600" aria-hidden="true">·</span>
+              <button
+                type="button"
+                onClick={onOpenSqrynm}
+                className="text-slate-600 dark:text-slate-300 hover:text-[#0052FF] dark:hover:text-[#38BDF8] font-medium transition-colors"
+              >
+                Support the Build · SQRYNM
+              </button>
+            </>
+          )}
           <span className="text-slate-300 dark:text-slate-600" aria-hidden="true">·</span>
           <button
             type="button"
@@ -184,7 +198,7 @@ export const Footer: React.FC<FooterProps> = ({
         <SocialLinksRow socialLinks={socialLinks} compact />
       </div>
 
-      <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] space-y-2 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+      <div className="p-4 rounded-lg bg-slate-50 dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] space-y-2 text-[13px] text-slate-600 dark:text-slate-400 leading-relaxed">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200 dark:border-[#1E293B]">
           <span className="font-semibold text-slate-900 dark:text-slate-100">
             Pilot Version · Not Yet Commercially Launched

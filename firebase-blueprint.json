@@ -1,0 +1,546 @@
+{
+  "entities": {
+    "PointsConfig": {
+      "title": "PointsConfig",
+      "description": "Global configuration for the QRYNTEX Points & Community Engagement Programme.",
+      "type": "object",
+      "properties": {
+        "configId": {
+          "type": "string",
+          "description": "Configuration identifier (global).",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "programEnabled": {
+          "type": "boolean",
+          "description": "Master enable toggle for task submissions."
+        },
+        "dailyCheckInEnabled": {
+          "type": "boolean",
+          "description": "Whether daily check-ins are currently active."
+        },
+        "seeded": {
+          "type": "boolean",
+          "description": "Indicates default tasks have been bootstrapped."
+        },
+        "programNotice": {
+          "type": "string",
+          "description": "Optional public announcement notice shown on the Points dashboard.",
+          "maxLength": 400
+        },
+        "updatedBy": {
+          "type": "string",
+          "description": "Admin UID or email who last modified config.",
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "configId",
+        "programEnabled",
+        "dailyCheckInEnabled",
+        "seeded",
+        "programNotice",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "PointsTask": {
+      "title": "PointsTask",
+      "description": "Configurable community or research task eligible for verified points.",
+      "type": "object",
+      "properties": {
+        "taskId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "description": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 600
+        },
+        "platform": {
+          "type": "string",
+          "enum": ["X", "LinkedIn", "Telegram", "Research", "System"]
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Social Engagement", "Research & Contribution", "Daily Check-In"]
+        },
+        "actionType": {
+          "type": "string",
+          "enum": [
+            "follow",
+            "like",
+            "repost",
+            "comment",
+            "share",
+            "join",
+            "participate",
+            "checkin",
+            "project_submission",
+            "verified_info",
+            "original_research",
+            "bug_report",
+            "feedback",
+            "improvement"
+          ]
+        },
+        "points": {
+          "type": "integer"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "requiresEvidence": {
+          "type": "boolean"
+        },
+        "evidenceHint": {
+          "type": "string",
+          "maxLength": 280
+        },
+        "targetUrl": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "cooldownHours": {
+          "type": "integer"
+        },
+        "sortOrder": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "taskId",
+        "title",
+        "description",
+        "platform",
+        "category",
+        "actionType",
+        "points",
+        "enabled",
+        "requiresEvidence",
+        "evidenceHint",
+        "targetUrl",
+        "cooldownHours",
+        "sortOrder",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ContributorProfile": {
+      "title": "ContributorProfile",
+      "description": "Public contributor statistics and leaderboard totals (strictly PII-free).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "rankTier": {
+          "type": "string",
+          "enum": ["Explorer", "Analyst", "Researcher", "Strategist", "Vanguard"]
+        },
+        "totalPoints": {
+          "type": "integer"
+        },
+        "dailyPoints": {
+          "type": "integer"
+        },
+        "weeklyPoints": {
+          "type": "integer"
+        },
+        "monthlyPoints": {
+          "type": "integer"
+        },
+        "dailyPeriodKey": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "weeklyPeriodKey": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "monthlyPeriodKey": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "completedCount": {
+          "type": "integer"
+        },
+        "pendingCount": {
+          "type": "integer"
+        },
+        "rejectedCount": {
+          "type": "integer"
+        },
+        "flaggedCount": {
+          "type": "integer"
+        },
+        "streakDays": {
+          "type": "integer"
+        },
+        "lastCheckInDate": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "suspended": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "photoUrl",
+        "rankTier",
+        "totalPoints",
+        "dailyPoints",
+        "weeklyPoints",
+        "monthlyPoints",
+        "dailyPeriodKey",
+        "weeklyPeriodKey",
+        "monthlyPeriodKey",
+        "completedCount",
+        "pendingCount",
+        "rejectedCount",
+        "flaggedCount",
+        "streakDays",
+        "lastCheckInDate",
+        "suspended",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ContributorPrivate": {
+      "title": "ContributorPrivate",
+      "description": "Isolated PII and optional verified social handles for the contributor.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "xHandle": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "linkedinUrl": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "telegramHandle": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "xHandle", "linkedinUrl", "telegramHandle", "updatedAt"]
+    },
+    "PointsSubmission": {
+      "title": "PointsSubmission",
+      "description": "Contributor task completion claim awaiting or processed by verification.",
+      "type": "object",
+      "properties": {
+        "submissionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "taskId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96
+        },
+        "taskTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "platform": {
+          "type": "string",
+          "enum": ["X", "LinkedIn", "Telegram", "Research", "System"]
+        },
+        "claimWindowKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 48
+        },
+        "evidenceUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "evidenceUrlHash": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "evidenceNotes": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected"]
+        },
+        "pointsRequested": {
+          "type": "integer"
+        },
+        "pointsAwarded": {
+          "type": "integer"
+        },
+        "flagged": {
+          "type": "boolean"
+        },
+        "flagReason": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "rejectionReason": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "reviewedBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "submissionId",
+        "uid",
+        "authorName",
+        "taskId",
+        "taskTitle",
+        "platform",
+        "claimWindowKey",
+        "evidenceUrl",
+        "evidenceUrlHash",
+        "evidenceNotes",
+        "status",
+        "pointsRequested",
+        "pointsAwarded",
+        "flagged",
+        "flagReason",
+        "rejectionReason",
+        "reviewedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PointsLedgerEntry": {
+      "title": "PointsLedgerEntry",
+      "description": "Immutable transaction ledger tracking every point credit or adjustment.",
+      "type": "object",
+      "properties": {
+        "entryId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "entryType": {
+          "type": "string",
+          "enum": ["task_approval", "daily_checkin", "admin_adjustment"]
+        },
+        "taskId": {
+          "type": "string",
+          "maxLength": 96
+        },
+        "submissionId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "claimWindowKey": {
+          "type": "string",
+          "maxLength": 48
+        },
+        "delta": {
+          "type": "integer"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 400
+        },
+        "adjustedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "entryId",
+        "uid",
+        "displayName",
+        "entryType",
+        "taskId",
+        "submissionId",
+        "claimWindowKey",
+        "delta",
+        "reason",
+        "adjustedBy",
+        "createdAt"
+      ]
+    },
+    "EvidenceUrlLock": {
+      "title": "EvidenceUrlLock",
+      "description": "Anonymized duplicate URL detection index for flagging repeated evidence links.",
+      "type": "object",
+      "properties": {
+        "urlHash": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "submissionCount": {
+          "type": "integer"
+        },
+        "lastUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["urlHash", "submissionCount", "lastUid", "updatedAt"]
+    },
+    "AdminMember": {
+      "title": "AdminMember",
+      "description": "Delegated admin authorization record.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "grantedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "grantedBy", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/points_config/{configId}": {
+      "schema": { "$ref": "#/entities/PointsConfig" },
+      "description": "Global Points Programme configuration document (global)."
+    },
+    "/points_tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/PointsTask" },
+      "description": "Catalog of active and disabled engagement and research tasks."
+    },
+    "/contributor_profiles/{uid}": {
+      "schema": { "$ref": "#/entities/ContributorProfile" },
+      "description": "Public contributor statistics and period leaderboards."
+    },
+    "/contributor_private/{uid}": {
+      "schema": { "$ref": "#/entities/ContributorPrivate" },
+      "description": "Private PII and social profile handles restricted to owner and admin."
+    },
+    "/points_submissions/{submissionId}": {
+      "schema": { "$ref": "#/entities/PointsSubmission" },
+      "description": "Deterministic-keyed task evidence claims and verification statuses."
+    },
+    "/points_ledger/{entryId}": {
+      "schema": { "$ref": "#/entities/PointsLedgerEntry" },
+      "description": "Immutable points transaction audit ledger."
+    },
+    "/evidence_url_locks/{urlHash}": {
+      "schema": { "$ref": "#/entities/EvidenceUrlLock" },
+      "description": "Anonymized duplicate evidence URL counter for suspicious claim detection."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminMember" },
+      "description": "Delegated administrator role documents."
+    }
+  }
+}

@@ -166,7 +166,7 @@ export const FundraisingHub: React.FC<FundraisingHubProps> = ({
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-xl font-semibold text-slate-900 dark:text-white tracking-tight">
+            <h2 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
               Fundraising &amp; Venture Capital Rounds Hub
             </h2>
             <DataProvenanceBadge
@@ -336,7 +336,7 @@ export const FundraisingHub: React.FC<FundraisingHubProps> = ({
                           </span>
                         )}
                         {r.isFeatured && (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#F59E0B]">
+                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#F59E0B]">
                             <Star className="w-3 h-3 fill-[#F59E0B]" />
                             Featured
                           </span>
@@ -348,7 +348,7 @@ export const FundraisingHub: React.FC<FundraisingHubProps> = ({
                           compact
                         />
                       </div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 font-mono">
+                      <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 font-mono">
                         Data Ref:{' '}
                         <span className="text-[#0052FF] dark:text-[#38BDF8]">{refLabel}</span>
                       </div>
@@ -412,7 +412,7 @@ export const FundraisingHub: React.FC<FundraisingHubProps> = ({
                           target="_blank"
                           rel="noopener noreferrer"
                           onClick={(e) => openExternalUrl(e, safeSourceUrl)}
-                          className="inline-flex items-center gap-1 text-[11px] text-[#0052FF] dark:text-[#38BDF8] hover:underline font-medium mt-0.5"
+                          className="inline-flex items-center gap-1 text-xs text-[#0052FF] dark:text-[#38BDF8] hover:underline font-medium mt-0.5"
                         >
                           <span>Verify Round</span>
                           <ExternalLink className="w-2.5 h-2.5" />

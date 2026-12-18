@@ -22,8 +22,15 @@ import type {
 } from '../../types';
 import {
   fetchBinanceLaunchpadBenchmarks,
+  fetchClankerLaunches,
+  fetchCoinbaseLobstarPair,
+  fetchFourMemePairs,
   fetchLiveLaunchpadEcosystemTokens,
   fetchLiveTokenLaunchNotices,
+  fetchPumpFunPools,
+  type ClankerLaunchItem,
+  type DexPairSpotlightItem,
+  type GeckoPoolLaunchItem,
   type LiveLaunchpadToken,
   type LiveTokenLaunchNotice,
 } from '../../services/api';
@@ -41,7 +48,8 @@ interface LaunchpadsTrackerProps {
   onSelectProject?: (project: ProjectProfile) => void;
 }
 
-type LaunchpadSubTab = 'platforms' | 'sales' | 'ecosystem';
+type LaunchpadSubTab = 'platforms' | 'onchain' | 'ecosystem' | 'sales';
+type OnchainVenue = 'pumpfun' | 'clanker' | 'fourmeme';
 
 const PLATFORM_CATEGORIES = [
   'All',
@@ -60,24 +68,53 @@ export const LaunchpadsTracker: React.FC<LaunchpadsTrackerProps> = ({
   onSelectProject,
 }) => {
   const [subTab, setSubTab] = useState<LaunchpadSubTab>('platforms');
+  const [onchainVenue, setOnchainVenue] = useState<OnchainVenue>('pumpfun');
   const [benchmarks, setBenchmarks] = useState<LaunchpadSpotBenchmark[]>([]);
   const [ecosystemCoins, setEcosystemCoins] = useState<LiveLaunchpadToken[]>([]);
   const [launchNotices, setLaunchNotices] = useState<LiveTokenLaunchNotice[]>([]);
+  const [clankerTokens, setClankerTokens] = useState<ClankerLaunchItem[]>([]);
+  const [pumpPools, setPumpPools] = useState<GeckoPoolLaunchItem[]>([]);
+  const [fourMemePairs, setFourMemePairs] = useState<DexPairSpotlightItem[]>([]);
+  const [lobstarPair, setLobstarPair] = useState<DexPairSpotlightItem | null>(null);
   const [benchmarksLive, setBenchmarksLive] = useState(false);
   const [benchmarksLoading, setBenchmarksLoading] = useState(false);
 
   const loadBenchmarks = useCallback(async () => {
     setBenchmarksLoading(true);
     try {
-      const [bncRes, ecoRes, noticeRes] = await Promise.all([
+      const [
+        bncRes,
+        ecoRes,
+        noticeRes,
+        clankerRes,
+        pumpRes,
+        fourRes,
+        lobstarRes,
+      ] = await Promise.all([
         fetchBinanceLaunchpadBenchmarks(),
         fetchLiveLaunchpadEcosystemTokens(),
         fetchLiveTokenLaunchNotices(),
+        fetchClankerLaunches(),
+        fetchPumpFunPools(),
+        fetchFourMemePairs(),
+        fetchCoinbaseLobstarPair(),
       ]);
       if (bncRes.data.length > 0) setBenchmarks(bncRes.data);
       if (ecoRes.data.length > 0) setEcosystemCoins(ecoRes.data);
       if (noticeRes.data.length > 0) setLaunchNotices(noticeRes.data);
-      setBenchmarksLive(bncRes.isLive || ecoRes.isLive || noticeRes.isLive);
+      if (clankerRes.data.length > 0) setClankerTokens(clankerRes.data);
+      if (pumpRes.data.length > 0) setPumpPools(pumpRes.data);
+      if (fourRes.data.length > 0) setFourMemePairs(fourRes.data);
+      if (lobstarRes.data) setLobstarPair(lobstarRes.data);
+      setBenchmarksLive(
+        bncRes.isLive ||
+          ecoRes.isLive ||
+          noticeRes.isLive ||
+          clankerRes.isLive ||
+          pumpRes.isLive ||
+          fourRes.isLive ||
+          lobstarRes.isLive
+      );
     } finally {
       setBenchmarksLoading(false);
     }
@@ -198,14 +235,14 @@ export const LaunchpadsTracker: React.FC<LaunchpadsTrackerProps> = ({
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-xl font-semibold text-slate-900 dark:text-white tracking-tight">
+            <h2 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
               Launchpads &amp; IDO / ICO / IEO Hub
             </h2>
             <DataProvenanceBadge
               state={benchmarksLive ? 'live' : 'cached'}
               sourceName={
                 benchmarksLive
-                  ? 'CoinGecko Launchpad API + Binance + Bybit'
+                  ? 'Pump.fun · Clanker · Four.meme · CoinGecko · Binance'
                   : 'Curated Verified Registry'
               }
               lastObserved={benchmarksLive ? new Date().toISOString() : '2026-12-10'}
@@ -213,7 +250,7 @@ export const LaunchpadsTracker: React.FC<LaunchpadsTrackerProps> = ({
             />
           </div>
           <p className="text-sm text-slate-600 dark:text-slate-400 mt-0.5">
-            Live launchpad tokens, exchange Launchpool/TGE announcements, {launchpadPlatforms.length} launchpad platforms, and {idoSales.length} token sales.
+            Live Pump.fun, Clanker, Four.meme &amp; Coinbase DEX launches, CEX Launchpool notices, {launchpadPlatforms.length} launchpad platforms, and {idoSales.length} token sales.
           </p>
         </div>
 
@@ -230,6 +267,20 @@ export const LaunchpadsTracker: React.FC<LaunchpadsTrackerProps> = ({
             >
               <Layers className="w-3.5 h-3.5" />
               <span>Launchpads ({launchpadPlatforms.length})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setSubTab('onchain')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
+                subTab === 'onchain'
+                  ? 'bg-[#0052FF] text-white'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+              }`}
+            >
+              <Rocket className="w-3.5 h-3.5" />
+              <span>
+                On-Chain Factories ({pumpPools.length + clankerTokens.length + fourMemePairs.length})
+              </span>
             </button>
             <button
               type="button"
@@ -252,7 +303,7 @@ export const LaunchpadsTracker: React.FC<LaunchpadsTrackerProps> = ({
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
               }`}
             >
-              <Rocket className="w-3.5 h-3.5" />
+              <BarChart2 className="w-3.5 h-3.5" />
               <span>IDO / ICO / IEO Sales ({idoSales.length})</span>
             </button>
           </div>
@@ -294,7 +345,7 @@ export const LaunchpadsTracker: React.FC<LaunchpadsTrackerProps> = ({
                 Live Launchpad &amp; Launchpool Token Spot Benchmarks
               </h3>
             </div>
-            <span className="text-[11px] font-mono text-teal-600 dark:text-[#14B8A6]">
+            <span className="text-xs font-mono text-teal-600 dark:text-[#14B8A6]">
               Live · Binance Spot API ({benchmarks.length} Tokens)
             </span>
           </div>
@@ -316,7 +367,7 @@ export const LaunchpadsTracker: React.FC<LaunchpadsTrackerProps> = ({
                       {b.baseAsset}/USDT
                     </span>
                     <span
-                      className={`text-[11px] font-mono font-semibold tabular-nums ${
+                      className={`text-xs font-mono font-semibold tabular-nums ${
                         isUp ? 'text-teal-600 dark:text-[#14B8A6]' : 'text-rose-600 dark:text-[#EF4444]'
                       }`}
                     >
@@ -326,7 +377,7 @@ export const LaunchpadsTracker: React.FC<LaunchpadsTrackerProps> = ({
                   <div className="text-sm font-mono font-bold tabular-nums text-slate-900 dark:text-white">
                     {formatUsd(b.lastPrice)}
                   </div>
-                  <div className="text-[10px] font-mono text-slate-500 dark:text-slate-400 tabular-nums">
+                  <div className="text-xs font-mono text-slate-500 dark:text-slate-400 tabular-nums">
                     24h Vol {formatUsd(b.quoteVolume, true)}
                   </div>
                 </a>
@@ -346,7 +397,7 @@ export const LaunchpadsTracker: React.FC<LaunchpadsTrackerProps> = ({
                 Live Exchange Listings, Launchpools &amp; TGE Feeds
               </h3>
             </div>
-            <span className="text-[11px] font-mono text-teal-600 dark:text-[#14B8A6]">
+            <span className="text-xs font-mono text-teal-600 dark:text-[#14B8A6]">
               Live · Binance CMS &amp; Bybit Announcements API ({launchNotices.length} Releases)
             </span>
           </div>
@@ -362,7 +413,7 @@ export const LaunchpadsTracker: React.FC<LaunchpadsTrackerProps> = ({
                   onClick={(e) => openExternalUrl(e, safeUrl)}
                   className="p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] transition-colors flex flex-col justify-between gap-1.5 group"
                 >
-                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <div className="flex items-center justify-between gap-2 text-xs">
                     <span className="font-semibold text-[#0052FF] dark:text-[#38BDF8]">
                       {n.venueName} · {n.categoryLabel}
                     </span>
@@ -464,7 +515,7 @@ export const LaunchpadsTracker: React.FC<LaunchpadsTrackerProps> = ({
                             {lp.kycRequirement}
                           </span>
                           {lp.isFeatured && (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#F59E0B]">
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#F59E0B]">
                               <Star className="w-3 h-3 fill-[#F59E0B]" />
                               Featured
                             </span>
@@ -490,7 +541,7 @@ export const LaunchpadsTracker: React.FC<LaunchpadsTrackerProps> = ({
                     </div>
 
                     {lp.description && (
-                      <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                      <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed leading-relaxed">
                         {lp.description}
                       </p>
                     )}
@@ -567,7 +618,373 @@ export const LaunchpadsTracker: React.FC<LaunchpadsTrackerProps> = ({
         </div>
       )}
 
-      {/* SUB-TAB 2: LIVE COINGECKO LAUNCHPAD ECOSYSTEM TOKENS */}
+      {/* SUB-TAB 2: ON-CHAIN TOKEN FACTORIES (PUMP.FUN · CLANKER · FOUR.MEME · COINBASE LOBSTAR) */}
+      {subTab === 'onchain' && (
+        <div className="space-y-5">
+          {/* Coinbase DEX / Solana LOBSTAR Live Spotlight */}
+          <section className="p-4 sm:p-5 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] shadow-sm dark:shadow-none">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span className="font-semibold text-[#0052FF] dark:text-[#38BDF8]">
+                    Coinbase DEX · Solana Spotlight
+                  </span>
+                  <span className="text-slate-400">·</span>
+                  <span className="font-mono text-teal-600 dark:text-[#14B8A6]">
+                    {lobstarPair ? 'Live On-Chain Liquidity Verified' : 'Awaiting Live Pool Sync'}
+                  </span>
+                </div>
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                  {lobstarPair ? `${lobstarPair.name} (${lobstarPair.symbol})` : 'Lobstar (LOBSTAR) · Solana DEX Tracked Asset'}
+                </h3>
+                <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed font-mono break-all">
+                  Mint: AVF9F4C4j8b1Kh4BmNHqybDaHgnZpJ7W7yLvL7hUpump · Pool DEX:{' '}
+                  {lobstarPair?.dexId || 'pumpswap'}
+                </p>
+              </div>
+
+              {lobstarPair ? (
+                <div className="flex flex-wrap items-center gap-3 sm:gap-5 font-mono tabular-nums">
+                  <div>
+                    <div className="text-xs text-slate-500 dark:text-slate-400 font-sans">Spot Price</div>
+                    <div className="text-base font-bold text-slate-900 dark:text-white">
+                      {formatUsd(lobstarPair.priceUsd)}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-xs text-slate-500 dark:text-slate-400 font-sans">24h Change</div>
+                    <div
+                      className={`text-sm font-bold ${
+                        lobstarPair.change24hPct >= 0
+                          ? 'text-emerald-600 dark:text-[#10B981]'
+                          : 'text-rose-600 dark:text-[#EF4444]'
+                      }`}
+                    >
+                      {formatPercent(lobstarPair.change24hPct)}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-xs text-slate-500 dark:text-slate-400 font-sans">24h Volume</div>
+                    <div className="text-sm font-semibold text-slate-900 dark:text-white">
+                      {formatUsd(lobstarPair.volume24hUsd, true)}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-xs text-slate-500 dark:text-slate-400 font-sans">Liquidity</div>
+                    <div className="text-sm font-semibold text-slate-900 dark:text-white">
+                      {formatUsd(lobstarPair.liquidityUsd, true)}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 font-sans">
+                    <a
+                      href={sanitizeExternalUrl('https://www.coinbase.com/price/lobstar')}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) =>
+                        openExternalUrl(e, sanitizeExternalUrl('https://www.coinbase.com/price/lobstar'))
+                      }
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0052FF] hover:bg-blue-600 text-xs font-semibold text-white transition-colors whitespace-nowrap"
+                    >
+                      <span>Coinbase Asset Page</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                    <a
+                      href={sanitizeExternalUrl(lobstarPair.url)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => openExternalUrl(e, sanitizeExternalUrl(lobstarPair.url))}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap"
+                    >
+                      <span>DexScreener Pool</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </div>
+                </div>
+              ) : (
+                <div className="text-xs text-slate-500 dark:text-slate-400">
+                  {benchmarksLoading ? 'Querying live Solana DEX pair...' : 'Press Sync Live to refresh Coinbase DEX asset telemetry.'}
+                </div>
+              )}
+            </div>
+          </section>
+
+          {/* Interactive Protocol Factory Switcher */}
+          <section className="rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] overflow-hidden shadow-sm dark:shadow-none">
+            <div className="p-4 border-b border-slate-200 dark:border-[#1E293B] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                  Permissionless Launch Factories · Pump.fun (Solana) · Clanker (Base) · Four.meme (BSC)
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  Direct keyless public endpoints tracking newly created tokens, AMM pools, 24h volume, and explorers.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1 p-1 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
+                {(
+                  [
+                    { id: 'pumpfun', label: `Pump.fun (${pumpPools.length})`, url: 'https://pump.fun' },
+                    { id: 'clanker', label: `Clanker (${clankerTokens.length})`, url: 'https://www.clanker.world' },
+                    { id: 'fourmeme', label: `Four.meme (${fourMemePairs.length})`, url: 'https://four.meme' },
+                  ] as const
+                ).map((venue) => (
+                  <button
+                    key={venue.id}
+                    type="button"
+                    onClick={() => setOnchainVenue(venue.id)}
+                    className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
+                      onchainVenue === venue.id
+                        ? 'bg-[#0052FF] text-white'
+                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                    }`}
+                  >
+                    {venue.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {onchainVenue === 'pumpfun' && (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-slate-200 dark:border-[#1E293B] text-xs font-medium text-slate-500 dark:text-slate-400 bg-slate-50/70 dark:bg-transparent">
+                      <th className="py-3 px-4">Solana Pump.fun Pool</th>
+                      <th className="py-3 px-4 text-right">Price</th>
+                      <th className="py-3 px-4 text-right">24h %</th>
+                      <th className="py-3 px-4 text-right">24h Volume</th>
+                      <th className="py-3 px-4 text-right hidden sm:table-cell">Liquidity</th>
+                      <th className="py-3 px-4 text-right hidden md:table-cell">FDV</th>
+                      <th className="py-3 px-4 text-right">Verify</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200 dark:divide-[#1E293B] text-[13px]">
+                    {pumpPools.map((p) => {
+                      const safeUrl = sanitizeExternalUrl(p.externalUrl);
+                      const isUp = p.priceChange24hPct >= 0;
+                      return (
+                        <tr key={p.id} className="hover:bg-slate-50 dark:hover:bg-[#1E293B]/40 h-12">
+                          <td className="py-3.5 px-4">
+                            <div className="font-semibold text-slate-900 dark:text-white">{p.name}</div>
+                            <div className="text-xs font-mono text-slate-400">
+                              {p.poolAddress.slice(0, 6)}...{p.poolAddress.slice(-4)}
+                            </div>
+                          </td>
+                          <td className="py-3.5 px-4 text-right font-mono tabular-nums font-semibold text-slate-900 dark:text-white">
+                            {formatUsd(p.basePriceUsd)}
+                          </td>
+                          <td
+                            className={`py-2.5 px-4 text-right font-mono tabular-nums font-semibold ${
+                              isUp ? 'text-emerald-600 dark:text-[#10B981]' : 'text-rose-600 dark:text-[#EF4444]'
+                            }`}
+                          >
+                            {formatPercent(p.priceChange24hPct)}
+                          </td>
+                          <td className="py-3.5 px-4 text-right font-mono tabular-nums text-slate-800 dark:text-slate-200">
+                            {formatUsd(p.volume24hUsd, true)}
+                          </td>
+                          <td className="py-3.5 px-4 text-right font-mono tabular-nums text-slate-600 dark:text-slate-300 hidden sm:table-cell">
+                            {formatUsd(p.liquidityUsd, true)}
+                          </td>
+                          <td className="py-3.5 px-4 text-right font-mono tabular-nums text-slate-600 dark:text-slate-300 hidden md:table-cell">
+                            {p.fdvUsd ? formatUsd(p.fdvUsd, true) : '—'}
+                          </td>
+                          <td className="py-3.5 px-4 text-right">
+                            <a
+                              href={safeUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={(e) => openExternalUrl(e, safeUrl)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-medium text-[#0052FF] dark:text-[#38BDF8]"
+                            >
+                              <span>GeckoTerminal</span>
+                              <ExternalLink className="w-3 h-3" />
+                            </a>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                    {pumpPools.length === 0 && (
+                      <tr>
+                        <td colSpan={7} className="py-8 text-center text-slate-500 dark:text-slate-400">
+                          {benchmarksLoading ? 'Loading live Pump.fun Solana pools...' : 'No live Pump.fun pools returned. Click Sync Live.'}
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {onchainVenue === 'clanker' && (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-slate-200 dark:border-[#1E293B] text-xs font-medium text-slate-500 dark:text-slate-400 bg-slate-50/70 dark:bg-transparent">
+                      <th className="py-3 px-4">Base Clanker Deployments</th>
+                      <th className="py-3 px-4">Contract (Base)</th>
+                      <th className="py-3 px-4 text-right">Deployed</th>
+                      <th className="py-3 px-4 text-right">MCap / Est.</th>
+                      <th className="py-3 px-4 text-right">Official &amp; Explorer</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200 dark:divide-[#1E293B] text-[13px]">
+                    {clankerTokens.map((t) => {
+                      const safeClankerUrl = sanitizeExternalUrl(t.clankerUrl);
+                      const safeBaseScan = sanitizeExternalUrl(t.basescanUrl);
+                      return (
+                        <tr key={t.contractAddress} className="hover:bg-slate-50 dark:hover:bg-[#1E293B]/40 h-12">
+                          <td className="py-3.5 px-4">
+                            <div className="flex items-center gap-2">
+                              {t.imageUrl && (
+                                <img
+                                  src={t.imageUrl}
+                                  alt={t.symbol}
+                                  referrerPolicy="no-referrer"
+                                  className="w-5 h-5 rounded-full bg-slate-100 dark:bg-[#1E293B] object-cover"
+                                />
+                              )}
+                              <div>
+                                <span className="font-semibold text-slate-900 dark:text-white">{t.name}</span>
+                                <span className="ml-1.5 font-mono text-slate-400">{t.symbol}</span>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="py-3.5 px-4 font-mono text-slate-600 dark:text-slate-300">
+                            {t.contractAddress.slice(0, 8)}...{t.contractAddress.slice(-6)}
+                          </td>
+                          <td className="py-3.5 px-4 text-right font-mono text-slate-500 dark:text-slate-400">
+                            {formatTimeAgo(t.createdAt)}
+                          </td>
+                          <td className="py-3.5 px-4 text-right font-mono tabular-nums font-semibold text-slate-900 dark:text-white">
+                            {t.marketCapUsd ? formatUsd(t.marketCapUsd, true) : 'Unindexed'}
+                          </td>
+                          <td className="py-3.5 px-4 text-right">
+                            <div className="inline-flex items-center gap-2">
+                              <a
+                                href={safeClankerUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={(e) => openExternalUrl(e, safeClankerUrl)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-medium text-[#0052FF] dark:text-[#38BDF8]"
+                              >
+                                <span>Clanker</span>
+                                <ExternalLink className="w-3 h-3" />
+                              </a>
+                              <a
+                                href={safeBaseScan}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={(e) => openExternalUrl(e, safeBaseScan)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-medium text-slate-700 dark:text-slate-200"
+                              >
+                                <span>BaseScan</span>
+                                <ExternalLink className="w-3 h-3" />
+                              </a>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                    {clankerTokens.length === 0 && (
+                      <tr>
+                        <td colSpan={5} className="py-8 text-center text-slate-500 dark:text-slate-400">
+                          {benchmarksLoading ? 'Fetching Clanker Base factory launches...' : 'No recent Clanker launches returned. Click Sync Live.'}
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {onchainVenue === 'fourmeme' && (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-slate-200 dark:border-[#1E293B] text-xs font-medium text-slate-500 dark:text-slate-400 bg-slate-50/70 dark:bg-transparent">
+                      <th className="py-3 px-4">BNB Chain Pair (Four.meme)</th>
+                      <th className="py-3 px-4 text-right">Spot Price</th>
+                      <th className="py-3 px-4 text-right">24h %</th>
+                      <th className="py-3 px-4 text-right">24h Volume</th>
+                      <th className="py-3 px-4 text-right hidden sm:table-cell">Liquidity</th>
+                      <th className="py-3 px-4 text-right">Links</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200 dark:divide-[#1E293B] text-[13px]">
+                    {fourMemePairs.map((pair) => {
+                      const safeUrl = sanitizeExternalUrl(pair.url);
+                      const isUp = pair.change24hPct >= 0;
+                      return (
+                        <tr key={pair.id} className="hover:bg-slate-50 dark:hover:bg-[#1E293B]/40 h-12">
+                          <td className="py-3.5 px-4">
+                            <div className="font-semibold text-slate-900 dark:text-white">
+                              {pair.name || pair.symbol}{' '}
+                              <span className="font-mono text-slate-400">{pair.symbol}</span>
+                            </div>
+                            <div className="text-xs font-mono text-slate-400">
+                              DEX: {pair.dexId} · {pair.pairAddress.slice(0, 6)}...{pair.pairAddress.slice(-4)}
+                            </div>
+                          </td>
+                          <td className="py-3.5 px-4 text-right font-mono tabular-nums font-semibold text-slate-900 dark:text-white">
+                            {formatUsd(pair.priceUsd)}
+                          </td>
+                          <td
+                            className={`py-2.5 px-4 text-right font-mono tabular-nums font-semibold ${
+                              isUp ? 'text-emerald-600 dark:text-[#10B981]' : 'text-rose-600 dark:text-[#EF4444]'
+                            }`}
+                          >
+                            {formatPercent(pair.change24hPct)}
+                          </td>
+                          <td className="py-3.5 px-4 text-right font-mono tabular-nums text-slate-800 dark:text-slate-200">
+                            {formatUsd(pair.volume24hUsd, true)}
+                          </td>
+                          <td className="py-3.5 px-4 text-right font-mono tabular-nums text-slate-600 dark:text-slate-300 hidden sm:table-cell">
+                            {formatUsd(pair.liquidityUsd, true)}
+                          </td>
+                          <td className="py-3.5 px-4 text-right">
+                            <div className="inline-flex items-center gap-2">
+                              <a
+                                href={safeUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={(e) => openExternalUrl(e, safeUrl)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-medium text-[#0052FF] dark:text-[#38BDF8]"
+                              >
+                                <span>DexScreener</span>
+                                <ExternalLink className="w-3 h-3" />
+                              </a>
+                              <a
+                                href={sanitizeExternalUrl('https://four.meme')}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={(e) => openExternalUrl(e, sanitizeExternalUrl('https://four.meme'))}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-medium text-slate-700 dark:text-slate-200"
+                              >
+                                <span>Four.meme</span>
+                                <ExternalLink className="w-3 h-3" />
+                              </a>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                    {fourMemePairs.length === 0 && (
+                      <tr>
+                        <td colSpan={6} className="py-8 text-center text-slate-500 dark:text-slate-400">
+                          {benchmarksLoading ? 'Querying Four.meme BSC pools...' : 'No live Four.meme BSC markets returned. Click Sync Live.'}
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+
+      {/* SUB-TAB 3: LIVE COINGECKO LAUNCHPAD ECOSYSTEM TOKENS */}
       {subTab === 'ecosystem' && (
         <section className="rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] overflow-hidden shadow-sm dark:shadow-none">
           <div className="p-4 border-b border-slate-200 dark:border-[#1E293B] flex flex-wrap items-center justify-between gap-2">
@@ -579,7 +996,7 @@ export const LaunchpadsTracker: React.FC<LaunchpadsTrackerProps> = ({
                 Real-time prices, 24h performance, market caps, and liquidity for top launchpad ecosystem tokens.
               </p>
             </div>
-            <span className="text-[11px] font-mono text-teal-600 dark:text-[#14B8A6]">
+            <span className="text-xs font-mono text-teal-600 dark:text-[#14B8A6]">
               Live · CoinGecko /coins/markets (category=launchpad)
             </span>
           </div>
@@ -596,7 +1013,7 @@ export const LaunchpadsTracker: React.FC<LaunchpadsTrackerProps> = ({
                   <th className="py-3 px-4 text-right">Official Page</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200 dark:divide-[#1E293B] text-xs">
+              <tbody className="divide-y divide-slate-200 dark:divide-[#1E293B] text-[13px]">
                 {ecosystemCoins.map((c, idx) => {
                   const safeUrl = sanitizeExternalUrl(c.officialUrl);
                   const isUp = c.change24hPct >= 0;
@@ -605,10 +1022,10 @@ export const LaunchpadsTracker: React.FC<LaunchpadsTrackerProps> = ({
                       key={c.id}
                       className="hover:bg-slate-50 dark:hover:bg-[#1E293B]/40 transition-colors h-12"
                     >
-                      <td className="py-2.5 px-4 font-mono tabular-nums text-slate-500">
+                      <td className="py-3.5 px-4 font-mono tabular-nums text-slate-500">
                         {c.marketCapRank || idx + 1}
                       </td>
-                      <td className="py-2.5 px-4">
+                      <td className="py-3.5 px-4">
                         <div className="flex items-center gap-2">
                           {c.image && (
                             <img
@@ -624,7 +1041,7 @@ export const LaunchpadsTracker: React.FC<LaunchpadsTrackerProps> = ({
                           <span className="font-mono text-slate-400">{c.symbol}</span>
                         </div>
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono tabular-nums font-semibold text-slate-900 dark:text-white">
+                      <td className="py-3.5 px-4 text-right font-mono tabular-nums font-semibold text-slate-900 dark:text-white">
                         {formatUsd(c.currentPrice)}
                       </td>
                       <td
@@ -636,19 +1053,19 @@ export const LaunchpadsTracker: React.FC<LaunchpadsTrackerProps> = ({
                       >
                         {formatPercent(c.change24hPct)}
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-800 dark:text-slate-200">
+                      <td className="py-3.5 px-4 text-right font-mono tabular-nums text-slate-800 dark:text-slate-200">
                         {formatUsd(c.marketCap, true)}
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-600 dark:text-slate-300 hidden sm:table-cell">
+                      <td className="py-3.5 px-4 text-right font-mono tabular-nums text-slate-600 dark:text-slate-300 hidden sm:table-cell">
                         {formatUsd(c.volume24h, true)}
                       </td>
-                      <td className="py-2.5 px-4 text-right">
+                      <td className="py-3.5 px-4 text-right">
                         <a
                           href={safeUrl}
                           target="_blank"
                           rel="noopener noreferrer"
                           onClick={(e) => openExternalUrl(e, safeUrl)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-[11px] font-medium text-[#0052FF] dark:text-[#38BDF8]"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-medium text-[#0052FF] dark:text-[#38BDF8]"
                         >
                           <span>CoinGecko</span>
                           <ExternalLink className="w-3 h-3" />
@@ -672,7 +1089,7 @@ export const LaunchpadsTracker: React.FC<LaunchpadsTrackerProps> = ({
         </section>
       )}
 
-      {/* SUB-TAB 2: ACTIVE & UPCOMING TOKEN SALES */}
+      {/* SUB-TAB 4: ACTIVE & UPCOMING TOKEN SALES */}
       {subTab === 'sales' && (
         <div className="space-y-5">
           <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
@@ -816,7 +1233,7 @@ export const LaunchpadsTracker: React.FC<LaunchpadsTrackerProps> = ({
                               </a>
                             )}
                             {sale.isFeatured && (
-                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#F59E0B]">
+                              <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#F59E0B]">
                                 <Star className="w-3 h-3 fill-[#F59E0B]" />
                                 Featured
                               </span>
@@ -840,7 +1257,7 @@ export const LaunchpadsTracker: React.FC<LaunchpadsTrackerProps> = ({
                             const liveSpot = liveSpotByTicker.get(sale.ticker.toUpperCase());
                             if (!liveSpot) return null;
                             return (
-                              <div className="text-[10px] text-teal-600 dark:text-[#14B8A6]">
+                              <div className="text-xs text-teal-600 dark:text-[#14B8A6]">
                                 Live Spot: {formatUsd(liveSpot.price)} ({formatPercent(liveSpot.change24h)})
                               </div>
                             );

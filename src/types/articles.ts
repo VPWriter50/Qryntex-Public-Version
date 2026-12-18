@@ -5,12 +5,9 @@ export type ArticleSourceCategory =
   | 'Qryntex Original';
 
 export type ArticleIntelligenceCategory =
-  | 'Featured'
-  | 'Latest'
-  | 'Trending'
-  | 'Announcements'
-  | 'Research'
-  | 'Education';
+  | 'Educational Articles'
+  | 'Research Articles'
+  | 'Market Reports';
 
 export type ArticleSummaryStatus = 'generated' | 'excerpt-only' | 'unavailable';
 
