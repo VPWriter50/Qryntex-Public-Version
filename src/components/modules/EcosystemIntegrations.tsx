@@ -163,6 +163,10 @@ const sourceLinks = [
   { name: 'Uniswap', detail: 'Pools indexed through DEX Screener', url: 'https://developers.uniswap.org/docs/ecosystem/subgraphs/overview' },
   { name: 'Lido', detail: 'Official staking APR endpoint', url: 'https://docs.lido.fi/integrations/api/' },
   { name: 'Circle / USDC', detail: 'Supply and chain coverage via DefiLlama', url: 'https://www.circle.com/usdc' },
+  { name: 'Pendle', detail: 'Fixed-yield and yield-trading markets', url: 'https://docs.pendle.finance/pendle-v2-dev/Backend/ApiOverview' },
+  { name: 'Raydium', detail: 'Solana pools, liquidity and volume', url: 'https://docs.raydium.io/api-reference/api-v3/overview' },
+  { name: 'Jupiter', detail: 'Solana token trust and market data', url: 'https://developers.jup.ag/docs/tokens' },
+  { name: 'Hyperliquid', detail: 'Perpetual mark, funding and open interest', url: 'https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals' },
 ];
 
 export const EcosystemIntegrations: React.FC<{ protocols: DefiProtocol[]; yields: DefiYieldPool[] }> = ({ protocols, yields }) => {
