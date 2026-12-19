@@ -303,7 +303,6 @@ export const EcosystemIntegrations: React.FC<{ protocols: DefiProtocol[]; yields
             </thead>
             <tbody>
               {data.aave.slice(0, 16).map((market) => {
-                const symbols = Array.from(new Set([...(market.supplyReserves || []), ...(market.borrowReserves || [])].map((reserve) => reserve.underlyingToken?.symbol).filter(Boolean))).slice(0, 6);
                 return <tr key={`${market.chain.chainId}-${market.address}`} className="border-t border-slate-100 dark:border-[#1E293B]">
                   <td className="p-3"><div className="font-semibold text-slate-900 dark:text-white">{market.name}</div><div className="text-[10px] text-slate-500">{market.chain.name} · {market.chain.chainId}</div></td>
                   <td className="p-3 text-right font-mono">{formatUsd(numberValue(market.totalMarketSize) || 0, true)}</td>
