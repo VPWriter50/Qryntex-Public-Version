@@ -1017,7 +1017,7 @@ export const DefiExplorer: React.FC<DefiExplorerProps> = ({
         </section>
       )}
 
-      {activeTab === 'integrations' && <EcosystemIntegrations />}
+      {activeTab === 'integrations' && <EcosystemIntegrations protocols={protocols} yields={yields} />}
 
       {/* TAB 5: CHAIN TVL COMPARISON LEADERBOARD */}
       {activeTab === 'chains' && (
