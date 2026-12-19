@@ -221,13 +221,13 @@ export const CryptoHeatmap: React.FC<CryptoHeatmapProps> = ({
         volume: s.volume24hUsd,
         sparkline: s.sparkline7d,
         kind: 'stock',
-        subtitle: `${s.issuerPlatform} · Underlying $${s.underlyingTicker}`,
-        buyPrimaryUrl: s.buyUrls.primary,
-        buyPrimaryLabel: s.buyUrls.primaryLabel,
-        coinbaseBuyUrl: s.buyUrls.coinbase || 'https://www.coinbase.com/advanced-trade',
-        binanceBuyUrl: s.buyUrls.binance || 'https://www.binance.com/en/web3wallet',
-        robinhoodBuyUrl: s.buyUrls.robinhood || `https://robinhood.com/stocks/${s.underlyingTicker}`,
-        krakenBuyUrl: s.buyUrls.kraken || 'https://www.kraken.com/xstocks',
+        subtitle: `Tokenized Equity (not underlying $${s.underlyingTicker} share) · ${s.issuerPlatform}`,
+        buyPrimaryUrl: s.coingeckoUrl,
+        buyPrimaryLabel: 'Verify Token & Chain',
+        coinbaseBuyUrl: '',
+        binanceBuyUrl: '',
+        robinhoodBuyUrl: '',
+        krakenBuyUrl: '',
         coingeckoUrl: s.coingeckoUrl,
       }));
     }
@@ -671,53 +671,67 @@ export const CryptoHeatmap: React.FC<CryptoHeatmapProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {/* Direct Exchange Buy Options (Coinbase, Binance, Robinhood, Kraken) */}
-            <a
-              href={sanitizeExternalUrl(selectedItem.coinbaseBuyUrl)}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={(e) => openExternalUrl(e, selectedItem.coinbaseBuyUrl)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0052FF] hover:bg-blue-600 text-xs font-semibold text-white transition-colors whitespace-nowrap"
-            >
-              <ShoppingBag className="w-3.5 h-3.5" />
-              <span>Buy on Coinbase</span>
-              <ExternalLink className="w-3 h-3" />
-            </a>
-
-            <a
-              href={sanitizeExternalUrl(selectedItem.binanceBuyUrl)}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={(e) => openExternalUrl(e, selectedItem.binanceBuyUrl)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-900 dark:bg-[#F59E0B] hover:opacity-90 text-xs font-semibold text-white dark:text-slate-950 transition-opacity whitespace-nowrap"
-            >
-              <span>Buy on Binance</span>
-              <ExternalLink className="w-3 h-3" />
-            </a>
-
-            {selectedItem.robinhoodBuyUrl && (
+            {selectedItem.kind === 'stock' ? (
               <a
-                href={sanitizeExternalUrl(selectedItem.robinhoodBuyUrl)}
+                href={sanitizeExternalUrl(selectedItem.coingeckoUrl)}
                 target="_blank"
                 rel="noopener noreferrer"
-                onClick={(e) => openExternalUrl(e, selectedItem.robinhoodBuyUrl!)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white transition-colors whitespace-nowrap"
+                onClick={(e) => openExternalUrl(e, selectedItem.coingeckoUrl)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0052FF] hover:bg-blue-600 text-xs font-semibold text-white transition-colors whitespace-nowrap"
               >
-                <span>Buy on Robinhood</span>
+                <span>Verify Token, Chain &amp; Venues (CoinGecko)</span>
                 <ExternalLink className="w-3 h-3" />
               </a>
-            )}
+            ) : (
+              <>
+                <a
+                  href={sanitizeExternalUrl(selectedItem.coinbaseBuyUrl)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(e) => openExternalUrl(e, selectedItem.coinbaseBuyUrl)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0052FF] hover:bg-blue-600 text-xs font-semibold text-white transition-colors whitespace-nowrap"
+                >
+                  <ShoppingBag className="w-3.5 h-3.5" />
+                  <span>Buy on Coinbase</span>
+                  <ExternalLink className="w-3 h-3" />
+                </a>
 
-            <a
-              href={sanitizeExternalUrl(selectedItem.krakenBuyUrl)}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={(e) => openExternalUrl(e, selectedItem.krakenBuyUrl)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap"
-            >
-              <span>Kraken</span>
-              <ExternalLink className="w-3 h-3" />
-            </a>
+                <a
+                  href={sanitizeExternalUrl(selectedItem.binanceBuyUrl)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(e) => openExternalUrl(e, selectedItem.binanceBuyUrl)}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-900 dark:bg-[#F59E0B] hover:opacity-90 text-xs font-semibold text-white dark:text-slate-950 transition-opacity whitespace-nowrap"
+                >
+                  <span>Buy on Binance</span>
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+
+                {selectedItem.robinhoodBuyUrl && (
+                  <a
+                    href={sanitizeExternalUrl(selectedItem.robinhoodBuyUrl)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(e) => openExternalUrl(e, selectedItem.robinhoodBuyUrl!)}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white transition-colors whitespace-nowrap"
+                  >
+                    <span>Buy on Robinhood</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                )}
+
+                <a
+                  href={sanitizeExternalUrl(selectedItem.krakenBuyUrl)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(e) => openExternalUrl(e, selectedItem.krakenBuyUrl)}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap"
+                >
+                  <span>Kraken</span>
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              </>
+            )}
 
             {selectedItem.kind === 'crypto' && onOpenBinanceTerminal && (
               <button

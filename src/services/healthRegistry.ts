@@ -136,24 +136,25 @@ export function resolveCanonicalSourceId(sourceId: string): string {
 
 export function resolveCanonicalEntityKey(
   kind: 'token' | 'chain' | 'protocol' | 'project' | 'org',
-  raw: string
+  raw: string,
+  identity?: { chain?: string; contractAddress?: string }
 ): string {
   const cleaned = raw
     .trim()
     .toLowerCase()
     .replace(/\s+/g, '-')
     .replace(/[^a-z0-9\-_]/g, '');
+  // Only map true ticker rebrands/symbol conventions — never merge wrapped or staked derivatives (wbtc, cbbtc, weth, steth, wbnb, wsol) with native tokens.
   const tokenAliases: Record<string, string> = {
     xbt: 'btc',
-    wbtc: 'btc',
-    cbbtc: 'btc',
-    weth: 'eth',
-    steth: 'eth',
     matic: 'pol',
-    wbnb: 'bnb',
-    wsol: 'sol',
   };
   const resolved = kind === 'token' ? tokenAliases[cleaned] || cleaned : cleaned;
+  if (kind === 'token' && identity?.chain && identity?.contractAddress) {
+    const chainNorm = identity.chain.trim().toLowerCase().replace(/[^a-z0-9\-_]/g, '');
+    const addrNorm = identity.contractAddress.trim().toLowerCase();
+    return `${kind}:${chainNorm}:${addrNorm}`;
+  }
   return `${kind}:${resolved}`;
 }
 
@@ -309,7 +310,7 @@ export function detectPriceDispersionAnomaly(params: {
     kind: 'price_dispersion',
     severity: params.dispersionBps >= 80 ? 'warning' : 'info',
     entity: params.asset.toUpperCase(),
-    summary: `Cross-exchange spread of ${params.dispersionBps.toFixed(1)} bps between ${params.minVenue} (low) and ${params.maxVenue} (high).`,
+    summary: `Informational cross-venue price difference of ${params.dispersionBps.toFixed(1)} bps between ${params.minVenue} (low) and ${params.maxVenue} (high), before fees and USD/USDT quote basis.`,
     sourceName: 'Multi-Exchange Spot Matrix',
     sourceUrl: params.sourceUrl,
     metricValue: `${params.dispersionBps.toFixed(1)} bps`,
@@ -430,10 +431,10 @@ export function getModuleProvenance(
 
   if (logs.length === 0) {
     return {
-      state: 'cached',
+      state: 'unavailable',
       sourceName: fallbackSourceName,
-      lastObserved: 'Initial Sync',
-      lastFetched: new Date().toISOString(),
+      lastObserved: 'Not yet checked',
+      lastFetched: '',
     };
   }
 

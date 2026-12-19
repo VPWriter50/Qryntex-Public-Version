@@ -562,6 +562,11 @@ async function fetchJsonWithTimeout<T>(url: string, timeoutMs: number): Promise<
 interface Rss2JsonResponse {
   status?: string;
   message?: string;
+  cached?: boolean;
+  stale?: boolean;
+  cachedAt?: string;
+  collectedAt?: string;
+  upstreamStatus?: number;
   feed?: {
     image?: string;
   };
@@ -820,7 +825,7 @@ export async function fetchIntelligenceFeeds(
         latestPublishedAt: prev?.latestPublishedAt || null,
         retrievedCount:
           src.feedType === 'internal' ? freshOriginals.length : prev?.retrievedCount || 0,
-        duplicatesRemoved: 0,
+        duplicatesRemoved: prev?.duplicatesRemoved || 0,
         errorNote: !src.enabled
           ? 'Paused in Source Registry.'
           : prev?.errorNote,
@@ -830,7 +835,7 @@ export async function fetchIntelligenceFeeds(
       return t;
     });
 
-    const { items, totalDuplicatesRemoved } = deduplicateAndClusterArticles(
+    const { items, totalDuplicatesRemoved: passDupes } = deduplicateAndClusterArticles(
       [...freshOriginals, ...cachedExternal],
       telemetryMap
     );
@@ -840,7 +845,7 @@ export async function fetchIntelligenceFeeds(
       telemetry: mergedTelemetry,
       fetchedAt: cached.snapshot.fetchedAt,
       totalRetrieved: items.length,
-      totalDuplicatesRemoved,
+      totalDuplicatesRemoved: Math.max(cached.snapshot.totalDuplicatesRemoved || 0, passDupes),
       usedCache: true,
     };
   }
@@ -982,6 +987,14 @@ export async function fetchIntelligenceFeeds(
           });
         } catch (err) {
           const failure = classifyFailureNote(err);
+          recordHealthLog({
+            sourceId: source.id,
+            sourceName: source.name,
+            endpointUrl: source.feedUrl,
+            status: 'unavailable',
+            lastObserved: 'Unavailable',
+            errorDetail: failure.note,
+          });
           telemetryMap.set(source.id, {
             sourceId: source.id,
             sourceName: source.name,
@@ -1079,6 +1092,14 @@ export async function fetchIntelligenceFeeds(
           });
         } catch (err) {
           const failure = classifyFailureNote(err);
+          recordHealthLog({
+            sourceId: source.id,
+            sourceName: source.name,
+            endpointUrl: source.feedUrl,
+            status: 'unavailable',
+            lastObserved: 'Unavailable',
+            errorDetail: failure.note,
+          });
           telemetryMap.set(source.id, {
             sourceId: source.id,
             sourceName: source.name,
@@ -1268,8 +1289,15 @@ export async function fetchIntelligenceFeeds(
             };
           });
 
-        collectedItems.push(...parsed);
-        const latestDate = parsed.reduce<string | null>(
+        const feedStatus = res.stale ? 'stale' : res.cached ? 'cached' : 'live';
+        const effectiveFetchTs = res.cachedAt || res.collectedAt || fetchedAt;
+        const parsedWithFreshness = parsed.map((item) => ({
+          ...item,
+          freshness: feedStatus as ArticleFreshness,
+        }));
+
+        collectedItems.push(...parsedWithFreshness);
+        const latestDate = parsedWithFreshness.reduce<string | null>(
           (best, cur) => (!best || cur.publishedAt > best ? cur.publishedAt : best),
           null
         );
@@ -1280,23 +1308,35 @@ export async function fetchIntelligenceFeeds(
           feedUrl: source.feedUrl,
           siteUrl: source.siteUrl,
           enabled: true,
-          status: 'live',
-          lastSuccessfulFetch: fetchedAt,
+          status: feedStatus,
+          lastSuccessfulFetch: effectiveFetchTs,
           latestPublishedAt: latestDate,
-          retrievedCount: parsed.length,
+          retrievedCount: parsedWithFreshness.length,
           duplicatesRemoved: 0,
+          errorNote: res.stale
+            ? `Serving stale server cache${res.upstreamStatus ? ` (upstream HTTP ${res.upstreamStatus})` : ''}.`
+            : undefined,
           checkedAt: fetchedAt,
         });
         recordHealthLog({
           sourceId: source.id,
           sourceName: source.name,
           endpointUrl: source.feedUrl,
-          status: 'live',
-          lastObserved: latestDate || fetchedAt,
-          recordCount: parsed.length,
+          status: feedStatus === 'stale' ? 'cached' : feedStatus,
+          lastObserved: latestDate || effectiveFetchTs,
+          recordCount: parsedWithFreshness.length,
+          errorDetail: res.stale ? 'Serving stale server RSS cache' : undefined,
         });
       } catch (err) {
         const failure = classifyFailureNote(err);
+        recordHealthLog({
+          sourceId: source.id,
+          sourceName: source.name,
+          endpointUrl: source.feedUrl,
+          status: 'unavailable',
+          lastObserved: 'Unavailable',
+          errorDetail: failure.note,
+        });
         const prevSourceItems =
           previousCache && previousCache.ageMs <= CACHE_STALE_MAX_MS
             ? previousCache.snapshot.items.filter((it) => it.sourceId === source.id)

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Activity,
+  AlertTriangle,
   CandlestickChart,
   Database,
   ExternalLink,
@@ -120,36 +121,60 @@ export const MultiExchangeMatrix: React.FC<MultiExchangeMatrixProps> = ({
 
       {/* Cross-Venue Best Bid / Ask / Dispersion Strip */}
       {matrix && (
-        <div className="px-5 py-3.5 bg-slate-50/70 dark:bg-[#070B12] border-b border-slate-200 dark:border-[#1E293B] flex flex-wrap items-center justify-between gap-3 text-[13px]">
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 font-mono tabular-nums">
-            <span className="text-slate-600 dark:text-slate-300">
-              Best Bid:{' '}
-              <strong className="text-teal-600 dark:text-[#14B8A6]">
-                {formatVenuePrice(matrix.bestBid)}
-              </strong>{' '}
-              {matrix.bestBidVenue && (
-                <span className="text-slate-500 font-sans">({matrix.bestBidVenue})</span>
-              )}
-            </span>
-            <span className="text-slate-600 dark:text-slate-300">
-              Best Ask:{' '}
-              <strong className="text-rose-600 dark:text-[#EF4444]">
-                {formatVenuePrice(matrix.bestAsk)}
-              </strong>{' '}
-              {matrix.bestAskVenue && (
-                <span className="text-slate-500 font-sans">({matrix.bestAskVenue})</span>
-              )}
-            </span>
-            <span className="text-slate-600 dark:text-slate-300">
-              Cross-Venue Spread:{' '}
-              <strong className="text-[#0052FF] dark:text-[#38BDF8]">
-                {matrix.dispersionUsd !== null ? formatVenuePrice(matrix.dispersionUsd) : '—'}
-              </strong>{' '}
+        <div className="px-5 py-3.5 bg-slate-50/70 dark:bg-[#070B12] border-b border-slate-200 dark:border-[#1E293B] space-y-2.5 text-[13px]">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 font-mono tabular-nums">
+              <span className="text-slate-600 dark:text-slate-300">
+                USDT Pair Diff:{' '}
+                <strong className="text-[#0052FF] dark:text-[#38BDF8]">
+                  {matrix.sameQuoteSpreads.USDT.spreadUsd !== null
+                    ? formatVenuePrice(matrix.sameQuoteSpreads.USDT.spreadUsd)
+                    : '—'}
+                </strong>{' '}
+                {matrix.sameQuoteSpreads.USDT.spreadBps !== null && (
+                  <span className="text-slate-500">
+                    ({matrix.sameQuoteSpreads.USDT.spreadBps.toFixed(1)} bps ·{' '}
+                    {matrix.sameQuoteSpreads.USDT.venueCount} venues)
+                  </span>
+                )}
+              </span>
+              <span className="text-slate-600 dark:text-slate-300">
+                USD Pair Diff:{' '}
+                <strong className="text-[#0052FF] dark:text-[#38BDF8]">
+                  {matrix.sameQuoteSpreads.USD.spreadUsd !== null
+                    ? formatVenuePrice(matrix.sameQuoteSpreads.USD.spreadUsd)
+                    : '—'}
+                </strong>{' '}
+                {matrix.sameQuoteSpreads.USD.spreadBps !== null && (
+                  <span className="text-slate-500">
+                    ({matrix.sameQuoteSpreads.USD.spreadBps.toFixed(1)} bps ·{' '}
+                    {matrix.sameQuoteSpreads.USD.venueCount} venues)
+                  </span>
+                )}
+              </span>
               {matrix.dispersionBps !== null && (
-                <span className="text-slate-500">({matrix.dispersionBps.toFixed(2)} bps)</span>
+                <span
+                  className="text-slate-500 dark:text-slate-400"
+                  title="Nominal difference between highest and lowest venue last trade price; mixes USD and USDT quotes when both are present."
+                >
+                  {matrix.hasMixedQuotes ? 'Mixed USD/USDT Diff' : 'All-Venue Diff'}:{' '}
+                  <strong className="text-slate-700 dark:text-slate-200">
+                    {formatVenuePrice(matrix.dispersionUsd)} ({matrix.dispersionBps.toFixed(1)} bps)
+                  </strong>
+                </span>
               )}
-            </span>
-          </div>
+              {matrix.timestampSkewSec !== null && (
+                <span
+                  className={`${
+                    matrix.timestampSkewSec > 30
+                      ? 'text-amber-600 dark:text-[#F59E0B] font-semibold'
+                      : 'text-slate-500 dark:text-slate-400'
+                  }`}
+                >
+                  Quote skew: {matrix.timestampSkewSec}s
+                </span>
+              )}
+            </div>
 
           <div className="flex flex-wrap items-center gap-2">
             {onOpenBinanceModule && (
@@ -201,6 +226,21 @@ export const MultiExchangeMatrix: React.FC<MultiExchangeMatrixProps> = ({
               </button>
             )}
           </div>
+          </div>
+
+          <div className="flex flex-wrap items-start gap-2 text-xs text-slate-500 dark:text-slate-400">
+            <AlertTriangle className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />
+            <span>
+              {matrix.feeNote}
+              {matrix.hasMixedQuotes && ' Note: USD and USDT quotes are not 1:1 identical.'}
+              {matrix.staleVenueCount > 0 && (
+                <strong className="text-amber-600 dark:text-[#F59E0B] ml-1">
+                  ({matrix.staleVenueCount} stale quote{matrix.staleVenueCount > 1 ? 's' : ''} &gt;45s old)
+                </strong>
+              )}
+              {' · '}Checked {new Date(matrix.fetchedAt).toLocaleTimeString()}
+            </span>
+          </div>
         </div>
       )}
 
@@ -210,13 +250,13 @@ export const MultiExchangeMatrix: React.FC<MultiExchangeMatrixProps> = ({
           <thead>
             <tr className="border-b border-slate-200 dark:border-[#1E293B] text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 bg-slate-50/70 dark:bg-transparent">
               <th className="py-3.5 px-5">Exchange Venue</th>
-              <th className="py-3.5 px-4">Pair</th>
+              <th className="py-3.5 px-4">Pair / Quote</th>
               <th className="py-3.5 px-4 text-right">Last Price</th>
               <th className="py-3.5 px-4 text-right hidden md:table-cell">Best Bid / Ask</th>
               <th className="py-3.5 px-4 text-right">24h %</th>
               <th className="py-3.5 px-4 text-right hidden sm:table-cell">24h Volume (Quote)</th>
-              <th className="py-3.5 px-4">Status</th>
-              <th className="py-3.5 px-5 text-right">Terminal / Buy</th>
+              <th className="py-3.5 px-4">Source Time / Status</th>
+              <th className="py-3.5 px-5 text-right">Terminal / Venue</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-200 dark:divide-[#1E293B] text-[13px] md:text-sm">
@@ -246,7 +286,10 @@ export const MultiExchangeMatrix: React.FC<MultiExchangeMatrixProps> = ({
                     </a>
                   </td>
                   <td className="py-3 px-4 font-mono text-slate-600 dark:text-slate-300">
-                    {q.pairSymbol}
+                    <div>{q.pairSymbol}</div>
+                    <div className="text-[11px] text-slate-400">
+                      Quote: {q.quoteAsset}
+                    </div>
                   </td>
                   <td className="py-3 px-4 text-right font-mono tabular-nums font-bold text-slate-900 dark:text-white">
                     {q.lastPrice !== null ? (
@@ -284,18 +327,25 @@ export const MultiExchangeMatrix: React.FC<MultiExchangeMatrixProps> = ({
                     {q.quoteVolume24hUsd ? `$${formatCompactNumber(q.quoteVolume24hUsd)}` : '—'}
                   </td>
                   <td className="py-3 px-4">
-                    <span
-                      title={q.errorDetail || `Fetched at ${new Date(q.updatedAt).toLocaleTimeString()}`}
+                    <div
+                      title={q.errorDetail || `Observed at ${new Date(q.updatedAt).toISOString()}`}
                       className={`font-mono text-xs font-semibold capitalize ${
                         q.status === 'live'
                           ? 'text-teal-600 dark:text-[#14B8A6]'
                           : q.status === 'cached'
                           ? 'text-sky-600 dark:text-[#38BDF8]'
-                          : 'text-amber-600 dark:text-[#F59E0B]'
+                          : q.status === 'stale'
+                          ? 'text-amber-600 dark:text-[#F59E0B]'
+                          : 'text-rose-600 dark:text-[#EF4444]'
                       }`}
                     >
                       {q.status}
-                    </span>
+                    </div>
+                    <div className="text-[11px] font-mono text-slate-400 truncate max-w-[140px]">
+                      {q.status === 'unavailable'
+                        ? q.errorDetail || 'Failed'
+                        : new Date(q.updatedAt).toLocaleTimeString()}
+                    </div>
                   </td>
                   <td className="py-3 px-5 text-right">
                     <div className="inline-flex items-center justify-end gap-2">

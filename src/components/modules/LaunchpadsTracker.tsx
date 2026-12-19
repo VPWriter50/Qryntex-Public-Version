@@ -958,8 +958,9 @@ export const LaunchpadsTracker: React.FC<LaunchpadsTrackerProps> = ({
                               {pair.name || pair.symbol}{' '}
                               <span className="font-mono text-slate-400">{pair.symbol}</span>
                             </div>
-                            <div className="text-xs font-mono text-slate-400">
-                              DEX: {pair.dexId} · {pair.pairAddress.slice(0, 6)}...{pair.pairAddress.slice(-4)}
+                            <div className="text-[11px] font-mono text-slate-400">
+                              {pair.chainId.toUpperCase()} · {pair.dexId} · Pool: {pair.pairAddress.slice(0, 6)}...{pair.pairAddress.slice(-4)}
+                              {pair.baseAddress ? ` · Token: ${pair.baseAddress.slice(0, 6)}...${pair.baseAddress.slice(-4)}` : ''}
                             </div>
                           </td>
                           <td className="py-3.5 px-4 text-right font-mono tabular-nums font-semibold text-slate-900 dark:text-white">

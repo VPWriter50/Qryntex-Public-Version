@@ -662,11 +662,20 @@ export async function fetchDexPairsByChain(chain: ChainKey): Promise<{
   const endpointUrl = `https://api.dexscreener.com/latest/dex/search?q=${encodeURIComponent(query)}`;
   try {
     const res = await fetchJsonWithTimeout<{ pairs?: DexPairItem[] }>(endpointUrl);
+    const seenPairs = new Set<string>();
     const filtered = (res?.pairs || [])
       .filter((p) => {
+        if (!p?.chainId || !p?.pairAddress || !p?.baseToken?.address || !p?.quoteToken?.address) {
+          return false;
+        }
         if (Number(p.liquidity?.usd || 0) < 5000) return false;
-        if (chain === 'all') return true;
-        return p.chainId.toLowerCase() === (cfg.dexScreenerId || chain).toLowerCase();
+        if (chain !== 'all' && p.chainId.toLowerCase() !== (cfg.dexScreenerId || chain).toLowerCase()) {
+          return false;
+        }
+        const key = `${p.chainId.toLowerCase()}:${p.pairAddress.toLowerCase()}`;
+        if (seenPairs.has(key)) return false;
+        seenPairs.add(key);
+        return true;
       })
       .sort((a, b) => (b.volume?.h24 || 0) - (a.volume?.h24 || 0))
       .slice(0, 24);
@@ -2551,43 +2560,63 @@ function classifyOnChainStock(raw: {
   name: string;
 }): {
   issuerPlatform: OnChainStockIssuer;
+  issuerAttributionStatus: 'name_inferred' | 'unverified';
+  blockchainLabel?: string;
+  contractAddress?: string;
   underlyingTicker: string;
   companyName: string;
   buyUrls: OnChainStockItem['buyUrls'];
 } {
   const sym = (raw.symbol || '').toUpperCase().trim();
+  const idLower = (raw.id || '').toLowerCase();
   const name = raw.name || '';
   const nameLower = name.toLowerCase();
 
-  let issuerPlatform: OnChainStockIssuer = 'Ondo / xStocks';
-  if (nameLower.includes('coinbase') || (sym.endsWith('C') && sym.length >= 4 && !sym.startsWith('CRCL'))) {
+  let issuerPlatform: OnChainStockIssuer = 'Unverified / Other';
+  let issuerAttributionStatus: 'name_inferred' | 'unverified' = 'unverified';
+
+  if (nameLower.includes('coinbase') && nameLower.includes('stock')) {
     issuerPlatform = 'Coinbase';
+    issuerAttributionStatus = 'name_inferred';
   } else if (
     nameLower.includes('robinhood') ||
     nameLower.includes('hood token')
   ) {
     issuerPlatform = 'Robinhood';
+    issuerAttributionStatus = 'name_inferred';
   } else if (
     nameLower.includes('bstocks') ||
-    nameLower.includes('backed') ||
-    nameLower.includes('binance') ||
-    /^(NVDA|TSLA|AAPL|GOOGL|MSFT|AMZN|META|COIN|SPCX|CRCL|INTC|MSTR|STRC|MU)B$/i.test(sym)
+    idLower.includes('bstocks') ||
+    nameLower.includes('binance')
   ) {
     issuerPlatform = 'Binance / bStocks';
-  } else {
+    issuerAttributionStatus = 'name_inferred';
+  } else if (
+    nameLower.includes('xstock') ||
+    idLower.includes('xstock') ||
+    nameLower.includes('ondo') ||
+    idLower.includes('ondo') ||
+    nameLower.includes('backed')
+  ) {
     issuerPlatform = 'Ondo / xStocks';
+    issuerAttributionStatus = 'name_inferred';
   }
 
+  let blockchainLabel: string | undefined;
+  if (/\bsolana\b|\(sol\)/i.test(name) || idLower.includes('-solana')) blockchainLabel = 'Solana';
+  else if (/\bethereum\b|\(eth\)/i.test(name) || idLower.includes('-ethereum')) blockchainLabel = 'Ethereum';
+  else if (/\bbnb\b|\bbsc\b/i.test(name)) blockchainLabel = 'BNB Chain';
+  else if (/\barbitrum\b/i.test(name)) blockchainLabel = 'Arbitrum';
+  else if (/\bbase\b/i.test(name)) blockchainLabel = 'Base';
+
   let underlyingTicker = sym;
-  if (underlyingTicker.endsWith('ON') && underlyingTicker.length >= 4) {
+  if (underlyingTicker.endsWith('ON') && underlyingTicker.length >= 4 && issuerPlatform === 'Ondo / xStocks') {
     underlyingTicker = underlyingTicker.slice(0, -2);
   } else if (
-    (underlyingTicker.endsWith('X') ||
-      underlyingTicker.endsWith('B') ||
-      underlyingTicker.endsWith('C')) &&
-    underlyingTicker.length >= 4
+    (underlyingTicker.endsWith('X') && issuerPlatform === 'Ondo / xStocks') ||
+    (underlyingTicker.endsWith('B') && issuerPlatform === 'Binance / bStocks')
   ) {
-    underlyingTicker = underlyingTicker.slice(0, -1);
+    if (underlyingTicker.length >= 4) underlyingTicker = underlyingTicker.slice(0, -1);
   }
   underlyingTicker = underlyingTicker.replace(/[^A-Z0-9.]/g, '') || sym;
 
@@ -2597,39 +2626,19 @@ function classifyOnChainStock(raw: {
     .replace(/\s{2,}/g, ' ')
     .trim();
 
-  const encodedTicker = encodeURIComponent(underlyingTicker);
-  const coinbaseUrl = `https://www.coinbase.com/price/${encodedTicker.toLowerCase()}`;
-  const binanceUrl = `https://www.binance.com/en/web3wallet`;
-  const robinhoodUrl = `https://robinhood.com/stocks/${encodedTicker}`;
-  const krakenUrl = `https://www.kraken.com/xstocks`;
-
-  let primary = `https://www.coingecko.com/en/coins/${encodeURIComponent(raw.id)}`;
-  let primaryLabel = 'Buy on Exchange';
-  if (issuerPlatform === 'Coinbase') {
-    primary = `https://www.coinbase.com/advanced-trade`;
-    primaryLabel = 'Buy on Coinbase';
-  } else if (issuerPlatform === 'Binance / bStocks') {
-    primary = binanceUrl;
-    primaryLabel = 'Buy on Binance';
-  } else if (issuerPlatform === 'Robinhood') {
-    primary = robinhoodUrl;
-    primaryLabel = 'Buy on Robinhood';
-  } else {
-    primary = krakenUrl;
-    primaryLabel = 'Buy on Kraken / Ondo';
-  }
+  // Official record URL returned by CoinGecko list endpoint; never imply unverified CEX/broker tradability
+  const coingeckoUrl = `https://www.coingecko.com/en/coins/${encodeURIComponent(raw.id)}`;
 
   return {
     issuerPlatform,
+    issuerAttributionStatus,
+    blockchainLabel,
+    contractAddress: undefined,
     underlyingTicker,
     companyName: companyName || name,
     buyUrls: {
-      coinbase: `https://www.coinbase.com/advanced-trade`,
-      binance: binanceUrl,
-      robinhood: robinhoodUrl,
-      kraken: krakenUrl,
-      primary,
-      primaryLabel,
+      primary: coingeckoUrl,
+      primaryLabel: 'Verify Source',
     },
   };
 }
@@ -2661,7 +2670,7 @@ export async function fetchOnChainStocks(): Promise<{
             sourceId: 'src-coingecko-stocks',
             sourceName: 'CoinGecko On-Chain Stocks & Tokenized Equities API',
             endpointUrl,
-            status: 'live',
+            status: 'cached',
             lastObserved: cached.lastObserved,
             recordCount: cached.data.length,
           });
@@ -2706,6 +2715,9 @@ export async function fetchOnChainStocks(): Promise<{
           underlyingTicker: classified.underlyingTicker,
           companyName: classified.companyName,
           issuerPlatform: classified.issuerPlatform,
+          issuerAttributionStatus: classified.issuerAttributionStatus,
+          blockchainLabel: classified.blockchainLabel,
+          contractAddress: classified.contractAddress,
           priceUsd: Number(c.current_price) || 0,
           change24hPct: Number(c.price_change_percentage_24h) || 0,
           marketCapUsd: Number(c.market_cap) || 0,
@@ -3620,7 +3632,15 @@ export async function fetchPumpFunPools(): Promise<{
     const payload = { data: mapped, isLive: mapped.length > 0 };
     if (payload.isLive) writeApiSessionCache(CACHE_KEY, payload);
     return payload;
-  } catch {
+  } catch (err) {
+    recordHealthLog({
+      sourceId: 'src-pumpfun-solana',
+      sourceName: 'Pump.fun Solana Pools (GeckoTerminal)',
+      endpointUrl,
+      status: 'unavailable',
+      lastObserved: 'Unavailable',
+      errorDetail: err instanceof Error ? err.message : 'Pump.fun pools fetch failed',
+    });
     return { data: [], isLive: false };
   }
 }
@@ -3677,7 +3697,15 @@ export async function fetchFourMemePairs(): Promise<{
     const payload = { data: mapped, isLive: mapped.length > 0 };
     if (payload.isLive) writeApiSessionCache(CACHE_KEY, payload);
     return payload;
-  } catch {
+  } catch (err) {
+    recordHealthLog({
+      sourceId: 'src-fourmeme-bsc',
+      sourceName: 'Four.meme BSC Markets (DexScreener)',
+      endpointUrl,
+      status: 'unavailable',
+      lastObserved: 'Unavailable',
+      errorDetail: err instanceof Error ? err.message : 'Four.meme pairs fetch failed',
+    });
     return { data: [], isLive: false };
   }
 }
@@ -3728,7 +3756,15 @@ export async function fetchCoinbaseLobstarPair(): Promise<{
     const payload = { data: item, isLive: true };
     writeApiSessionCache(CACHE_KEY, payload);
     return payload;
-  } catch {
+  } catch (err) {
+    recordHealthLog({
+      sourceId: 'src-coinbase-lobstar',
+      sourceName: 'Coinbase DEX / Solana LOBSTAR Live Feed',
+      endpointUrl,
+      status: 'unavailable',
+      lastObserved: 'Unavailable',
+      errorDetail: err instanceof Error ? err.message : 'LOBSTAR pair fetch failed',
+    });
     return { data: null, isLive: false };
   }
 }

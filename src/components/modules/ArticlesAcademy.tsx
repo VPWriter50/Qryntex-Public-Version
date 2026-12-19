@@ -254,9 +254,17 @@ export const ArticlesAcademy: React.FC<ArticlesAcademyProps> = ({
   const secondaryHighlights = filteredItems.slice(1, 3);
   const feedArticles = filteredItems.slice(3);
 
-  const liveSourceCount = telemetry.filter((t) => t.status === 'live').length;
-  const cachedSourceCount = telemetry.filter(
-    (t) => t.status === 'cached' || t.status === 'stale'
+  const liveSourceCount = telemetry.filter((t) => t.enabled && t.status === 'live').length;
+  const cachedSourceCount = telemetry.filter((t) => t.enabled && t.status === 'cached').length;
+  const staleSourceCount = telemetry.filter((t) => t.enabled && t.status === 'stale').length;
+  const activeFeedCount = telemetry.filter(
+    (t) =>
+      t.enabled &&
+      t.retrievedCount > 0 &&
+      (t.status === 'live' || t.status === 'cached' || t.status === 'stale')
+  ).length;
+  const failedSourceCount = telemetry.filter(
+    (t) => t.enabled && (t.status === 'unavailable' || t.status === 'restricted')
   ).length;
 
   return (
@@ -270,7 +278,15 @@ export const ArticlesAcademy: React.FC<ArticlesAcademyProps> = ({
                 Articles &amp; Research
               </h1>
               <DataProvenanceBadge
-                state={liveSourceCount > 0 ? 'live' : cachedSourceCount > 0 ? 'cached' : 'fallback'}
+                state={
+                  liveSourceCount > 0
+                    ? 'live'
+                    : cachedSourceCount > 0
+                    ? 'cached'
+                    : staleSourceCount > 0
+                    ? 'fallback'
+                    : 'unavailable'
+                }
                 sourceName="CoinMarketCap · CoinGecko · CryptoRank + Exchanges"
                 lastObserved={items[0]?.publishedAt}
                 lastFetched={lastFetchedAt || undefined}
@@ -301,7 +317,7 @@ export const ArticlesAcademy: React.FC<ArticlesAcademyProps> = ({
               className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg border border-slate-200 dark:border-[#1E293B] bg-slate-50 dark:bg-[#070B12] hover:border-[#0052FF] text-[13px] font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap"
             >
               <Activity className="w-4 h-4 text-[#10B981]" />
-              <span>Sources ({liveSourceCount + cachedSourceCount}/{effectiveSources.length})</span>
+              <span>Sources ({activeFeedCount}/{effectiveSources.length})</span>
             </button>
             <button
               type="button"
@@ -330,10 +346,23 @@ export const ArticlesAcademy: React.FC<ArticlesAcademyProps> = ({
           <span aria-hidden="true">·</span>
           <span>
             Active feeds:{' '}
-            <strong className="text-emerald-600 dark:text-[#10B981] font-mono">
-              {liveSourceCount}
+            <strong
+              className={`font-mono ${
+                activeFeedCount > 0
+                  ? 'text-emerald-600 dark:text-[#10B981]'
+                  : 'text-amber-600 dark:text-[#F59E0B]'
+              }`}
+            >
+              {isLoading && telemetry.length === 0 ? '...' : activeFeedCount}
             </strong>
-            {cachedSourceCount > 0 ? ` · ${cachedSourceCount} cached` : ''}
+            {telemetry.length > 0 && (
+              <span className="ml-1 text-xs">
+                ({liveSourceCount} live
+                {cachedSourceCount > 0 ? ` · ${cachedSourceCount} cached` : ''}
+                {staleSourceCount > 0 ? ` · ${staleSourceCount} stale` : ''}
+                {failedSourceCount > 0 ? ` · ${failedSourceCount} failed` : ''})
+              </span>
+            )}
           </span>
           {lastFetchedAt && (
             <>

@@ -153,7 +153,7 @@ export const SourceQualityDashboard: React.FC<SourceQualityDashboardProps> = ({
               const row = telemetryById.get(src.id);
               const status: SourceOperationalStatus = !src.enabled
                 ? 'unavailable'
-                : row?.status || 'cached';
+                : row?.status || 'unavailable';
 
               return (
                 <tr
@@ -214,7 +214,7 @@ export const SourceQualityDashboard: React.FC<SourceQualityDashboardProps> = ({
                   </td>
 
                   <td className="py-3.5 px-3 align-top max-w-[220px] text-xs text-slate-500 dark:text-slate-400">
-                    {row?.errorNote || src.notes || 'Active feed'}
+                    {row?.errorNote || (!row ? 'Not yet checked in this session.' : src.notes || 'Active feed')}
                   </td>
 
                   <td className="py-3.5 px-3 align-top text-right whitespace-nowrap">

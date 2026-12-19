@@ -110,9 +110,21 @@ export interface VenueSpotQuote {
   low24h: number | null;
   quoteVolume24hUsd: number | null;
   updatedAt: number;
-  status: 'live' | 'cached' | 'unavailable';
+  status: 'live' | 'cached' | 'stale' | 'unavailable';
+  isStale?: boolean;
   errorDetail?: string;
   officialUrl: string;
+}
+
+export interface QuoteGroupSpread {
+  quoteAsset: 'USDT' | 'USD';
+  venueCount: number;
+  minPrice: number | null;
+  maxPrice: number | null;
+  minVenue: string | null;
+  maxVenue: string | null;
+  spreadUsd: number | null;
+  spreadBps: number | null;
 }
 
 export interface MultiExchangeAssetMatrix {
@@ -129,6 +141,16 @@ export interface MultiExchangeAssetMatrix {
   bestAskVenue: string | null;
   dispersionUsd: number | null;
   dispersionBps: number | null;
+  hasMixedQuotes: boolean;
+  sameQuoteSpreads: {
+    USDT: QuoteGroupSpread;
+    USD: QuoteGroupSpread;
+  };
+  timestampSkewSec: number | null;
+  oldestQuoteAt: number | null;
+  newestQuoteAt: number | null;
+  staleVenueCount: number;
+  feeNote: string;
   fetchedAt: number;
 }
 
@@ -138,6 +160,9 @@ interface VenueCacheSlot<T> {
 }
 
 const VENUE_CACHE_TTL_MS = 8_000;
+const STALE_QUOTE_THRESHOLD_MS = 45_000;
+const FEE_DISCLOSURE_NOTE =
+  'Account-tier maker/taker fees, FX/USDT basis, withdrawal costs, and order-book depth are not returned by keyless public APIs. Shown differences are informational only — not guaranteed or executable arbitrage.';
 const venueCache = new Map<string, VenueCacheSlot<unknown>>();
 const inflightVenueFetch = new Map<string, Promise<unknown>>();
 
@@ -746,10 +771,68 @@ export async function fetchMultiExchangeAssetMatrix(
     fetchBybitQuote(asset, opts),
   ]);
 
-  const activePrices = quotes.filter(
+  const nowMs = Date.now();
+  const normalizedQuotes: VenueSpotQuote[] = quotes.map((q) => {
+    if (q.status === 'unavailable') return q;
+    const isStale = Number.isFinite(q.updatedAt) && nowMs - q.updatedAt > STALE_QUOTE_THRESHOLD_MS;
+    return isStale ? { ...q, status: 'stale', isStale: true } : { ...q, isStale: false };
+  });
+
+  const activePrices = normalizedQuotes.filter(
     (q): q is VenueSpotQuote & { lastPrice: number } =>
       q.status !== 'unavailable' && typeof q.lastPrice === 'number' && q.lastPrice > 0
   );
+
+  const staleVenueCount = activePrices.filter((q) => q.isStale).length;
+
+  let oldestQuoteAt: number | null = null;
+  let newestQuoteAt: number | null = null;
+  for (const q of activePrices) {
+    if (Number.isFinite(q.updatedAt) && q.updatedAt > 0) {
+      if (oldestQuoteAt === null || q.updatedAt < oldestQuoteAt) oldestQuoteAt = q.updatedAt;
+      if (newestQuoteAt === null || q.updatedAt > newestQuoteAt) newestQuoteAt = q.updatedAt;
+    }
+  }
+  const timestampSkewSec =
+    oldestQuoteAt !== null && newestQuoteAt !== null
+      ? Math.max(0, Math.round((newestQuoteAt - oldestQuoteAt) / 1000))
+      : null;
+
+  const computeGroupSpread = (quoteAsset: 'USDT' | 'USD'): QuoteGroupSpread => {
+    const group = activePrices.filter((q) => q.quoteAsset === quoteAsset);
+    let gMin: number | null = null;
+    let gMax: number | null = null;
+    let gMinVenue: string | null = null;
+    let gMaxVenue: string | null = null;
+    for (const q of group) {
+      if (gMin === null || q.lastPrice < gMin) {
+        gMin = q.lastPrice;
+        gMinVenue = q.venueName;
+      }
+      if (gMax === null || q.lastPrice > gMax) {
+        gMax = q.lastPrice;
+        gMaxVenue = q.venueName;
+      }
+    }
+    const spreadUsd =
+      group.length >= 2 && gMin !== null && gMax !== null ? Math.max(0, gMax - gMin) : null;
+    const spreadBps =
+      spreadUsd !== null && gMin !== null && gMin > 0 ? (spreadUsd / gMin) * 10_000 : null;
+    return {
+      quoteAsset,
+      venueCount: group.length,
+      minPrice: gMin,
+      maxPrice: gMax,
+      minVenue: gMinVenue,
+      maxVenue: gMaxVenue,
+      spreadUsd,
+      spreadBps,
+    };
+  };
+
+  const usdtSpread = computeGroupSpread('USDT');
+  const usdSpread = computeGroupSpread('USD');
+  const hasMixedQuotes = usdtSpread.venueCount > 0 && usdSpread.venueCount > 0;
 
   let minPrice: number | null = null;
   let maxPrice: number | null = null;
@@ -772,7 +855,7 @@ export async function fetchMultiExchangeAssetMatrix(
   let bestAsk: number | null = null;
   let bestAskVenue: string | null = null;
 
-  for (const q of quotes) {
+  for (const q of normalizedQuotes) {
     if (q.status === 'unavailable') continue;
     if (typeof q.bidPrice === 'number' && q.bidPrice > 0) {
       if (bestBid === null || q.bidPrice > bestBid) {
@@ -789,7 +872,9 @@ export async function fetchMultiExchangeAssetMatrix(
   }
 
   const dispersionUsd =
-    minPrice !== null && maxPrice !== null ? Math.max(0, maxPrice - minPrice) : null;
+    activePrices.length >= 2 && minPrice !== null && maxPrice !== null
+      ? Math.max(0, maxPrice - minPrice)
+      : null;
   const dispersionBps =
     dispersionUsd !== null && minPrice && minPrice > 0
       ? (dispersionUsd / minPrice) * 10_000
@@ -807,7 +892,7 @@ export async function fetchMultiExchangeAssetMatrix(
 
   return {
     asset,
-    quotes,
+    quotes: normalizedQuotes,
     liveVenueCount: activePrices.length,
     minPrice,
     maxPrice,
@@ -819,6 +904,16 @@ export async function fetchMultiExchangeAssetMatrix(
     bestAskVenue,
     dispersionUsd,
     dispersionBps,
-    fetchedAt: Date.now(),
+    hasMixedQuotes,
+    sameQuoteSpreads: {
+      USDT: usdtSpread,
+      USD: usdSpread,
+    },
+    timestampSkewSec,
+    oldestQuoteAt,
+    newestQuoteAt,
+    staleVenueCount,
+    feeNote: FEE_DISCLOSURE_NOTE,
+    fetchedAt: nowMs,
   };
 }

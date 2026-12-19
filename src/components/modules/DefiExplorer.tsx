@@ -907,7 +907,7 @@ export const DefiExplorer: React.FC<DefiExplorerProps> = ({
                   Real-World Assets (RWA) &amp; Tokenized Treasuries
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Institutional on-chain treasuries, private credit &amp; commodity instruments with verified primary sources
+                  Tokenized on-chain instruments referencing real-world assets (separate from underlying conventional securities). Contract addresses and eligibility vary by issuer — check primary source links.
                 </p>
               </div>
             </div>

@@ -357,9 +357,10 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
       'Binance / bStocks': 0,
       Robinhood: 0,
       'Ondo / xStocks': 0,
+      'Unverified / Other': 0,
     };
     for (const s of onChainStocks) {
-      counts[s.issuerPlatform] += 1;
+      counts[s.issuerPlatform] = (counts[s.issuerPlatform] || 0) + 1;
     }
     return counts;
   }, [onChainStocks]);
@@ -468,29 +469,20 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
       <table className="w-full text-left border-collapse">
         <thead>
           <tr className="border-b border-slate-200 dark:border-[#1E293B] text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 bg-slate-50/70 dark:bg-transparent">
-            <th className="py-3.5 px-5">Tokenized Equity</th>
-            <th className="py-3.5 px-4">Issuer / Rail</th>
-            <th className="py-3.5 px-4 text-right">Live Price</th>
+            <th className="py-3.5 px-5">Tokenized Instrument</th>
+            <th className="py-3.5 px-4">Issuer &amp; Chain / Contract</th>
+            <th className="py-3.5 px-4 text-right">Token Price</th>
             <th className="py-3.5 px-4 text-right">24h %</th>
             <th className="py-3.5 px-4 text-right hidden sm:table-cell">Market Cap</th>
             <th className="py-3.5 px-4 text-right hidden md:table-cell">24h Volume</th>
             <th className="py-3.5 px-4 text-right hidden lg:table-cell">7d Curve</th>
-            <th className="py-3.5 px-5 text-right">Buy Directly</th>
+            <th className="py-3.5 px-5 text-right">Official Source</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-200 dark:divide-[#1E293B] text-[13px] md:text-sm">
           {stocksList.map((stock) => {
             const isUp = stock.change24hPct >= 0;
-            const safePrimary = sanitizeExternalUrl(stock.buyUrls.primary);
-            const safeCoinbase = sanitizeExternalUrl(
-              stock.buyUrls.coinbase || 'https://www.coinbase.com/advanced-trade'
-            );
-            const safeBinance = sanitizeExternalUrl(
-              stock.buyUrls.binance || 'https://www.binance.com/en/web3wallet'
-            );
-            const safeRobinhood = sanitizeExternalUrl(
-              stock.buyUrls.robinhood || `https://robinhood.com/stocks/${stock.underlyingTicker}`
-            );
+            const safeSource = sanitizeExternalUrl(stock.coingeckoUrl || stock.buyUrls.primary);
             return (
               <tr
                 key={stock.id}
@@ -511,7 +503,7 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
                       </span>
                     )}
                     <div className="min-w-0">
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-semibold text-slate-900 dark:text-white truncate">
                           {stock.companyName}
                         </span>
@@ -519,14 +511,25 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
                           ${stock.symbol}
                         </span>
                       </div>
-                      <div className="text-xs font-mono text-slate-500 dark:text-slate-400">
-                        Underlying Equity: {stock.underlyingTicker}
+                      <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                        Tokenized Equity · Ref. conventional ticker: {stock.underlyingTicker}
                       </div>
                     </div>
                   </div>
                 </td>
-                <td className="py-3 px-4 font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap">
-                  {stock.issuerPlatform}
+                <td className="py-3 px-4 whitespace-nowrap">
+                  <div className="font-medium text-slate-700 dark:text-slate-200 text-xs">
+                    {stock.issuerPlatform}
+                    {stock.issuerAttributionStatus === 'name_inferred' && (
+                      <span className="ml-1.5 text-[10px] font-mono text-amber-600 dark:text-[#F59E0B]">
+                        (inferred)
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-[11px] font-mono text-slate-400">
+                    Chain: {stock.blockchainLabel || 'Unverified'} · Contract:{' '}
+                    {stock.contractAddress ? shortenAddress(stock.contractAddress, 4) : 'See source'}
+                  </div>
                 </td>
                 <td className="py-3 px-4 text-right font-mono tabular-nums font-bold text-slate-900 dark:text-white">
                   {formatUsd(stock.priceUsd)}
@@ -552,49 +555,15 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
                 <td className="py-3 px-5 text-right">
                   <div className="inline-flex items-center justify-end gap-1.5 flex-wrap">
                     <a
-                      href={safePrimary}
+                      href={safeSource}
                       target="_blank"
                       rel="noopener noreferrer"
-                      onClick={(e) => openExternalUrl(e, safePrimary)}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-[#0052FF] hover:bg-blue-600 text-xs font-semibold text-white whitespace-nowrap transition-colors"
+                      onClick={(e) => openExternalUrl(e, safeSource)}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-[#0052FF]/10 hover:bg-[#0052FF] border border-[#0052FF]/30 text-xs font-semibold text-[#0052FF] dark:text-[#38BDF8] hover:text-white whitespace-nowrap transition-colors"
                     >
-                      <ShoppingBag className="w-3.5 h-3.5" />
-                      <span>{stock.buyUrls.primaryLabel}</span>
+                      <span>Verify on CoinGecko</span>
                       <ExternalLink className="w-3 h-3" />
                     </a>
-                    {stock.issuerPlatform !== 'Coinbase' && (
-                      <a
-                        href={safeCoinbase}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={(e) => openExternalUrl(e, safeCoinbase)}
-                        className="px-2.5 py-1.5 rounded-md bg-slate-100 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap"
-                      >
-                        Coinbase
-                      </a>
-                    )}
-                    {stock.issuerPlatform !== 'Binance / bStocks' && (
-                      <a
-                        href={safeBinance}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={(e) => openExternalUrl(e, safeBinance)}
-                        className="px-2.5 py-1.5 rounded-md bg-slate-100 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap"
-                      >
-                        Binance
-                      </a>
-                    )}
-                    {stock.issuerPlatform !== 'Robinhood' && (
-                      <a
-                        href={safeRobinhood}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={(e) => openExternalUrl(e, safeRobinhood)}
-                        className="px-2.5 py-1.5 rounded-md bg-slate-100 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap"
-                      >
-                        Robinhood
-                      </a>
-                    )}
                   </div>
                 </td>
               </tr>
@@ -632,7 +601,7 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
           </div>
           <p className="text-[13px] text-slate-600 dark:text-slate-300">
             Focus: <strong className="text-slate-900 dark:text-white">{CHAIN_CONFIGS[selectedChain].name}</strong> · Sources:{' '}
-            <span className="font-mono">CoinGecko / 6 Public CEX APIs / Tokenized Stocks (Coinbase, Binance, Robinhood) / Mempool / Solana RPC</span> ·{' '}
+            <span className="font-mono">CoinGecko / 6 Public CEX APIs / Tokenized Equities (CoinGecko) / Mempool / Solana RPC</span> ·{' '}
             <span className="font-mono tabular-nums text-slate-800 dark:text-slate-200">{coins.length} Assets</span> · Updated{' '}
             <span className="font-mono tabular-nums">{lastObservedLabel}</span>
           </p>
@@ -1008,8 +977,11 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
                 <div className="mt-1 text-base font-semibold text-slate-900 dark:text-white truncate">
                   {deepestDexPool.baseToken.symbol}/{deepestDexPool.quoteToken.symbol}
                 </div>
-                <div className="mt-1 text-[13px] font-mono tabular-nums text-slate-700 dark:text-slate-300">
-                  Liq {formatUsd(deepestDexPool.liquidity?.usd || 0, true)} · {deepestDexPool.dexId}
+                <div className="mt-1 text-[12px] font-mono tabular-nums text-slate-700 dark:text-slate-300">
+                  {deepestDexPool.chainId} · {deepestDexPool.dexId} · Liq {formatUsd(deepestDexPool.liquidity?.usd || 0, true)}
+                </div>
+                <div className="text-[11px] font-mono text-slate-400">
+                  Token {shortenAddress(deepestDexPool.baseToken.address, 4)} · Pool {shortenAddress(deepestDexPool.pairAddress, 4)}
                 </div>
               </div>
               <button
@@ -1220,18 +1192,18 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
                 <div className="flex flex-wrap items-center gap-2.5">
                   <Building2 className="w-5 h-5 text-[#0052FF] dark:text-[#38BDF8]" />
                   <h3 className="text-base font-semibold text-slate-900 dark:text-white">
-                    On-Chain Stocks &amp; Market Info · Coinbase, Binance (bStocks) &amp; Robinhood
+                    On-Chain Tokenized Equities (CoinGecko Feed)
                   </h3>
                   <span className="text-xs font-mono text-teal-600 dark:text-[#14B8A6]">
-                    {stocksLive ? `${onChainStocks.length} Live Tokenized Equities` : 'Syncing Live Feed...'}
+                    {stocksLive ? `${onChainStocks.length} Indexed Tokens` : 'Unavailable / Syncing...'}
                   </span>
                 </div>
                 <p className="text-[13px] text-slate-600 dark:text-slate-300">
-                  Real-time market pricing, 24h performance, market caps, and direct Buy links to Coinbase, Binance, Robinhood, and Kraken.
+                  On-chain tokenized equity wrappers — distinct from conventional underlying shares. Chain/contract addresses and venue availability are not returned by the list endpoint; verify directly on CoinGecko before transacting.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                {(['All', 'Coinbase', 'Binance / bStocks', 'Robinhood', 'Ondo / xStocks'] as const).map((issuer) => (
+                {(['All', 'Binance / bStocks', 'Ondo / xStocks', 'Coinbase', 'Robinhood', 'Unverified / Other'] as const).map((issuer) => (
                   <button
                     key={issuer}
                     type="button"
@@ -1554,16 +1526,27 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
                     const price = Number(pair.priceUsd || 0);
                     const targetChain = mapDexScreenerChainToKey(pair.chainId);
                     const safeUrl = sanitizeExternalUrl(pair.url);
+                    const isWrappedBase = /^(WETH|WBTC|CBBTC|STETH|WSTETH|WSOL|WBNB|WAVAX|WMATIC|WPOL|EZETH|RETH)$/i.test(
+                      pair.baseToken.symbol || ''
+                    );
                     return (
                       <tr
-                        key={pair.pairAddress + pair.chainId}
+                        key={`${pair.chainId}:${pair.pairAddress}`}
                         className="hover:bg-slate-50 dark:hover:bg-[#1E293B]/40 transition-colors h-14"
                       >
                         <td className="py-3 px-5">
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
                             <span className="font-semibold text-slate-900 dark:text-slate-100">
                               {pair.baseToken.symbol}/{pair.quoteToken.symbol}
                             </span>
+                            {isWrappedBase && (
+                              <span
+                                title="Wrapped or liquid-staked derivative token — verify exact contract address before comparing with native spot price."
+                                className="px-1.5 py-0.5 rounded bg-amber-50 dark:bg-[#F59E0B]/15 border border-amber-200 dark:border-[#F59E0B]/30 text-[10px] font-mono text-amber-700 dark:text-[#F59E0B]"
+                              >
+                                Wrapped / Deriv
+                              </span>
+                            )}
                             <a
                               href={safeUrl}
                               target="_blank"
@@ -1575,8 +1558,11 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
                               <ArrowUpRight className="w-4 h-4" />
                             </a>
                           </div>
-                          <div className="text-xs text-slate-500 dark:text-slate-400 font-mono">
-                            {pair.chainId} · {pair.dexId} · {shortenAddress(pair.baseToken.address, 4)}
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+                            {pair.chainId} · {pair.dexId} · {pair.baseToken.name}
+                          </div>
+                          <div className="text-[11px] text-slate-400 font-mono">
+                            Token: {shortenAddress(pair.baseToken.address, 4)} · Pool: {shortenAddress(pair.pairAddress, 4)}
                           </div>
                         </td>
                         <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
@@ -1652,14 +1638,14 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
                 <div className="flex flex-wrap items-center gap-2.5">
                   <Building2 className="w-5 h-5 text-[#0052FF] dark:text-[#38BDF8]" />
                   <h3 className="text-lg font-semibold text-slate-900 dark:text-white">
-                    On-Chain Tokenized Stocks · Coinbase, Binance (bStocks) &amp; Robinhood
+                    On-Chain Tokenized Equities (CoinGecko Feed)
                   </h3>
                   <span className="text-xs font-mono text-teal-600 dark:text-[#14B8A6]">
-                    {stocksLive ? `${onChainStocks.length} Live Markets` : 'Loading live equities...'}
+                    {stocksLive ? `${onChainStocks.length} Indexed Tokens` : 'Unavailable / Loading...'}
                   </span>
                 </div>
                 <p className="text-[13px] text-slate-600 dark:text-slate-300">
-                  Live market capitalization, price action, 7-day trendlines, and official direct Buy links across Coinbase, Binance Web3 bStocks, Robinhood Stock Tokens, and Kraken xStocks.
+                  Tokenized equity wrappers referencing conventional equities — separate instruments with issuer/chain risk. Because CoinGecko&apos;s list endpoint omits contract addresses and verified venue listings, open each asset&apos;s CoinGecko record to verify exact contracts before transacting.
                 </p>
               </div>
               <div className="relative">
@@ -1668,14 +1654,14 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
                   type="text"
                   value={stockSearch}
                   onChange={(e) => setStockSearch(e.target.value)}
-                  placeholder="Search NVDA, TSLA, SpaceX, Coinbase..."
+                  placeholder="Search NVDA, TSLA, SpaceX, bStocks..."
                   className="pl-9 pr-3 py-2 w-64 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] text-[13px] text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#0052FF]"
                 />
               </div>
             </div>
 
             <div className="px-5 py-3 bg-slate-50/70 dark:bg-[#070B12] border-b border-slate-200 dark:border-[#1E293B] flex flex-wrap items-center gap-2">
-              {(['All', 'Coinbase', 'Binance / bStocks', 'Robinhood', 'Ondo / xStocks'] as const).map((issuer) => (
+              {(['All', 'Binance / bStocks', 'Ondo / xStocks', 'Coinbase', 'Robinhood', 'Unverified / Other'] as const).map((issuer) => (
                 <button
                   key={issuer}
                   type="button"

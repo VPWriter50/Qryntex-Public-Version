@@ -295,7 +295,8 @@ export type OnChainStockIssuer =
   | 'Coinbase'
   | 'Binance / bStocks'
   | 'Robinhood'
-  | 'Ondo / xStocks';
+  | 'Ondo / xStocks'
+  | 'Unverified / Other';
 
 export interface OnChainStockItem {
   id: string;
@@ -305,6 +306,9 @@ export interface OnChainStockItem {
   underlyingTicker: string;
   companyName: string;
   issuerPlatform: OnChainStockIssuer;
+  issuerAttributionStatus?: 'name_inferred' | 'unverified';
+  blockchainLabel?: string;
+  contractAddress?: string;
   priceUsd: number;
   change24hPct: number;
   marketCapUsd: number;
