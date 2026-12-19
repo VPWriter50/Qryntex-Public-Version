@@ -33,6 +33,7 @@ import { downloadCsvFile } from '../../utils/csv';
 import { formatPercent, formatUsd } from '../../utils/format';
 import { openExternalUrl, sanitizeExternalUrl } from '../../utils/links';
 import { AiBriefPanel } from '../AiBriefPanel';
+import { EcosystemIntegrations } from './EcosystemIntegrations';
 import { DataProvenanceBadge } from '../DataProvenanceBadge';
 import { EvidenceBadge } from '../EvidenceBadge';
 import { ChainTvlDominanceBar } from '../Infographics';
@@ -53,7 +54,7 @@ interface DefiExplorerProps {
   onSelectProject?: (project: ProjectProfile) => void;
 }
 
-type DefiTab = 'protocols' | 'yields' | 'fees' | 'rwa' | 'chains';
+type DefiTab = 'protocols' | 'yields' | 'fees' | 'rwa' | 'chains' | 'integrations';
 const PAGE_SIZE = 20;
 
 const QUICK_CHAIN_PILLS: ChainKey[] = [
@@ -369,6 +370,7 @@ export const DefiExplorer: React.FC<DefiExplorerProps> = ({
                 { id: 'fees', label: `Fees & Revenue` },
                 { id: 'rwa', label: `RWA (${rwaAssets.length})` },
                 { id: 'chains', label: `Chain TVL (${chainTvls.length})` },
+                { id: 'integrations', label: 'Protocol Integrations' },
               ] as const
             ).map((tab) => (
               <button
@@ -1014,6 +1016,8 @@ export const DefiExplorer: React.FC<DefiExplorerProps> = ({
           </div>
         </section>
       )}
+
+      {activeTab === 'integrations' && <EcosystemIntegrations />}
 
       {/* TAB 5: CHAIN TVL COMPARISON LEADERBOARD */}
       {activeTab === 'chains' && (
