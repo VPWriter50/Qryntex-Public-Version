@@ -38,6 +38,11 @@ import { DataProvenanceBadge } from '../DataProvenanceBadge';
 import { EvidenceBadge } from '../EvidenceBadge';
 import { ChainTvlDominanceBar } from '../Infographics';
 import { PaginationBar } from '../PaginationBar';
+import {
+  createEmptySnapshot,
+  type ProtocolIntelligenceSnapshot,
+  type ProtocolKey,
+} from '../../services/protocolIntelligence';
 
 interface DefiExplorerProps {
   selectedChain: ChainKey;
@@ -89,6 +94,7 @@ export const DefiExplorer: React.FC<DefiExplorerProps> = ({
   const [activeTab, setActiveTab] = useState<DefiTab>('protocols');
   const [aiBrief, setAiBrief] = useState<AiResearchBrief | null>(null);
   const [protocolSearch, setProtocolSearch] = useState('');
+  const [protocolSort, setProtocolSort] = useState<'tvl' | 'change_1d' | 'change_7d'>('tvl');
   const [protocolPage, setProtocolPage] = useState(1);
 
   const [stablecoinsOnly, setStablecoinsOnly] = useState(false);
@@ -100,7 +106,13 @@ export const DefiExplorer: React.FC<DefiExplorerProps> = ({
   const [feesList, setFeesList] = useState<DefiFeesProtocolItem[]>([]);
   const [feesLoading, setFeesLoading] = useState(false);
   const [feesSearch, setFeesSearch] = useState('');
+  const [feesSort, setFeesSort] = useState<'total24h' | 'total7d' | 'revenue24h'>('total24h');
   const [feesPage, setFeesPage] = useState(1);
+
+  const [protocolSnap, setProtocolSnap] = useState<ProtocolIntelligenceSnapshot>(() =>
+    createEmptySnapshot()
+  );
+  const [protocolSnapLoading, setProtocolSnapLoading] = useState(false);
 
   const [rwaSearch, setRwaSearch] = useState('');
   const [rwaClass, setRwaClass] = useState<string>('All');
@@ -124,7 +136,7 @@ export const DefiExplorer: React.FC<DefiExplorerProps> = ({
   useEffect(() => {
     setProtocolPage(1);
     setYieldPage(1);
-  }, [selectedChain, protocolSearch, yieldSearch, stablecoinsOnly, minTvl1M, yieldSort]);
+  }, [selectedChain, protocolSearch, protocolSort, yieldSearch, stablecoinsOnly, minTvl1M, yieldSort]);
 
   useEffect(() => {
     setChainPage(1);
@@ -132,7 +144,7 @@ export const DefiExplorer: React.FC<DefiExplorerProps> = ({
 
   useEffect(() => {
     setFeesPage(1);
-  }, [feesSearch]);
+  }, [feesSearch, feesSort]);
 
   useEffect(() => {
     if (activeTab === 'fees' && feesList.length === 0 && !feesLoading) {
@@ -195,23 +207,29 @@ export const DefiExplorer: React.FC<DefiExplorerProps> = ({
   };
 
   const filteredProtocols = useMemo(() => {
-    return protocols.filter((p) => {
-      if (targetLlamaChain) {
-        if (!p.chains.some((c) => c.toLowerCase() === targetLlamaChain)) {
-          return false;
+    return protocols
+      .filter((p) => {
+        if (targetLlamaChain) {
+          if (!p.chains.some((c) => c.toLowerCase() === targetLlamaChain)) {
+            return false;
+          }
         }
-      }
-      if (protocolSearch.trim()) {
-        const q = protocolSearch.toLowerCase();
-        return (
-          p.name.toLowerCase().includes(q) ||
-          p.category.toLowerCase().includes(q) ||
-          (p.symbol && p.symbol.toLowerCase().includes(q))
-        );
-      }
-      return true;
-    });
-  }, [protocols, targetLlamaChain, protocolSearch]);
+        if (protocolSearch.trim()) {
+          const q = protocolSearch.toLowerCase();
+          return (
+            p.name.toLowerCase().includes(q) ||
+            p.category.toLowerCase().includes(q) ||
+            (p.symbol && p.symbol.toLowerCase().includes(q))
+          );
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        if (protocolSort === 'change_1d') return (b.change_1d ?? -999) - (a.change_1d ?? -999);
+        if (protocolSort === 'change_7d') return (b.change_7d ?? -999) - (a.change_7d ?? -999);
+        return b.tvl - a.tvl;
+      });
+  }, [protocols, targetLlamaChain, protocolSearch, protocolSort]);
 
   const pagedProtocols = useMemo(() => {
     const start = (protocolPage - 1) * PAGE_SIZE;
@@ -246,18 +264,24 @@ export const DefiExplorer: React.FC<DefiExplorerProps> = ({
 
   const filteredFees = useMemo(() => {
     const q = feesSearch.trim().toLowerCase();
-    return feesList.filter((item) => {
-      if (targetLlamaChain && item.chains && item.chains.length > 0) {
-        if (!item.chains.some((c) => c.toLowerCase() === targetLlamaChain)) return false;
-      }
-      if (!q) return true;
-      return (
-        item.name.toLowerCase().includes(q) ||
-        (item.displayName || '').toLowerCase().includes(q) ||
-        (item.category || '').toLowerCase().includes(q)
-      );
-    });
-  }, [feesList, feesSearch, targetLlamaChain]);
+    return feesList
+      .filter((item) => {
+        if (targetLlamaChain && item.chains && item.chains.length > 0) {
+          if (!item.chains.some((c) => c.toLowerCase() === targetLlamaChain)) return false;
+        }
+        if (!q) return true;
+        return (
+          item.name.toLowerCase().includes(q) ||
+          (item.displayName || '').toLowerCase().includes(q) ||
+          (item.category || '').toLowerCase().includes(q)
+        );
+      })
+      .sort((a, b) => {
+        if (feesSort === 'total7d') return (b.total7d ?? -1) - (a.total7d ?? -1);
+        if (feesSort === 'revenue24h') return (b.revenue24h ?? -1) - (a.revenue24h ?? -1);
+        return (b.total24h ?? -1) - (a.total24h ?? -1);
+      });
+  }, [feesList, feesSearch, feesSort, targetLlamaChain]);
 
   const pagedFees = useMemo(() => {
     const start = (feesPage - 1) * PAGE_SIZE;
@@ -282,6 +306,43 @@ export const DefiExplorer: React.FC<DefiExplorerProps> = ({
     () => chainTvls.reduce((sum, c) => sum + c.tvl, 0),
     [chainTvls]
   );
+
+  const totalFees24h = useMemo(() => {
+    if (!feesList.length) return null;
+    return feesList.reduce(
+      (sum, f) => sum + (typeof f.total24h === 'number' && Number.isFinite(f.total24h) ? f.total24h : 0),
+      0
+    );
+  }, [feesList]);
+
+  const directAdapterKeys: ProtocolKey[] = [
+    'aave',
+    'morpho',
+    'uniswap',
+    'lido',
+    'circle',
+    'pendle',
+    'raydium',
+    'jupiter',
+    'hyperliquid',
+  ];
+  const healthyDirectSources = useMemo(
+    () =>
+      directAdapterKeys.filter(
+        (k) =>
+          protocolSnap.sources[k].status === 'live' ||
+          protocolSnap.sources[k].status === 'cached'
+      ).length,
+    [protocolSnap]
+  );
+
+  const hlTopVol24h = useMemo(() => {
+    if (!protocolSnap.hyperliquidMarkets.length) return null;
+    return protocolSnap.hyperliquidMarkets.reduce(
+      (sum, m) => sum + (m.volume24hNotionalUsd ?? 0),
+      0
+    );
+  }, [protocolSnap.hyperliquidMarkets]);
 
   const filteredChainTvls = useMemo(() => {
     const q = chainSearch.trim().toLowerCase();
@@ -347,7 +408,7 @@ export const DefiExplorer: React.FC<DefiExplorerProps> = ({
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
             <h2 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
-              Multi-Chain DeFi TVL, Yield, Fees &amp; RWA Explorer
+              DeFi &amp; Protocol Intelligence
             </h2>
             <DataProvenanceBadge
               provenance={getModuleProvenance(
@@ -357,7 +418,7 @@ export const DefiExplorer: React.FC<DefiExplorerProps> = ({
             />
           </div>
           <p className="text-sm text-slate-600 dark:text-slate-400 mt-0.5">
-            Explore {protocols.length} protocols, {yields.length} live yield pools, protocol fees/revenue, RWA instruments, and {chainTvls.length} chains.
+            Institutional TVL, yields, fees, tokenized RWAs, chain dominance, and direct read-only telemetry across 9 core protocols.
           </p>
         </div>
 
@@ -370,7 +431,7 @@ export const DefiExplorer: React.FC<DefiExplorerProps> = ({
                 { id: 'fees', label: `Fees & Revenue` },
                 { id: 'rwa', label: `RWA (${rwaAssets.length})` },
                 { id: 'chains', label: `Chain TVL (${chainTvls.length})` },
-                { id: 'integrations', label: 'Protocol Integrations' },
+                { id: 'integrations', label: 'Protocol Intelligence (9)' },
               ] as const
             ).map((tab) => (
               <button
@@ -429,35 +490,105 @@ export const DefiExplorer: React.FC<DefiExplorerProps> = ({
 
       {aiBrief && <AiBriefPanel brief={aiBrief} onClose={() => setAiBrief(null)} />}
 
-      {/* Inline Chain Quick-Filter Strip */}
-      <div className="flex flex-wrap items-center gap-1.5">
-        {QUICK_CHAIN_PILLS.map((key) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => onSelectChain(key)}
-            className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors whitespace-nowrap ${
-              selectedChain === key
-                ? 'bg-[#0052FF] border-[#0052FF] text-white'
-                : 'bg-white dark:bg-[#0F1623] border-slate-200 dark:border-[#1E293B] text-slate-700 dark:text-slate-300 hover:border-slate-400 dark:hover:text-white'
-            }`}
-          >
-            {CHAIN_CONFIGS[key].shortName}
-          </button>
-        ))}
-        <select
-          aria-label="Filter DeFi explorer by any of 30+ networks"
-          value={selectedChain}
-          onChange={(e) => onSelectChain(e.target.value as ChainKey)}
-          className="px-3 py-1.5 rounded-lg bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] text-xs font-medium text-[#0052FF] dark:text-[#38BDF8] focus:outline-none focus:border-[#0052FF]"
+      {/* Non-Double-Counted Intelligence Overview KPI Strip */}
+      <section className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+        <div className="rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] p-4 shadow-sm dark:shadow-none">
+          <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Tracked Protocols</div>
+          <div className="mt-1 font-mono text-xl font-bold tabular-nums text-slate-900 dark:text-white">
+            {protocols.length > 0 ? protocols.length.toLocaleString() : '—'}
+          </div>
+          <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">DefiLlama index</div>
+        </div>
+        <div className="rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] p-4 shadow-sm dark:shadow-none">
+          <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Aggregate Chain TVL</div>
+          <div className="mt-1 font-mono text-xl font-bold tabular-nums text-slate-900 dark:text-white">
+            {totalChainTvl > 0 ? formatUsd(totalChainTvl, true) : '—'}
+          </div>
+          <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+            Single source · {chainTvls.length} chains
+          </div>
+        </div>
+        <div className="rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] p-4 shadow-sm dark:shadow-none">
+          <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Active Yield Pools</div>
+          <div className="mt-1 font-mono text-xl font-bold tabular-nums text-emerald-600 dark:text-[#10B981]">
+            {yields.length > 0 ? yields.length.toLocaleString() : '—'}
+          </div>
+          <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">DefiLlama Yields</div>
+        </div>
+        <div className="rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] p-4 shadow-sm dark:shadow-none">
+          <div className="text-xs font-medium text-slate-500 dark:text-slate-400">24h Volume / Fees</div>
+          <div className="mt-1 font-mono text-xl font-bold tabular-nums text-slate-900 dark:text-white">
+            {totalFees24h !== null
+              ? formatUsd(totalFees24h, true)
+              : hlTopVol24h !== null
+                ? formatUsd(hlTopVol24h, true)
+                : 'On demand'}
+          </div>
+          <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+            {totalFees24h !== null
+              ? 'DefiLlama 24h fees'
+              : hlTopVol24h !== null
+                ? 'Hyperliquid top-40'
+                : 'Open Fees tab'}
+          </div>
+        </div>
+        <div className="rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] p-4 shadow-sm dark:shadow-none">
+          <div className="text-xs font-medium text-slate-500 dark:text-slate-400">RWA Instruments</div>
+          <div className="mt-1 font-mono text-xl font-bold tabular-nums text-slate-900 dark:text-white">
+            {rwaAssets.length}
+          </div>
+          <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Tokenized products</div>
+        </div>
+        <button
+          type="button"
+          onClick={() => setActiveTab('integrations')}
+          className="text-left rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] dark:hover:border-[#38BDF8] p-4 shadow-sm dark:shadow-none transition-colors"
         >
-          {HEADER_CHAIN_LIST.map((key) => (
-            <option key={key} value={key}>
-              {CHAIN_CONFIGS[key].name}
-            </option>
+          <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Direct Adapters</div>
+          <div className="mt-1 font-mono text-xl font-bold tabular-nums text-[#0052FF] dark:text-[#38BDF8]">
+            {protocolSnap.fetchedAt ? `${healthyDirectSources}/9` : '9 Ready'}
+          </div>
+          <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+            {protocolSnap.fetchedAt
+              ? protocolSnap.fromCache
+                ? 'Cached · click view'
+                : 'Live · click view'
+              : 'Open Protocol Intel'}
+          </div>
+        </button>
+      </section>
+
+      {/* Inline Chain Quick-Filter Strip (DefiLlama tabs only) */}
+      {activeTab !== 'integrations' && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          {QUICK_CHAIN_PILLS.map((key) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => onSelectChain(key)}
+              className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors whitespace-nowrap ${
+                selectedChain === key
+                  ? 'bg-[#0052FF] border-[#0052FF] text-white'
+                  : 'bg-white dark:bg-[#0F1623] border-slate-200 dark:border-[#1E293B] text-slate-700 dark:text-slate-300 hover:border-slate-400 dark:hover:text-white'
+              }`}
+            >
+              {CHAIN_CONFIGS[key].shortName}
+            </button>
           ))}
-        </select>
-      </div>
+          <select
+            aria-label="Filter DeFi explorer by any of 30+ networks"
+            value={selectedChain}
+            onChange={(e) => onSelectChain(e.target.value as ChainKey)}
+            className="px-3 py-1.5 rounded-lg bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] text-xs font-medium text-[#0052FF] dark:text-[#38BDF8] focus:outline-none focus:border-[#0052FF]"
+          >
+            {HEADER_CHAIN_LIST.map((key) => (
+              <option key={key} value={key}>
+                {CHAIN_CONFIGS[key].name}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
 
       {/* TAB 1: PROTOCOL TVL LEADERBOARD */}
       {activeTab === 'protocols' && (
@@ -501,9 +632,42 @@ export const DefiExplorer: React.FC<DefiExplorerProps> = ({
                   <th className="py-3 px-4">Protocol</th>
                   <th className="py-3 px-4">Category</th>
                   <th className="py-3 px-4 hidden md:table-cell">Deployments</th>
-                  <th className="py-3 px-4 text-right">Total TVL</th>
-                  <th className="py-3 px-4 text-right">1d Change</th>
-                  <th className="py-3 px-4 text-right hidden sm:table-cell">7d Change</th>
+                  <th className="py-3 px-4 text-right">
+                    <button
+                      type="button"
+                      onClick={() => setProtocolSort('tvl')}
+                      className={`inline-flex items-center gap-1 hover:text-[#0052FF] dark:hover:text-[#38BDF8] ${
+                        protocolSort === 'tvl' ? 'text-[#0052FF] dark:text-[#38BDF8]' : ''
+                      }`}
+                    >
+                      <span>Total TVL</span>
+                      <ArrowUpDown className="w-3 h-3" />
+                    </button>
+                  </th>
+                  <th className="py-3 px-4 text-right">
+                    <button
+                      type="button"
+                      onClick={() => setProtocolSort('change_1d')}
+                      className={`inline-flex items-center gap-1 hover:text-[#0052FF] dark:hover:text-[#38BDF8] ${
+                        protocolSort === 'change_1d' ? 'text-[#0052FF] dark:text-[#38BDF8]' : ''
+                      }`}
+                    >
+                      <span>1d Change</span>
+                      <ArrowUpDown className="w-3 h-3" />
+                    </button>
+                  </th>
+                  <th className="py-3 px-4 text-right hidden sm:table-cell">
+                    <button
+                      type="button"
+                      onClick={() => setProtocolSort('change_7d')}
+                      className={`inline-flex items-center gap-1 hover:text-[#0052FF] dark:hover:text-[#38BDF8] ${
+                        protocolSort === 'change_7d' ? 'text-[#0052FF] dark:text-[#38BDF8]' : ''
+                      }`}
+                    >
+                      <span>7d Change</span>
+                      <ArrowUpDown className="w-3 h-3" />
+                    </button>
+                  </th>
                   <th className="py-3 px-4 text-right">Inspect</th>
                 </tr>
               </thead>
@@ -823,9 +987,42 @@ export const DefiExplorer: React.FC<DefiExplorerProps> = ({
                   <th className="py-3 px-4">Protocol</th>
                   <th className="py-3 px-4">Category</th>
                   <th className="py-3 px-4 hidden md:table-cell">Chains</th>
-                  <th className="py-3 px-4 text-right">24h Fees</th>
-                  <th className="py-3 px-4 text-right hidden sm:table-cell">7d Fees</th>
-                  <th className="py-3 px-4 text-right">24h Revenue</th>
+                  <th className="py-3 px-4 text-right">
+                    <button
+                      type="button"
+                      onClick={() => setFeesSort('total24h')}
+                      className={`inline-flex items-center gap-1 hover:text-[#0052FF] dark:hover:text-[#38BDF8] ${
+                        feesSort === 'total24h' ? 'text-[#0052FF] dark:text-[#38BDF8]' : ''
+                      }`}
+                    >
+                      <span>24h Fees</span>
+                      <ArrowUpDown className="w-3 h-3" />
+                    </button>
+                  </th>
+                  <th className="py-3 px-4 text-right hidden sm:table-cell">
+                    <button
+                      type="button"
+                      onClick={() => setFeesSort('total7d')}
+                      className={`inline-flex items-center gap-1 hover:text-[#0052FF] dark:hover:text-[#38BDF8] ${
+                        feesSort === 'total7d' ? 'text-[#0052FF] dark:text-[#38BDF8]' : ''
+                      }`}
+                    >
+                      <span>7d Fees</span>
+                      <ArrowUpDown className="w-3 h-3" />
+                    </button>
+                  </th>
+                  <th className="py-3 px-4 text-right">
+                    <button
+                      type="button"
+                      onClick={() => setFeesSort('revenue24h')}
+                      className={`inline-flex items-center gap-1 hover:text-[#0052FF] dark:hover:text-[#38BDF8] ${
+                        feesSort === 'revenue24h' ? 'text-[#0052FF] dark:text-[#38BDF8]' : ''
+                      }`}
+                    >
+                      <span>24h Revenue</span>
+                      <ArrowUpDown className="w-3 h-3" />
+                    </button>
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 dark:divide-[#1E293B] text-sm">
@@ -1017,7 +1214,16 @@ export const DefiExplorer: React.FC<DefiExplorerProps> = ({
         </section>
       )}
 
-      {activeTab === 'integrations' && <EcosystemIntegrations protocols={protocols} yields={yields} />}
+      {activeTab === 'integrations' && (
+        <EcosystemIntegrations
+          protocols={protocols}
+          yields={yields}
+          snapshot={protocolSnap}
+          loading={protocolSnapLoading}
+          onSnapshotChange={setProtocolSnap}
+          onLoadingChange={setProtocolSnapLoading}
+        />
+      )}
 
       {/* TAB 5: CHAIN TVL COMPARISON LEADERBOARD */}
       {activeTab === 'chains' && (
