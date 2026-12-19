@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Activity, ArrowUpRight, ExternalLink, RefreshCw, ShieldCheck, Waves } from 'lucide-react';
 import { fetchStablecoins } from '../../services/api';
 import { formatUsd } from '../../utils/format';
+import type { DefiProtocol, DefiYieldPool } from '../../types';
 
 type PercentValue = { formatted?: string; value?: string };
 type AaveReserve = {
@@ -142,7 +143,7 @@ const sourceLinks = [
   { name: 'Circle / USDC', detail: 'Supply and chain coverage via DefiLlama', url: 'https://www.circle.com/usdc' },
 ];
 
-export const EcosystemIntegrations: React.FC = () => {
+export const EcosystemIntegrations: React.FC<{ protocols: DefiProtocol[]; yields: DefiYieldPool[] }> = ({ protocols, yields }) => {
   const [data, setData] = useState<IntegrationState>(EMPTY);
   const [loading, setLoading] = useState(false);
   const [updatedAt, setUpdatedAt] = useState<string | null>(null);
@@ -337,6 +338,31 @@ export const EcosystemIntegrations: React.FC = () => {
           <div className="col-span-2 text-[10px] leading-relaxed text-slate-500 sm:col-span-1">Supply and chain count are sourced from DefiLlama's stablecoin dataset, not a direct Circle issuer attestation. They are not proof of reserves.</div>
         </div>
         {errors.usdc && <p className="mt-2 text-xs text-amber-600">{errors.usdc}</p>}
+      </section>
+
+      <section className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-[#1E293B] dark:bg-[#0F1623]">
+        <div className="border-b border-slate-200 p-4 dark:border-[#1E293B]">
+          <h4 className="text-sm font-semibold text-slate-900 dark:text-white">Broader DeFi protocol coverage already indexed by QRYNTEX</h4>
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            Live protocol TVL and yield coverage from the existing DefiLlama connectors. This extends beyond the direct integrations above without duplicating API calls.
+          </p>
+        </div>
+        <div className="grid grid-cols-1 gap-2 p-3 sm:grid-cols-2 lg:grid-cols-3">
+          {protocols.filter((protocol) => /aave|morpho|uniswap|curve|compound|maker|sky|spark|pendle|lido|rocket pool|eigenlayer|ether\.fi|balancer|aerodrome|gmx|hyperliquid|jupiter|raydium|kamino|ondo/i.test(protocol.name))
+            .sort((a, b) => b.tvl - a.tvl).slice(0, 21).map((protocol) => (
+              <div key={protocol.id} className="rounded-lg border border-slate-100 p-3 dark:border-[#1E293B]">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0"><div className="truncate text-xs font-semibold text-slate-900 dark:text-white">{protocol.name}</div><div className="mt-0.5 truncate text-[10px] text-slate-500">{protocol.category} · {protocol.chains.slice(0, 3).join(', ')}</div></div>
+                  <div className="shrink-0 text-right font-mono text-xs text-slate-900 dark:text-white">{formatUsd(protocol.tvl, true)}</div>
+                </div>
+                <a href={protocol.url} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 text-[10px] font-semibold text-[#0052FF]">Protocol source <ExternalLink className="h-3 w-3" /></a>
+              </div>
+            ))}
+          {!protocols.length && <p className="p-3 text-xs text-slate-500">Protocol index is currently unavailable.</p>}
+        </div>
+        <div className="border-t border-slate-200 p-3 text-[10px] text-slate-500 dark:border-[#1E293B]">
+          Existing live yield connector currently indexes {yields.length.toLocaleString()} pools. APY comparisons should be checked for pool, chain, token pair, TVL and reward composition before interpretation.
+        </div>
       </section>
 
       <section className="rounded-xl border border-slate-200 bg-white p-4 dark:border-[#1E293B] dark:bg-[#0F1623]">
