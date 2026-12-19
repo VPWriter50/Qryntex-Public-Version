@@ -186,6 +186,10 @@ export const EcosystemIntegrations: React.FC<{ protocols: DefiProtocol[]; yields
       )),
       getJson<{ data?: { smaApr?: number; aprs?: Array<{ timeUnix?: number; apr?: number }> } }>('https://eth-api.lido.fi/v1/protocol/steth/apr/sma'),
       fetchStablecoins(),
+      getJson<{ results?: PendleMarket[] }>('https://api-v2.pendle.finance/core/v2/markets/all?skip=0&limit=12'),
+      getJson<{ success?: boolean; data?: { data?: RaydiumPool[] } }>('https://api-v3.raydium.io/pools/info/list?poolType=all&poolSortField=liquidity&sortType=desc&pageSize=8&page=1'),
+      getJson<JupiterToken[]>('https://api.jup.ag/tokens/v2/search?query=JUP'),
+      postJson<[HyperliquidMeta, HyperliquidContext[]]>('https://api.hyperliquid.xyz/info', { type: 'metaAndAssetCtxs' }),
     ]);
 
     if (tasks[0].status === 'fulfilled') next.aave = tasks[0].value.markets || [];
@@ -234,6 +238,23 @@ export const EcosystemIntegrations: React.FC<{ protocols: DefiProtocol[]; yields
       next.lidoObservedAt = last ? new Date(last * 1000).toISOString() : null;
       if (next.lidoApr === null) nextErrors.lido = 'APR field unavailable in response.';
     } else nextErrors.lido = String(tasks[5].reason);
+    if (tasks[7].status === 'fulfilled') {
+      next.pendleMarkets = tasks[7].value.results || [];
+      if (!next.pendleMarkets.length) nextErrors.pendle = 'No markets returned by Pendle.';
+    } else nextErrors.pendle = String(tasks[7].reason);
+    if (tasks[8].status === 'fulfilled') {
+      next.raydiumPools = tasks[8].value.success ? tasks[8].value.data?.data || [] : [];
+      if (!next.raydiumPools.length) nextErrors.raydium = 'Raydium returned no pool records.';
+    } else nextErrors.raydium = String(tasks[8].reason);
+    if (tasks[9].status === 'fulfilled') {
+      next.jupiterToken = tasks[9].value.find((token) => token.symbol?.toUpperCase() === 'JUP') || tasks[9].value[0] || null;
+      if (!next.jupiterToken) nextErrors.jupiter = 'Jupiter token search returned no match.';
+    } else nextErrors.jupiter = String(tasks[9].reason);
+    if (tasks[10].status === 'fulfilled') {
+      const [meta, contexts] = tasks[10].value;
+      next.hyperliquidMarkets = (meta.universe || []).map((asset, index) => ({ name: asset.name, maxLeverage: asset.maxLeverage, ...(contexts[index] || {}) })).filter((market) => market.markPx).sort((a, b) => Number(b.dayNtlVlm || 0) - Number(a.dayNtlVlm || 0)).slice(0, 10);
+      if (!next.hyperliquidMarkets.length) nextErrors.hyperliquid = 'No active perpetual markets returned.';
+    } else nextErrors.hyperliquid = String(tasks[10].reason);
     if (tasks[6].status === 'fulfilled') {
       const usdc = tasks[6].value.data.find((coin) => coin.symbol.toUpperCase() === 'USDC' && /usd coin/i.test(coin.name));
       next.usdcSupply = usdc?.circulatingUsd ?? null;
