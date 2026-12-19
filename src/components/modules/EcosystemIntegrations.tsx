@@ -40,6 +40,7 @@ type MorphoMarket = {
   collateral_token: string;
   listed?: boolean;
 };
+type MorphoMarketMetric = { chain_id: number; market_id: string; supplyApy7d: number | null; borrowApy7d: number | null; totalSupplyAssets: string | null; totalBorrowAssets: string | null };
 type MorphoVault = {
   chain_id: number;
   vault_address: string;
@@ -53,6 +54,7 @@ type IntegrationState = {
   aaveV4Chains: Array<{ name: string; chainId: number }>;
   morphoMarkets: MorphoMarket[];
   morphoVaults: MorphoVault[];
+  morphoMetrics: MorphoMarketMetric[];
   uniswapPairs: DexPair[];
   lidoApr: number | null;
   lidoObservedAt: string | null;
@@ -65,6 +67,7 @@ const EMPTY: IntegrationState = {
   aaveV4Chains: [],
   morphoMarkets: [],
   morphoVaults: [],
+  morphoMetrics: [],
   uniswapPairs: [],
   lidoApr: null,
   lidoObservedAt: null,
@@ -158,7 +161,7 @@ export const EcosystemIntegrations: React.FC<{ protocols: DefiProtocol[]; yields
       postGraphql<{ markets?: AaveMarket[] }>('https://api.v3.aave.com/graphql', AAVE_V3_QUERY),
       postGraphql<{ chains?: Array<{ name: string; chainId: number }> }>('https://api.v4.aave.com/graphql', AAVE_V4_CHAINS_QUERY),
       getJson<{ data?: MorphoMarket[] }>('https://api.morpho.org/v0/blue/markets?limit=100&listed=true'),
-      getJson<{ data?: MorphoVault[] }>('https://api.morpho.org/v0/vaults-v2?limit=50&sort_by=creation_timestamp&sort_direction=desc'),
+      getJson<{ data?: MorphoVault[] }>('https://api.morpho.org/v0/vaults-v2?limit=50'),
       Promise.all(['WETH USDC', 'WBTC USDC', 'USDC USDT'].map((pair) =>
         getJson<{ pairs?: DexPair[] }>(`https://api.dexscreener.com/latest/dex/search?q=${encodeURIComponent(pair)}`)
       )),
@@ -174,6 +177,26 @@ export const EcosystemIntegrations: React.FC<{ protocols: DefiProtocol[]; yields
     else nextErrors.morphoMarkets = String(tasks[2].reason);
     if (tasks[3].status === 'fulfilled') next.morphoVaults = tasks[3].value.data || [];
     else nextErrors.morphoVaults = String(tasks[3].reason);
+    if (tasks[2].status === 'fulfilled') {
+      const sampleMarkets = (tasks[2].value.data || []).slice(0, 5);
+      const metricResults = await Promise.allSettled(sampleMarkets.map(async (market) => {
+        const selector = `${market.chain_id}:${market.market_id}`;
+        const [state, apy] = await Promise.all([
+          getJson<{ data?: { total_supply_assets?: string; total_borrow_assets?: string } }>(`https://api.morpho.org/v0/blue/markets/${selector}/state`),
+          getJson<{ data?: { supply_apy_averages?: Record<string, number>; borrow_apy_averages?: Record<string, number> } }>(`https://api.morpho.org/v0/blue/markets/${selector}/apy-averages`),
+        ]);
+        return {
+          chain_id: market.chain_id,
+          market_id: market.market_id,
+          supplyApy7d: numberValue(apy.data?.supply_apy_averages?.['7d']),
+          borrowApy7d: numberValue(apy.data?.borrow_apy_averages?.['7d']),
+          totalSupplyAssets: state.data?.total_supply_assets ?? null,
+          totalBorrowAssets: state.data?.total_borrow_assets ?? null,
+        };
+      }));
+      next.morphoMetrics = metricResults.flatMap((result) => result.status === 'fulfilled' ? [result.value] : []);
+      if (sampleMarkets.length && !next.morphoMetrics.length) nextErrors.morphoMetrics = 'Market state or realized APY history unavailable.';
+    }
     if (tasks[4].status === 'fulfilled') {
       const pairs = tasks[4].value.flatMap((item) => item.pairs || []);
       const unique = new Map<string, DexPair>();
@@ -318,6 +341,11 @@ export const EcosystemIntegrations: React.FC<{ protocols: DefiProtocol[]; yields
             <p className="text-xs text-slate-500 dark:text-slate-400">Public API discovery records. Market configuration is not a live APY or liquidity quote.</p>
           </div>
           <div className="divide-y divide-slate-100 dark:divide-[#1E293B]">
+            {data.morphoMetrics.map((metric) => <div key={`${metric.chain_id}-${metric.market_id}`} className="flex items-center justify-between gap-3 p-3">
+              <div className="min-w-0"><div className="text-xs font-semibold text-slate-900 dark:text-white">Blue market · chain {metric.chain_id}</div><div className="truncate text-[10px] text-slate-500">{shortAddress(metric.market_id)} · 7-day realized APY (rewards excluded)</div></div>
+              <div className="shrink-0 text-right text-[10px] text-slate-600 dark:text-slate-300"><div>Supply {metric.supplyApy7d === null ? '—' : `${(metric.supplyApy7d * 100).toFixed(2)}%`}</div><div>Borrow {metric.borrowApy7d === null ? '—' : `${(metric.borrowApy7d * 100).toFixed(2)}%`}</div></div>
+            </div>)}
+            {errors.morphoMetrics && <p className="px-3 pt-2 text-[10px] text-amber-600">{errors.morphoMetrics}</p>}
             {data.morphoVaults.slice(0, 7).map((vault) => <div key={`${vault.chain_id}-${vault.vault_address}`} className="flex items-center justify-between gap-3 p-3">
               <div className="min-w-0"><div className="truncate text-xs font-semibold text-slate-900 dark:text-white">{vault.name || vault.symbol || 'Morpho Vault'}</div><div className="text-[10px] text-slate-500">Chain {vault.chain_id} · {vault.symbol || 'Vault'} · {shortAddress(vault.vault_address)}</div></div>
               <a href="https://app.morpho.org/" target="_blank" rel="noreferrer" className="shrink-0 text-[10px] font-semibold text-[#0052FF]">View <ExternalLink className="inline h-3 w-3" /></a>
