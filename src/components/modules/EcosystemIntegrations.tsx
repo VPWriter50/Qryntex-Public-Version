@@ -441,6 +441,49 @@ export const EcosystemIntegrations: React.FC<{ protocols: DefiProtocol[]; yields
         </div>
       </section>
 
+      <section className="space-y-4">
+        <div className="flex items-center gap-2"><Activity className="h-4 w-4 text-[#0052FF]" /><h4 className="text-sm font-semibold text-slate-900 dark:text-white">Additional market integrations</h4></div>
+        <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+          <article className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-[#1E293B] dark:bg-[#0F1623]">
+            <div className="border-b border-slate-200 p-4 dark:border-[#1E293B]"><h5 className="text-sm font-semibold text-slate-900 dark:text-white">Pendle yield markets</h5><p className="text-xs text-slate-500">Cross-chain PT/YT markets, TVL, volume and implied yield.</p></div>
+            <div className="divide-y divide-slate-100 dark:divide-[#1E293B]">
+              {data.pendleMarkets.slice(0, 6).map((market) => <div key={market.address} className="flex items-center justify-between gap-3 p-3">
+                <div className="min-w-0"><div className="truncate text-xs font-semibold text-slate-900 dark:text-white">{market.name || "Pendle market"} · {market.protocol || "Underlying"}</div><div className="text-[10px] text-slate-500">TVL {formatUsd(market.details?.totalTvl || 0, true)} · Expires {market.expiry ? new Date(market.expiry).toLocaleDateString() : "—"}</div></div>
+                <div className="shrink-0 text-right text-[10px] text-slate-600 dark:text-slate-300"><div>Implied APY {market.details?.impliedApy === undefined ? "—" : (market.details.impliedApy * 100).toFixed(2) + "%"}</div><div>Volume {formatUsd(market.details?.tradingVolume || 0, true)}</div></div>
+              </div>)}
+              {!data.pendleMarkets.length && <p className="p-4 text-xs text-slate-500">{errors.pendle || "Pendle data unavailable."}</p>}
+            </div>
+          </article>
+          <article className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-[#1E293B] dark:bg-[#0F1623]">
+            <div className="border-b border-slate-200 p-4 dark:border-[#1E293B]"><h5 className="text-sm font-semibold text-slate-900 dark:text-white">Raydium Solana liquidity pools</h5><p className="text-xs text-slate-500">Top pools by reported liquidity, 24-hour volume and APR.</p></div>
+            <div className="divide-y divide-slate-100 dark:divide-[#1E293B]">
+              {data.raydiumPools.slice(0, 6).map((pool) => <div key={pool.id} className="flex items-center justify-between gap-3 p-3">
+                <div className="min-w-0"><div className="truncate text-xs font-semibold text-slate-900 dark:text-white">{pool.mintA?.symbol || "Token A"} / {pool.mintB?.symbol || "Token B"}</div><div className="text-[10px] text-slate-500">{shortAddress(pool.id)} · {formatUsd(pool.tvl || 0, true)} TVL</div></div>
+                <div className="shrink-0 text-right text-[10px] text-slate-600 dark:text-slate-300"><div>24h Vol {formatUsd(pool.day?.volume || 0, true)}</div><div>Reported APR {pool.day?.apr === undefined ? "—" : pool.day.apr.toFixed(2) + "%"}</div></div>
+              </div>)}
+              {!data.raydiumPools.length && <p className="p-4 text-xs text-slate-500">{errors.raydium || "Raydium data unavailable."}</p>}
+            </div>
+          </article>
+          <article className="rounded-xl border border-slate-200 bg-white p-4 dark:border-[#1E293B] dark:bg-[#0F1623]">
+            <h5 className="text-sm font-semibold text-slate-900 dark:text-white">Jupiter token intelligence · Solana</h5>
+            {data.jupiterToken ? <div className="mt-3 grid grid-cols-2 gap-3 text-xs">
+              <div><div className="text-slate-500">Token</div><div className="mt-1 font-semibold text-slate-900 dark:text-white">{data.jupiterToken.name} ({data.jupiterToken.symbol})</div></div>
+              <div><div className="text-slate-500">Verification / organic score</div><div className="mt-1 font-semibold text-slate-900 dark:text-white">{data.jupiterToken.isVerified ? "Verified" : "Unverified"} · {data.jupiterToken.organicScore?.toFixed(0) ?? "—"}/100</div></div>
+              <div><div className="text-slate-500">USD price / market cap</div><div className="mt-1 font-semibold text-slate-900 dark:text-white">{data.jupiterToken.usdPrice ? "$" + data.jupiterToken.usdPrice.toLocaleString(undefined, { maximumFractionDigits: 6 }) : "—"} · {formatUsd(data.jupiterToken.mcap || 0, true)}</div></div>
+              <div><div className="text-slate-500">Liquidity / holders</div><div className="mt-1 font-semibold text-slate-900 dark:text-white">{formatUsd(data.jupiterToken.liquidity || 0, true)} · {(data.jupiterToken.holderCount || 0).toLocaleString()}</div></div>
+            </div> : <p className="mt-3 text-xs text-slate-500">{errors.jupiter || "Jupiter data unavailable."}</p>}
+            <p className="mt-3 text-[10px] text-slate-500">One keyless token lookup per refresh; Jupiter applies a low unauthenticated request limit.</p>
+          </article>
+          <article className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-[#1E293B] dark:bg-[#0F1623]">
+            <div className="border-b border-slate-200 p-4 dark:border-[#1E293B]"><h5 className="text-sm font-semibold text-slate-900 dark:text-white">Hyperliquid perpetual markets</h5><p className="text-xs text-slate-500">Mark price, funding, open interest and 24-hour notional volume. No account data or trading.</p></div>
+            <div className="overflow-x-auto"><table className="w-full min-w-[440px] text-left text-[10px]"><thead className="bg-slate-50 text-slate-500 dark:bg-[#070B12]"><tr><th className="p-2">Asset</th><th className="p-2 text-right">Mark</th><th className="p-2 text-right">Funding</th><th className="p-2 text-right">Open interest</th><th className="p-2 text-right">24h volume</th></tr></thead><tbody>
+              {data.hyperliquidMarkets.map((market) => <tr key={market.name} className="border-t border-slate-100 dark:border-[#1E293B]"><td className="p-2 font-semibold text-slate-900 dark:text-white">{market.name}</td><td className="p-2 text-right font-mono">{market.markPx || "—"}</td><td className="p-2 text-right font-mono">{market.funding ? (Number(market.funding) * 100).toFixed(4) + "%" : "—"}</td><td className="p-2 text-right font-mono">{market.openInterest || "—"}</td><td className="p-2 text-right font-mono">{formatUsd(numberValue(market.dayNtlVlm) || 0, true)}</td></tr>)}
+              {!data.hyperliquidMarkets.length && <tr><td colSpan={5} className="p-4 text-center text-slate-500">{errors.hyperliquid || "Hyperliquid data unavailable."}</td></tr>}
+            </tbody></table></div>
+          </article>
+        </div>
+      </section>
+
       <section className="rounded-xl border border-slate-200 bg-white p-4 dark:border-[#1E293B] dark:bg-[#0F1623]">
         <h4 className="text-sm font-semibold text-slate-900 dark:text-white">Connected ecosystem sources</h4>
         <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
