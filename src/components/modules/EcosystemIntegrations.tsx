@@ -275,7 +275,7 @@ export const EcosystemIntegrations: React.FC = () => {
         <div className="overflow-x-auto">
           <table className="w-full min-w-[720px] text-left text-xs">
             <thead className="bg-slate-50 text-slate-500 dark:bg-[#070B12] dark:text-slate-400">
-              <tr><th className="p-3">Market / chain</th><th className="p-3 text-right">Market size</th><th className="p-3 text-right">Available liquidity</th><th className="p-3">Sample reserves</th><th className="p-3">Market contract</th></tr>
+              <tr><th className="p-3">Market / chain</th><th className="p-3 text-right">Market size</th><th className="p-3 text-right">Available liquidity</th><th className="p-3">Sample reserves</th><th className="p-3 text-right">Supply APY</th><th className="p-3 text-right">Borrow APY</th><th className="p-3">Market contract</th></tr>
             </thead>
             <tbody>
               {data.aave.slice(0, 16).map((market) => {
@@ -285,10 +285,12 @@ export const EcosystemIntegrations: React.FC = () => {
                   <td className="p-3 text-right font-mono">{formatUsd(numberValue(market.totalMarketSize) || 0, true)}</td>
                   <td className="p-3 text-right font-mono">{formatUsd(numberValue(market.totalAvailableLiquidity) || 0, true)}</td>
                   <td className="p-3 text-slate-600 dark:text-slate-300">{symbols.join(', ') || '—'}</td>
+                  <td className="p-3 text-right font-mono">{market.supplyReserves?.find((reserve) => reserve.supplyInfo?.apy?.formatted)?.supplyInfo?.apy?.formatted ?? '—'}{market.supplyReserves?.some((reserve) => reserve.supplyInfo?.apy?.formatted) ? '%' : ''}</td>
+                  <td className="p-3 text-right font-mono">{market.borrowReserves?.find((reserve) => reserve.borrowInfo?.apy?.formatted)?.borrowInfo?.apy?.formatted ?? '—'}{market.borrowReserves?.some((reserve) => reserve.borrowInfo?.apy?.formatted) ? '%' : ''}</td>
                   <td className="p-3 font-mono text-[10px] text-slate-500">{shortAddress(market.address)}</td>
                 </tr>;
               })}
-              {!data.aave.length && <tr><td colSpan={5} className="p-5 text-center text-slate-500">Aave market data unavailable. Refresh or check the source status above.</td></tr>}
+              {!data.aave.length && <tr><td colSpan={7} className="p-5 text-center text-slate-500">Aave market data unavailable. Refresh or check the source status above.</td></tr>}
             </tbody>
           </table>
         </div>
