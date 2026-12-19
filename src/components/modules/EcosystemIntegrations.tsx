@@ -161,7 +161,7 @@ export const EcosystemIntegrations: React.FC<{ protocols: DefiProtocol[]; yields
       postGraphql<{ markets?: AaveMarket[] }>('https://api.v3.aave.com/graphql', AAVE_V3_QUERY),
       postGraphql<{ chains?: Array<{ name: string; chainId: number }> }>('https://api.v4.aave.com/graphql', AAVE_V4_CHAINS_QUERY),
       getJson<{ data?: MorphoMarket[] }>('https://api.morpho.org/v0/blue/markets?limit=100&listed=true'),
-      getJson<{ data?: MorphoVault[] }>('https://api.morpho.org/v0/vaults-v2?limit=50'),
+      getJson<{ data?: MorphoVault[] }>('https://api.morpho.org/v0/vaults-v2?limit=50&sort_by=creation_timestamp&sort_direction=desc'),
       Promise.all(['WETH USDC', 'WBTC USDC', 'USDC USDT'].map((pair) =>
         getJson<{ pairs?: DexPair[] }>(`https://api.dexscreener.com/latest/dex/search?q=${encodeURIComponent(pair)}`)
       )),
@@ -299,7 +299,7 @@ export const EcosystemIntegrations: React.FC<{ protocols: DefiProtocol[]; yields
         <div className="overflow-x-auto">
           <table className="w-full min-w-[720px] text-left text-xs">
             <thead className="bg-slate-50 text-slate-500 dark:bg-[#070B12] dark:text-slate-400">
-              <tr><th className="p-3">Market / chain</th><th className="p-3 text-right">Market size</th><th className="p-3 text-right">Available liquidity</th><th className="p-3">Sample reserves</th><th className="p-3 text-right">Supply APY</th><th className="p-3 text-right">Borrow APY</th><th className="p-3">Market contract</th></tr>
+              <tr><th className="p-3">Market / chain</th><th className="p-3 text-right">Market size</th><th className="p-3 text-right">Available liquidity</th><th className="p-3">Reserve rates by asset</th><th className="p-3">Market contract</th></tr>
             </thead>
             <tbody>
               {data.aave.slice(0, 16).map((market) => {
@@ -308,13 +308,22 @@ export const EcosystemIntegrations: React.FC<{ protocols: DefiProtocol[]; yields
                   <td className="p-3"><div className="font-semibold text-slate-900 dark:text-white">{market.name}</div><div className="text-[10px] text-slate-500">{market.chain.name} · {market.chain.chainId}</div></td>
                   <td className="p-3 text-right font-mono">{formatUsd(numberValue(market.totalMarketSize) || 0, true)}</td>
                   <td className="p-3 text-right font-mono">{formatUsd(numberValue(market.totalAvailableLiquidity) || 0, true)}</td>
-                  <td className="p-3 text-slate-600 dark:text-slate-300">{symbols.join(', ') || '—'}</td>
-                  <td className="p-3 text-right font-mono">{market.supplyReserves?.find((reserve) => reserve.supplyInfo?.apy?.formatted)?.supplyInfo?.apy?.formatted ?? '—'}{market.supplyReserves?.some((reserve) => reserve.supplyInfo?.apy?.formatted) ? '%' : ''}</td>
-                  <td className="p-3 text-right font-mono">{market.borrowReserves?.find((reserve) => reserve.borrowInfo?.apy?.formatted)?.borrowInfo?.apy?.formatted ?? '—'}{market.borrowReserves?.some((reserve) => reserve.borrowInfo?.apy?.formatted) ? '%' : ''}</td>
+                  <td className="p-3 text-slate-600 dark:text-slate-300">
+                    {[...(market.supplyReserves || [])].slice(0, 5).map((reserve) => {
+                      const symbol = reserve.underlyingToken?.symbol || 'Asset';
+                      const supply = reserve.supplyInfo?.apy?.formatted;
+                      const borrow = market.borrowReserves?.find((item) => item.underlyingToken?.address === reserve.underlyingToken?.address)?.borrowInfo?.apy?.formatted;
+                      return <div key={reserve.underlyingToken?.address || symbol} className="whitespace-nowrap text-[10px]">
+                        <span className="font-semibold text-slate-800 dark:text-slate-200">{symbol}</span>
+                        <span className="ml-1">Supply {supply ? `${supply}%` : '—'} · Borrow {borrow ? `${borrow}%` : '—'}</span>
+                      </div>;
+                    })}
+                    {!market.supplyReserves?.length && '—'}
+                  </td>
                   <td className="p-3 font-mono text-[10px] text-slate-500">{shortAddress(market.address)}</td>
                 </tr>;
               })}
-              {!data.aave.length && <tr><td colSpan={7} className="p-5 text-center text-slate-500">Aave market data unavailable. Refresh or check the source status above.</td></tr>}
+              {!data.aave.length && <tr><td colSpan={5} className="p-5 text-center text-slate-500">Aave market data unavailable. Refresh or check the source status above.</td></tr>}
             </tbody>
           </table>
         </div>
