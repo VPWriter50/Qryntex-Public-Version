@@ -244,12 +244,15 @@ export const AlphaHub: React.FC<AlphaHubProps> = ({
       .sort((a, b) => Number(Boolean(b.isFeatured)) - Number(Boolean(a.isFeatured)));
   }, [airdrops, chainFilter, campaignTypeFilter, costFilter, airdropSearch]);
 
+  const [watchedSalesOnly, setWatchedSalesOnly] = useState(false);
+
   const filteredSales = useMemo(() => {
     const q = saleSearch.trim().toLowerCase();
     return idoSales
       .filter((s) => {
         if (chainFilter !== 'all' && s.chain !== chainFilter) return false;
         if (saleStatusFilter !== 'All' && s.status !== saleStatusFilter) return false;
+        if (watchedSalesOnly && !watchedSales.includes(s.id)) return false;
         if (q) {
           const hay = `${s.projectName} ${s.ticker} ${s.launchpad} ${s.saleType}`.toLowerCase();
           if (!hay.includes(q)) return false;
@@ -257,10 +260,21 @@ export const AlphaHub: React.FC<AlphaHubProps> = ({
         return true;
       })
       .sort((a, b) => Number(Boolean(b.isFeatured)) - Number(Boolean(a.isFeatured)));
-  }, [idoSales, chainFilter, saleStatusFilter, saleSearch]);
+  }, [idoSales, chainFilter, saleStatusFilter, watchedSalesOnly, watchedSales, saleSearch]);
+
+  const normalizedUnlocks = useMemo(() => {
+    const nowMs = Date.now();
+    return tokenUnlocks.map((u) => {
+      const parsedMs = new Date(`${u.unlockDate}T00:00:00Z`).getTime();
+      const computedDays = Number.isFinite(parsedMs)
+        ? Math.max(0, Math.ceil((parsedMs - nowMs) / 86_400_000))
+        : u.daysUntil;
+      return { ...u, daysUntil: computedDays };
+    });
+  }, [tokenUnlocks]);
 
   const filteredUnlocks = useMemo(() => {
-    return tokenUnlocks
+    return normalizedUnlocks
       .filter((u) => {
         if (chainFilter !== 'all' && u.chain !== chainFilter) return false;
         if (unlockFilter === '7d') return u.daysUntil <= 7;
@@ -268,8 +282,21 @@ export const AlphaHub: React.FC<AlphaHubProps> = ({
         if (unlockFilter === 'high') return u.percentOfSupply >= 5;
         return true;
       })
-      .sort((a, b) => Number(Boolean(b.isFeatured)) - Number(Boolean(a.isFeatured)));
-  }, [tokenUnlocks, chainFilter, unlockFilter]);
+      .sort((a, b) => {
+        const featDiff = Number(Boolean(b.isFeatured)) - Number(Boolean(a.isFeatured));
+        if (featDiff !== 0) return featDiff;
+        return a.daysUntil - b.daysUntil;
+      });
+  }, [normalizedUnlocks, chainFilter, unlockFilter]);
+
+  const unlockSummary = useMemo(() => {
+    const totalUsd = filteredUnlocks.reduce((sum, u) => sum + u.unlockValueUsd, 0);
+    const highImpactCount = filteredUnlocks.filter((u) => u.percentOfSupply >= 5).length;
+    const sevenDayUsd = filteredUnlocks
+      .filter((u) => u.daysUntil <= 7)
+      .reduce((sum, u) => sum + u.unlockValueUsd, 0);
+    return { totalUsd, highImpactCount, sevenDayUsd };
+  }, [filteredUnlocks]);
 
   const filteredGrants = useMemo(() => {
     return grants
@@ -509,7 +536,7 @@ export const AlphaHub: React.FC<AlphaHubProps> = ({
                           )}
                           <EvidenceBadge
                             status={airdrop.evidenceStatus || 'Verified'}
-                            lastChecked={airdrop.lastChecked || '2026-12-10'}
+                            lastChecked={airdrop.lastChecked || '2026-12-18'}
                             sourceUrl={airdrop.sourceUrl || airdrop.tasks[0]?.actionUrl}
                             compact
                           />
@@ -744,6 +771,18 @@ export const AlphaHub: React.FC<AlphaHubProps> = ({
                   </button>
                 ))}
               </div>
+              <button
+                type="button"
+                onClick={() => setWatchedSalesOnly((v) => !v)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors whitespace-nowrap ${
+                  watchedSalesOnly
+                    ? 'bg-[#0052FF]/15 border-[#0052FF] text-[#0052FF] dark:text-[#38BDF8]'
+                    : 'bg-slate-50 dark:bg-[#070B12] border-slate-200 dark:border-[#1E293B] text-slate-700 dark:text-slate-300'
+                }`}
+              >
+                <Bookmark className="w-3.5 h-3.5" />
+                <span>Watched ({watchedSales.length})</span>
+              </button>
               <div className="relative">
                 <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
                 <input
@@ -806,7 +845,7 @@ export const AlphaHub: React.FC<AlphaHubProps> = ({
                           </span>
                           <EvidenceBadge
                             status={s.evidenceStatus || 'Estimated'}
-                            lastChecked={s.lastChecked || '2026-12-10'}
+                            lastChecked={s.lastChecked || '2026-12-18'}
                             sourceUrl={safeSaleUrl}
                             compact
                           />
@@ -917,6 +956,21 @@ export const AlphaHub: React.FC<AlphaHubProps> = ({
             </div>
           </div>
 
+          <div className="px-4 py-3 bg-slate-50/70 dark:bg-[#070B12] border-b border-slate-200 dark:border-[#1E293B] grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs font-mono tabular-nums">
+            <div>
+              <span className="text-slate-500 dark:text-slate-400 font-sans">Scheduled Value ({filteredUnlocks.length} events): </span>
+              <span className="font-bold text-slate-900 dark:text-white">{formatUsd(unlockSummary.totalUsd, true)}</span>
+            </div>
+            <div>
+              <span className="text-slate-500 dark:text-slate-400 font-sans">7-Day Unlock Cliff Exposure: </span>
+              <span className="font-bold text-[#0052FF] dark:text-[#38BDF8]">{formatUsd(unlockSummary.sevenDayUsd, true)}</span>
+            </div>
+            <div>
+              <span className="text-slate-500 dark:text-slate-400 font-sans">High-Impact (&ge;5% Supply): </span>
+              <span className="font-bold text-amber-600 dark:text-[#F59E0B]">{unlockSummary.highImpactCount} cliffs</span>
+            </div>
+          </div>
+
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
@@ -968,7 +1022,7 @@ export const AlphaHub: React.FC<AlphaHubProps> = ({
                           )}
                           <EvidenceBadge
                             status={u.evidenceStatus || 'Estimated'}
-                            lastChecked={u.lastChecked || '2026-12-10'}
+                            lastChecked={u.lastChecked || '2026-12-18'}
                             sourceUrl={safeUnlockUrl || undefined}
                             compact
                           />

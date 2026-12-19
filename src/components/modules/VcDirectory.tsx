@@ -119,7 +119,7 @@ export const VcDirectory: React.FC<VcDirectoryProps> = ({
                   ? `CryptoRank / Cointelegraph + Curated Registry`
                   : 'Curated Verified Registry'
               }
-              lastObserved={liveRaises.length > 0 ? new Date().toISOString() : '2026-12-10'}
+              lastObserved={liveRaises.length > 0 ? new Date().toISOString() : '2026-12-18'}
               compact
             />
           </div>

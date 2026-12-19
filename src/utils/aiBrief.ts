@@ -1,8 +1,10 @@
 import { CHAIN_CONFIGS } from '../data/chains';
 import type {
+  AnomalyEvent,
   ChainKey,
   ChainTvlItem,
   CoinMarketItem,
+  DataQualityStatus,
   DefiProtocol,
   DefiYieldPool,
   DexPairItem,
@@ -32,7 +34,7 @@ export interface ProjectEvidenceIndicator {
 export function buildProjectEvidenceScorecard(
   project: ProjectProfile
 ): ProjectEvidenceIndicator[] {
-  const defaultChecked = project.lastChecked || '2026-12-10';
+  const defaultChecked = project.lastChecked || '2026-12-18';
   const primaryUrl = project.websiteUrl || project.docsUrl || project.evidenceSources[0]?.url;
 
   const teamHasNamed =
@@ -146,6 +148,7 @@ export interface AiVerifiedFactItem {
   text: string;
   sourceLabel: string;
   sourceUrl?: string;
+  epistemicTag?: 'Verified Fact' | 'Source-Reported Claim' | 'Calculated Metric';
 }
 
 export interface AiFurtherResearchItem {
@@ -162,6 +165,8 @@ export interface AiResearchBrief {
   verdict: string;
   verdictTone: 'safe' | 'caution' | 'danger' | 'neutral';
   marketImpact: 'High' | 'Medium' | 'Low' | 'Informational';
+  confidenceScore?: number;
+  dataQualityStatus?: DataQualityStatus;
   executiveSummary: string;
   metrics: Array<{ label: string; value: string; tone?: 'safe' | 'caution' | 'danger' | 'neutral' }>;
   verifiedFacts: AiVerifiedFactItem[];
@@ -793,6 +798,18 @@ export function generateProjectAiBrief(project: ProjectProfile): AiResearchBrief
         ? 'neutral'
         : 'caution',
     marketImpact: 'Medium',
+    confidenceScore:
+      normalizedStatus === 'Verified'
+        ? 88
+        : normalizedStatus === 'Estimated'
+        ? 64
+        : 38,
+    dataQualityStatus:
+      normalizedStatus === 'Verified'
+        ? 'good'
+        : normalizedStatus === 'Estimated'
+        ? 'stale'
+        : 'degraded',
     executiveSummary: project.overview,
     metrics: [
       { label: 'Status', value: project.productStatus, tone: 'safe' },
@@ -811,5 +828,72 @@ export function generateProjectAiBrief(project: ProjectProfile): AiResearchBrief
     actionNote:
       furtherResearch[0]?.text ||
       'Review all primary Evidence & Source Register links and save due diligence notes in your workspace.',
+  };
+}
+
+export function generateAnomalyDigestBrief(anomalies: AnomalyEvent[]): AiResearchBrief {
+  const criticalCount = anomalies.filter((a) => a.severity === 'critical').length;
+  const warningCount = anomalies.filter((a) => a.severity === 'warning').length;
+  const verdictTone: AiResearchBrief['verdictTone'] =
+    criticalCount > 0 ? 'danger' : warningCount > 0 ? 'caution' : 'safe';
+
+  const verifiedFacts: AiVerifiedFactItem[] =
+    anomalies.length > 0
+      ? anomalies.slice(0, 5).map((a) => ({
+          text: `${a.entity}: ${a.summary}`,
+          sourceLabel: a.sourceName,
+          sourceUrl: a.sourceUrl,
+          epistemicTag: 'Calculated Metric',
+        }))
+      : [
+          {
+            text: 'No stablecoin depegs (>=0.75%), cross-exchange spreads (>=35 bps), or HTTP 429 alerts detected in current session.',
+            sourceLabel: 'Qryntex Anomaly Engine',
+            epistemicTag: 'Calculated Metric',
+          },
+        ];
+
+  return {
+    title: 'Telemetry & Anomaly Intelligence Brief',
+    scopeLabel: `${anomalies.length} Signal(s)`,
+    generatedAt: new Date().toLocaleTimeString(),
+    attributionLabel: QRYNTEX_AI_ATTRIBUTION_LABEL,
+    verdict:
+      criticalCount > 0
+        ? 'Critical Anomaly Detected'
+        : warningCount > 0
+        ? 'Active Warnings Flagged'
+        : 'Nominal Telemetry Baseline',
+    verdictTone,
+    marketImpact: criticalCount > 0 ? 'High' : warningCount > 0 ? 'Medium' : 'Informational',
+    confidenceScore: 86,
+    dataQualityStatus: anomalies.some((a) => a.kind === 'rate_limit') ? 'degraded' : 'optimal',
+    executiveSummary: `Automated evidence-grounded scan across live exchange tickers, stablecoin pegs, and keyless API health telemetry. Findings reflect observable client-session thresholds only.`,
+    metrics: [
+      { label: 'Total Signals', value: String(anomalies.length) },
+      { label: 'Critical', value: String(criticalCount), tone: criticalCount > 0 ? 'danger' : 'safe' },
+      { label: 'Warnings', value: String(warningCount), tone: warningCount > 0 ? 'caution' : 'safe' },
+      { label: 'Mode', value: 'Rule-Based' },
+    ],
+    verifiedFacts,
+    interpretation: [
+      anomalies.length > 0
+        ? 'Verify flagged anomalies directly against primary exchange orderbooks or issuer attestations before acting.'
+        : 'Cross-venue pricing and primary dollar stablecoin pegs remain within nominal session thresholds.',
+    ],
+    risksAndUncertainties: [
+      'Client-session telemetry reflects periodic polling snapshots and does not replace real-time institutional alerting.',
+      'Temporary HTTP 429 rate limits on free public APIs trigger automatic pacing queues and backoff retries.',
+    ],
+    furtherResearch: [
+      {
+        text: 'Inspect raw API health logs, latency timings, and retry queue status in the telemetry table below.',
+      },
+    ],
+    facts: verifiedFacts.map((f) => f.text),
+    estimates: ['Thresholds: >=0.75% stablecoin drift, >=35 bps cross-venue dispersion.'],
+    interpretations: ['All outputs separate calculated threshold metrics from AI interpretation.'],
+    findings: verifiedFacts.map((f) => f.text),
+    actionNote: 'Review any critical or warning rows and re-run telemetry check after backoff window.',
   };
 }

@@ -8,6 +8,7 @@ import {
   RefreshCw,
   Rocket,
   Search,
+  ShieldAlert,
   Star,
   X,
 } from 'lucide-react';
@@ -19,6 +20,7 @@ import type {
   LaunchpadPlatformItem,
   LaunchpadSpotBenchmark,
   ProjectProfile,
+  SpecificChainKey,
 } from '../../types';
 import {
   fetchBinanceLaunchpadBenchmarks,
@@ -46,6 +48,7 @@ interface LaunchpadsTrackerProps {
   launchpadPlatforms?: LaunchpadPlatformItem[];
   projects?: ProjectProfile[];
   onSelectProject?: (project: ProjectProfile) => void;
+  onScanToken?: (address: string, chainKey: SpecificChainKey) => void;
 }
 
 type LaunchpadSubTab = 'platforms' | 'onchain' | 'ecosystem' | 'sales';
@@ -66,6 +69,7 @@ export const LaunchpadsTracker: React.FC<LaunchpadsTrackerProps> = ({
   launchpadPlatforms = DEFAULT_LAUNCHPAD_PLATFORMS,
   projects = [],
   onSelectProject,
+  onScanToken,
 }) => {
   const [subTab, setSubTab] = useState<LaunchpadSubTab>('platforms');
   const [onchainVenue, setOnchainVenue] = useState<OnchainVenue>('pumpfun');
@@ -245,7 +249,7 @@ export const LaunchpadsTracker: React.FC<LaunchpadsTrackerProps> = ({
                   ? 'Pump.fun · Clanker · Four.meme · CoinGecko · Binance'
                   : 'Curated Verified Registry'
               }
-              lastObserved={benchmarksLive ? new Date().toISOString() : '2026-12-10'}
+              lastObserved={benchmarksLive ? new Date().toISOString() : '2026-12-18'}
               compact
             />
           </div>
@@ -675,7 +679,17 @@ export const LaunchpadsTracker: React.FC<LaunchpadsTrackerProps> = ({
                       {formatUsd(lobstarPair.liquidityUsd, true)}
                     </div>
                   </div>
-                  <div className="flex items-center gap-2 font-sans">
+                  <div className="flex flex-wrap items-center gap-2 font-sans">
+                    {onScanToken && (
+                      <button
+                        type="button"
+                        onClick={() => onScanToken(lobstarPair.baseAddress, 'solana')}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0052FF]/10 hover:bg-[#0052FF] text-[#0052FF] dark:text-[#38BDF8] hover:text-white border border-[#0052FF]/30 text-xs font-semibold transition-colors whitespace-nowrap"
+                      >
+                        <ShieldAlert className="w-3.5 h-3.5" />
+                        <span>Scan Safety</span>
+                      </button>
+                    )}
                     <a
                       href={sanitizeExternalUrl('https://www.coinbase.com/price/lobstar')}
                       target="_blank"
@@ -790,16 +804,28 @@ export const LaunchpadsTracker: React.FC<LaunchpadsTrackerProps> = ({
                             {p.fdvUsd ? formatUsd(p.fdvUsd, true) : '—'}
                           </td>
                           <td className="py-3.5 px-4 text-right">
-                            <a
-                              href={safeUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              onClick={(e) => openExternalUrl(e, safeUrl)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-medium text-[#0052FF] dark:text-[#38BDF8]"
-                            >
-                              <span>GeckoTerminal</span>
-                              <ExternalLink className="w-3 h-3" />
-                            </a>
+                            <div className="inline-flex items-center gap-2">
+                              {onScanToken && (
+                                <button
+                                  type="button"
+                                  onClick={() => onScanToken(p.poolAddress, 'solana')}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#0052FF]/10 hover:bg-[#0052FF] text-[#0052FF] dark:text-[#38BDF8] hover:text-white border border-[#0052FF]/30 text-xs font-semibold transition-colors"
+                                >
+                                  <ShieldAlert className="w-3 h-3" />
+                                  <span>Scan</span>
+                                </button>
+                              )}
+                              <a
+                                href={safeUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={(e) => openExternalUrl(e, safeUrl)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-medium text-[#0052FF] dark:text-[#38BDF8]"
+                              >
+                                <span>GeckoTerminal</span>
+                                <ExternalLink className="w-3 h-3" />
+                              </a>
+                            </div>
                           </td>
                         </tr>
                       );
@@ -861,6 +887,16 @@ export const LaunchpadsTracker: React.FC<LaunchpadsTrackerProps> = ({
                           </td>
                           <td className="py-3.5 px-4 text-right">
                             <div className="inline-flex items-center gap-2">
+                              {onScanToken && (
+                                <button
+                                  type="button"
+                                  onClick={() => onScanToken(t.contractAddress, 'base')}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#0052FF]/10 hover:bg-[#0052FF] text-[#0052FF] dark:text-[#38BDF8] hover:text-white border border-[#0052FF]/30 text-xs font-semibold transition-colors"
+                                >
+                                  <ShieldAlert className="w-3 h-3" />
+                                  <span>Scan Safety</span>
+                                </button>
+                              )}
                               <a
                                 href={safeClankerUrl}
                                 target="_blank"
@@ -944,6 +980,16 @@ export const LaunchpadsTracker: React.FC<LaunchpadsTrackerProps> = ({
                           </td>
                           <td className="py-3.5 px-4 text-right">
                             <div className="inline-flex items-center gap-2">
+                              {onScanToken && pair.baseAddress && (
+                                <button
+                                  type="button"
+                                  onClick={() => onScanToken(pair.baseAddress, 'bnb')}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#0052FF]/10 hover:bg-[#0052FF] text-[#0052FF] dark:text-[#38BDF8] hover:text-white border border-[#0052FF]/30 text-xs font-semibold transition-colors"
+                                >
+                                  <ShieldAlert className="w-3 h-3" />
+                                  <span>Scan</span>
+                                </button>
+                              )}
                               <a
                                 href={safeUrl}
                                 target="_blank"

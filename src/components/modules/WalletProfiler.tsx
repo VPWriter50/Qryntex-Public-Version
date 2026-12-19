@@ -12,6 +12,7 @@ import {
   Plus,
   RefreshCw,
   Search,
+  ShieldAlert,
   ShieldOff,
   Trash2,
   Wallet,
@@ -66,6 +67,7 @@ interface WalletProfilerProps {
   fiatOnRampUrl: string;
   approvalRevokerUrl: string;
   onOpenProModal: () => void;
+  onScanToken?: (address: string, chainKey: SpecificChainKey) => void;
 }
 
 function toBlockscoutChain(chain: ChainKey | SpecificChainKey | undefined): BlockscoutChainKey {
@@ -85,6 +87,7 @@ export const WalletProfiler: React.FC<WalletProfilerProps> = ({
   fiatOnRampUrl,
   approvalRevokerUrl,
   onOpenProModal,
+  onScanToken,
 }) => {
   const initialEvmChain: BlockscoutChainKey = toBlockscoutChain(
     initialTarget?.chainKey || globalSelectedChain
@@ -633,6 +636,7 @@ export const WalletProfiler: React.FC<WalletProfilerProps> = ({
                       <th className="py-3 px-4 text-right">Balance</th>
                       <th className="py-3 px-4 text-right">Price</th>
                       <th className="py-3 px-4 text-right">Value</th>
+                      {onScanToken && <th className="py-3 px-4 text-right">Safety</th>}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200 dark:divide-[#1E293B] text-sm">
@@ -641,11 +645,11 @@ export const WalletProfiler: React.FC<WalletProfilerProps> = ({
                       const amount = formatTokenAmount(item.value, decimals);
                       const rate = Number(item.token?.exchange_rate || 0);
                       const usdValue = amount * rate;
-                      const tokenKey =
+                      const tokenAddr =
                         item.token?.address ||
                         item.token?.address_hash ||
-                        item.token?.symbol ||
-                        'token';
+                        '';
+                      const tokenKey = tokenAddr || item.token?.symbol || 'token';
                       return (
                         <tr
                           key={`${tokenKey}-${idx}`}
@@ -668,12 +672,31 @@ export const WalletProfiler: React.FC<WalletProfilerProps> = ({
                           <td className="py-3.5 px-4 text-right font-mono tabular-nums text-xs font-medium text-slate-900 dark:text-white">
                             {usdValue > 0 ? formatUsd(usdValue) : '—'}
                           </td>
+                          {onScanToken && (
+                            <td className="py-3.5 px-4 text-right">
+                              {isValidEvmAddress(tokenAddr) ? (
+                                <button
+                                  type="button"
+                                  onClick={() => onScanToken(tokenAddr, evmProfile.chainKey)}
+                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[#0052FF]/10 hover:bg-[#0052FF] text-[#0052FF] dark:text-[#38BDF8] hover:text-white border border-[#0052FF]/30 text-xs font-semibold transition-colors"
+                                >
+                                  <ShieldAlert className="w-3 h-3" />
+                                  <span>Scan</span>
+                                </button>
+                              ) : (
+                                <span className="text-xs text-slate-400">—</span>
+                              )}
+                            </td>
+                          )}
                         </tr>
                       );
                     })}
                     {evmProfile.tokens.length === 0 && (
                       <tr>
-                        <td colSpan={4} className="py-8 text-center text-xs text-slate-500 dark:text-slate-400">
+                        <td
+                          colSpan={onScanToken ? 5 : 4}
+                          className="py-8 text-center text-xs text-slate-500 dark:text-slate-400"
+                        >
                           No ERC-20 token holdings indexed on{' '}
                           {CHAIN_CONFIGS[evmProfile.chainKey].shortName}.
                         </td>

@@ -17,6 +17,7 @@ export type LegacyEvidenceStatus =
 export type AnyEvidenceStatus = EvidenceStatus | LegacyEvidenceStatus;
 
 export type ModuleId =
+  | 'intelligence'
   | 'market'
   | 'binance'
   | 'projects'
@@ -136,8 +137,47 @@ export interface DataProvenance {
   note?: string;
 }
 
+export type VerificationStatus = 'verified' | 'source_reported' | 'estimated' | 'disputed' | 'unverified';
+
+export type DataQualityStatus = 'optimal' | 'good' | 'stale' | 'degraded' | 'unavailable';
+
+export interface StandardizedIntelRecord<T = unknown> {
+  entity_key: string;
+  source_name: string;
+  source_url: string;
+  collected_at: string;
+  updated_at: string;
+  verification_status: VerificationStatus;
+  confidence_score: number;
+  data_quality_status: DataQualityStatus;
+  payload: T;
+}
+
+export interface AnomalyEvent {
+  id: string;
+  kind: 'price_dispersion' | 'stablecoin_depeg' | 'volume_spike' | 'feed_overlap' | 'rate_limit';
+  severity: 'info' | 'warning' | 'critical';
+  entity: string;
+  summary: string;
+  sourceName: string;
+  sourceUrl?: string;
+  detectedAt: string;
+  metricValue?: string;
+}
+
+export interface FailedIngestionTask {
+  sourceId: string;
+  sourceName: string;
+  endpointUrl: string;
+  attempts: number;
+  lastError: string;
+  nextRetryAt: string;
+  lastFailedAt: string;
+}
+
 export interface DataHealthLog {
   sourceId: string;
+  canonicalSourceId?: string;
   sourceName: string;
   endpointUrl: string;
   status: DataProvenanceState;
@@ -145,6 +185,13 @@ export interface DataHealthLog {
   lastObserved: string;
   recordCount?: number;
   errorDetail?: string;
+  latencyMs?: number;
+  httpStatus?: number;
+  confidenceScore?: number;
+  dataQualityStatus?: DataQualityStatus;
+  duplicatesRemoved?: number;
+  isReferenceOnly?: boolean;
+  overlapNote?: string;
 }
 
 export interface UserAccount {

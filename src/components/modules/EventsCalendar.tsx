@@ -5,6 +5,7 @@ import {
   ExternalLink,
   MapPin,
   RefreshCw,
+  Search,
   Star,
 } from 'lucide-react';
 import { CHAIN_CONFIGS, HEADER_CHAIN_LIST } from '../../data/chains';
@@ -27,6 +28,8 @@ export const EventsCalendar: React.FC<EventsCalendarProps> = ({
 }) => {
   const [typeFilter, setTypeFilter] = useState<'All' | 'Conference' | 'Hackathon' | 'Meetup'>('All');
   const [chainFilter, setChainFilter] = useState<ChainKey>('all');
+  const [sourceFilter, setSourceFilter] = useState<'all' | 'curated' | 'live'>('all');
+  const [searchQuery, setSearchQuery] = useState('');
   const [bookmarkedOnly, setBookmarkedOnly] = useState(false);
   const [liveEvents, setLiveEvents] = useState<Web3EventItem[]>([]);
   const [liveLoading, setLiveLoading] = useState(false);
@@ -109,15 +112,23 @@ export const EventsCalendar: React.FC<EventsCalendarProps> = ({
   }, [events, liveEvents]);
 
   const filteredEvents = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
     return mergedEvents
       .filter((evt) => {
         if (typeFilter !== 'All' && evt.eventType !== typeFilter) return false;
         if (chainFilter !== 'all' && evt.chain !== 'all' && evt.chain !== chainFilter) return false;
+        const isLiveEvt = evt.id.startsWith('live-evt-');
+        if (sourceFilter === 'curated' && isLiveEvt) return false;
+        if (sourceFilter === 'live' && !isLiveEvt) return false;
         if (bookmarkedOnly && !bookmarkedEvents.includes(evt.id)) return false;
+        if (q) {
+          const hay = `${evt.name} ${evt.location} ${evt.description} ${evt.prizeOrTicket}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
         return true;
       })
       .sort((a, b) => Number(Boolean(b.isFeatured)) - Number(Boolean(a.isFeatured)));
-  }, [mergedEvents, typeFilter, chainFilter, bookmarkedOnly, bookmarkedEvents]);
+  }, [mergedEvents, typeFilter, chainFilter, sourceFilter, searchQuery, bookmarkedOnly, bookmarkedEvents]);
 
   return (
     <div className="space-y-6">
@@ -130,7 +141,7 @@ export const EventsCalendar: React.FC<EventsCalendarProps> = ({
             <DataProvenanceBadge
               state={isLiveLoaded ? 'live' : 'cached'}
               sourceName={isLiveLoaded ? 'CoinMarketCal + Flagship Ecosystem RSS' : 'Curated Verified Registry'}
-              lastObserved={isLiveLoaded ? new Date().toISOString() : '2026-12-10'}
+              lastObserved={isLiveLoaded ? new Date().toISOString() : '2026-12-18'}
               compact
             />
           </div>
@@ -165,36 +176,72 @@ export const EventsCalendar: React.FC<EventsCalendarProps> = ({
       </div>
 
       {/* Filters */}
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="flex items-center gap-1 p-1 rounded-lg bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B]">
-          {(['All', 'Conference', 'Hackathon', 'Meetup'] as const).map((t) => (
-            <button
-              key={t}
-              type="button"
-              onClick={() => setTypeFilter(t)}
-              className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
-                typeFilter === t
-                  ? 'bg-[#0052FF] text-white'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-              }`}
-            >
-              {t}
-            </button>
-          ))}
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-1 p-1 rounded-lg bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B]">
+            {(['All', 'Conference', 'Hackathon', 'Meetup'] as const).map((t) => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => setTypeFilter(t)}
+                className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
+                  typeFilter === t
+                    ? 'bg-[#0052FF] text-white'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                }`}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-1 p-1 rounded-lg bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B]">
+            {(
+              [
+                { id: 'all', label: 'All Feeds' },
+                { id: 'curated', label: 'Flagship Summits' },
+                { id: 'live', label: 'CoinMarketCal Live' },
+              ] as const
+            ).map((src) => (
+              <button
+                key={src.id}
+                type="button"
+                onClick={() => setSourceFilter(src.id)}
+                className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
+                  sourceFilter === src.id
+                    ? 'bg-slate-900 dark:bg-[#1E293B] text-white'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                }`}
+              >
+                {src.label}
+              </button>
+            ))}
+          </div>
+
+          <select
+            aria-label="Filter events by chain"
+            value={chainFilter}
+            onChange={(e) => setChainFilter(e.target.value as ChainKey)}
+            className="px-3 py-2 rounded-lg bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] text-xs font-medium text-slate-800 dark:text-slate-200 focus:outline-none focus:border-[#0052FF]"
+          >
+            {HEADER_CHAIN_LIST.map((key) => (
+              <option key={key} value={key}>
+                {CHAIN_CONFIGS[key].name}
+              </option>
+            ))}
+          </select>
         </div>
 
-        <select
-          aria-label="Filter events by chain"
-          value={chainFilter}
-          onChange={(e) => setChainFilter(e.target.value as ChainKey)}
-          className="px-3 py-2 rounded-lg bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] text-xs font-medium text-slate-800 dark:text-slate-200 focus:outline-none focus:border-[#0052FF]"
-        >
-          {HEADER_CHAIN_LIST.map((key) => (
-            <option key={key} value={key}>
-              {CHAIN_CONFIGS[key].name}
-            </option>
-          ))}
-        </select>
+        <div className="relative w-full xl:w-72">
+          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search event, city, or catalyst..."
+            className="w-full pl-8 pr-3 py-2 rounded-lg bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#0052FF]"
+          />
+        </div>
       </div>
 
       {/* Event Cards */}

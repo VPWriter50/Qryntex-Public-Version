@@ -1,6 +1,6 @@
 {
   "name": "Qryntex",
-  "description": "Institutional-grade Base blockchain (Chain ID 8453) Web3 & DeFi intelligence terminal operating 100% client-side with zero backend.",
+  "description": "Multi-chain Web3 & DeFi Crypto Intelligence OS featuring 54 canonical sources, temporal entity graph, multi-agent research engine, and community Points Programme.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

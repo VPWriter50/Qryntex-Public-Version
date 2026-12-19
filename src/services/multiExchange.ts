@@ -1,4 +1,5 @@
 import { recordHealthLog } from './api';
+import { detectPriceDispersionAnomaly } from './healthRegistry';
 
 export type ExchangeVenueId =
   | 'binance'
@@ -793,6 +794,16 @@ export async function fetchMultiExchangeAssetMatrix(
     dispersionUsd !== null && minPrice && minPrice > 0
       ? (dispersionUsd / minPrice) * 10_000
       : null;
+
+  if (dispersionBps !== null && minVenue && maxVenue) {
+    detectPriceDispersionAnomaly({
+      asset,
+      minVenue,
+      maxVenue,
+      dispersionBps,
+      sourceUrl: EXCHANGE_VENUE_REGISTRY.binance.getTradeUrl(asset),
+    });
+  }
 
   return {
     asset,

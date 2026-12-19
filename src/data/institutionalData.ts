@@ -22,7 +22,7 @@ export const INSTITUTIONAL_VC_RAISES: VcRaiseItem[] = [
     sourceUrl: 'https://www.rootdata.com',
     source: 'https://www.rootdata.com',
     evidenceStatus: 'Third-Party Verified',
-    lastChecked: '2026-12-10',
+    lastChecked: '2026-12-18',
     isFeatured: true,
   },
   {
@@ -39,7 +39,7 @@ export const INSTITUTIONAL_VC_RAISES: VcRaiseItem[] = [
     sourceUrl: 'https://www.rootdata.com/Projects/detail/Monad',
     source: 'https://www.rootdata.com/Projects/detail/Monad',
     evidenceStatus: 'Official Source',
-    lastChecked: '2026-12-10',
+    lastChecked: '2026-12-18',
     isFeatured: true,
   },
   {
@@ -56,7 +56,7 @@ export const INSTITUTIONAL_VC_RAISES: VcRaiseItem[] = [
     sourceUrl: 'https://www.rootdata.com/Projects/detail/Polymarket',
     source: 'https://www.rootdata.com/Projects/detail/Polymarket',
     evidenceStatus: 'Third-Party Verified',
-    lastChecked: '2026-12-10',
+    lastChecked: '2026-12-18',
     isFeatured: true,
   },
   {
@@ -73,7 +73,7 @@ export const INSTITUTIONAL_VC_RAISES: VcRaiseItem[] = [
     sourceUrl: 'https://cryptorank.io/ico/farcaster',
     source: 'https://cryptorank.io/ico/farcaster',
     evidenceStatus: 'Official Source',
-    lastChecked: '2026-12-10',
+    lastChecked: '2026-12-18',
   },
   {
     id: 'raise-aerodrome-strategic',
@@ -89,7 +89,7 @@ export const INSTITUTIONAL_VC_RAISES: VcRaiseItem[] = [
     sourceUrl: 'https://aerodrome.finance',
     source: 'https://aerodrome.finance',
     evidenceStatus: 'Official Source',
-    lastChecked: '2026-12-10',
+    lastChecked: '2026-12-18',
   },
   {
     id: 'raise-berachain-100m',
@@ -105,7 +105,7 @@ export const INSTITUTIONAL_VC_RAISES: VcRaiseItem[] = [
     sourceUrl: 'https://www.rootdata.com/Projects/detail/Berachain',
     source: 'https://www.rootdata.com/Projects/detail/Berachain',
     evidenceStatus: 'Official Source',
-    lastChecked: '2026-12-10',
+    lastChecked: '2026-12-18',
   },
   {
     id: 'raise-eigenlayer-100m',
@@ -121,7 +121,7 @@ export const INSTITUTIONAL_VC_RAISES: VcRaiseItem[] = [
     sourceUrl: 'https://www.rootdata.com/Projects/detail/EigenLayer',
     source: 'https://www.rootdata.com/Projects/detail/EigenLayer',
     evidenceStatus: 'Official Source',
-    lastChecked: '2026-12-10',
+    lastChecked: '2026-12-18',
   },
   {
     id: 'raise-sentient-85m',
@@ -137,7 +137,7 @@ export const INSTITUTIONAL_VC_RAISES: VcRaiseItem[] = [
     sourceUrl: 'https://www.rootdata.com/Projects/detail/Sentient',
     source: 'https://www.rootdata.com/Projects/detail/Sentient',
     evidenceStatus: 'Official Source',
-    lastChecked: '2026-12-10',
+    lastChecked: '2026-12-18',
   },
   {
     id: 'raise-story-80m',
@@ -153,7 +153,7 @@ export const INSTITUTIONAL_VC_RAISES: VcRaiseItem[] = [
     sourceUrl: 'https://www.rootdata.com/Projects/detail/Story%20Protocol',
     source: 'https://www.rootdata.com/Projects/detail/Story%20Protocol',
     evidenceStatus: 'Official Source',
-    lastChecked: '2026-12-10',
+    lastChecked: '2026-12-18',
   },
   {
     id: 'raise-babylon-70m',
@@ -169,7 +169,7 @@ export const INSTITUTIONAL_VC_RAISES: VcRaiseItem[] = [
     sourceUrl: 'https://cryptorank.io/ico/babylon',
     source: 'https://cryptorank.io/ico/babylon',
     evidenceStatus: 'Official Source',
-    lastChecked: '2026-12-10',
+    lastChecked: '2026-12-18',
   },
   {
     id: 'raise-succinct-55m',
@@ -185,7 +185,7 @@ export const INSTITUTIONAL_VC_RAISES: VcRaiseItem[] = [
     sourceUrl: 'https://www.rootdata.com/Projects/detail/Succinct',
     source: 'https://www.rootdata.com/Projects/detail/Succinct',
     evidenceStatus: 'Official Source',
-    lastChecked: '2026-12-10',
+    lastChecked: '2026-12-18',
   },
   {
     id: 'raise-morpho-50m',
@@ -201,7 +201,7 @@ export const INSTITUTIONAL_VC_RAISES: VcRaiseItem[] = [
     sourceUrl: 'https://morpho.org/blog',
     source: 'https://morpho.org/blog',
     evidenceStatus: 'Official Source',
-    lastChecked: '2026-12-10',
+    lastChecked: '2026-12-18',
     isFeatured: true,
   },
   {
@@ -218,7 +218,7 @@ export const INSTITUTIONAL_VC_RAISES: VcRaiseItem[] = [
     sourceUrl: 'https://www.rootdata.com/Projects/detail/Nous%20Research',
     source: 'https://www.rootdata.com/Projects/detail/Nous%20Research',
     evidenceStatus: 'Official Source',
-    lastChecked: '2026-12-10',
+    lastChecked: '2026-12-18',
   },
   {
     id: 'raise-eclipse-50m',
@@ -234,7 +234,7 @@ export const INSTITUTIONAL_VC_RAISES: VcRaiseItem[] = [
     sourceUrl: 'https://www.rootdata.com/Projects/detail/Eclipse',
     source: 'https://www.rootdata.com/Projects/detail/Eclipse',
     evidenceStatus: 'Official Source',
-    lastChecked: '2026-12-10',
+    lastChecked: '2026-12-18',
   },
   {
     id: 'raise-sahara-43m',
@@ -250,7 +250,7 @@ export const INSTITUTIONAL_VC_RAISES: VcRaiseItem[] = [
     sourceUrl: 'https://cryptorank.io/ico/sahara-ai',
     source: 'https://cryptorank.io/ico/sahara-ai',
     evidenceStatus: 'Official Source',
-    lastChecked: '2026-12-10',
+    lastChecked: '2026-12-18',
   },
   {
     id: 'raise-movement-38m',
@@ -266,7 +266,7 @@ export const INSTITUTIONAL_VC_RAISES: VcRaiseItem[] = [
     sourceUrl: 'https://cryptorank.io/ico/movement',
     source: 'https://cryptorank.io/ico/movement',
     evidenceStatus: 'Official Source',
-    lastChecked: '2026-12-10',
+    lastChecked: '2026-12-18',
   },
   {
     id: 'raise-ethena-strategic-blackrock',
@@ -282,7 +282,7 @@ export const INSTITUTIONAL_VC_RAISES: VcRaiseItem[] = [
     sourceUrl: 'https://ethena.fi',
     source: 'https://ethena.fi',
     evidenceStatus: 'Third-Party Verified',
-    lastChecked: '2026-12-10',
+    lastChecked: '2026-12-18',
   },
   {
     id: 'raise-gunzilla-30m',
@@ -298,7 +298,7 @@ export const INSTITUTIONAL_VC_RAISES: VcRaiseItem[] = [
     sourceUrl: 'https://cryptorank.io/ico/gunzilla-games',
     source: 'https://cryptorank.io/ico/gunzilla-games',
     evidenceStatus: 'Third-Party Verified',
-    lastChecked: '2026-12-10',
+    lastChecked: '2026-12-18',
   },
   {
     id: 'raise-symbiotic-29m',
@@ -314,7 +314,7 @@ export const INSTITUTIONAL_VC_RAISES: VcRaiseItem[] = [
     sourceUrl: 'https://cryptorank.io/ico/symbiotic',
     source: 'https://cryptorank.io/ico/symbiotic',
     evidenceStatus: 'Official Source',
-    lastChecked: '2026-12-10',
+    lastChecked: '2026-12-18',
   },
   {
     id: 'raise-etherfi-27m',
@@ -330,7 +330,7 @@ export const INSTITUTIONAL_VC_RAISES: VcRaiseItem[] = [
     sourceUrl: 'https://cryptorank.io/ico/ether-fi',
     source: 'https://cryptorank.io/ico/ether-fi',
     evidenceStatus: 'Official Source',
-    lastChecked: '2026-12-10',
+    lastChecked: '2026-12-18',
   },
   {
     id: 'raise-b3-21m',
@@ -346,7 +346,7 @@ export const INSTITUTIONAL_VC_RAISES: VcRaiseItem[] = [
     sourceUrl: 'https://www.rootdata.com/Projects/detail/B3',
     source: 'https://www.rootdata.com/Projects/detail/B3',
     evidenceStatus: 'Official Source',
-    lastChecked: '2026-12-10',
+    lastChecked: '2026-12-18',
   },
   {
     id: 'raise-plume-20m',
@@ -362,7 +362,7 @@ export const INSTITUTIONAL_VC_RAISES: VcRaiseItem[] = [
     sourceUrl: 'https://www.rootdata.com/Projects/detail/Plume%20Network',
     source: 'https://www.rootdata.com/Projects/detail/Plume%20Network',
     evidenceStatus: 'Official Source',
-    lastChecked: '2026-12-10',
+    lastChecked: '2026-12-18',
   },
   {
     id: 'raise-privy-18m',
@@ -378,7 +378,7 @@ export const INSTITUTIONAL_VC_RAISES: VcRaiseItem[] = [
     sourceUrl: 'https://www.rootdata.com/Projects/detail/Privy',
     source: 'https://www.rootdata.com/Projects/detail/Privy',
     evidenceStatus: 'Official Source',
-    lastChecked: '2026-12-10',
+    lastChecked: '2026-12-18',
   },
   {
     id: 'raise-initia-14m',
@@ -394,7 +394,7 @@ export const INSTITUTIONAL_VC_RAISES: VcRaiseItem[] = [
     sourceUrl: 'https://www.rootdata.com/Projects/detail/Initia',
     source: 'https://www.rootdata.com/Projects/detail/Initia',
     evidenceStatus: 'Official Source',
-    lastChecked: '2026-12-10',
+    lastChecked: '2026-12-18',
   },
   {
     id: 'raise-lagrange-13m',
@@ -410,7 +410,7 @@ export const INSTITUTIONAL_VC_RAISES: VcRaiseItem[] = [
     sourceUrl: 'https://www.rootdata.com/Projects/detail/Lagrange',
     source: 'https://www.rootdata.com/Projects/detail/Lagrange',
     evidenceStatus: 'Official Source',
-    lastChecked: '2026-12-10',
+    lastChecked: '2026-12-18',
   },
   {
     id: 'raise-kaito-10m',
@@ -426,7 +426,7 @@ export const INSTITUTIONAL_VC_RAISES: VcRaiseItem[] = [
     sourceUrl: 'https://www.rootdata.com/Projects/detail/Kaito',
     source: 'https://www.rootdata.com/Projects/detail/Kaito',
     evidenceStatus: 'Official Source',
-    lastChecked: '2026-12-10',
+    lastChecked: '2026-12-18',
   },
   {
     id: 'raise-jito-10m',
@@ -442,7 +442,7 @@ export const INSTITUTIONAL_VC_RAISES: VcRaiseItem[] = [
     sourceUrl: 'https://www.rootdata.com/Projects/detail/Jito',
     source: 'https://www.rootdata.com/Projects/detail/Jito',
     evidenceStatus: 'Official Source',
-    lastChecked: '2026-12-10',
+    lastChecked: '2026-12-18',
   },
   {
     id: 'raise-grass-series-a',
@@ -458,7 +458,7 @@ export const INSTITUTIONAL_VC_RAISES: VcRaiseItem[] = [
     sourceUrl: 'https://cryptorank.io/ico/grass',
     source: 'https://cryptorank.io/ico/grass',
     evidenceStatus: 'Official Source',
-    lastChecked: '2026-12-10',
+    lastChecked: '2026-12-18',
   },
 ];
 

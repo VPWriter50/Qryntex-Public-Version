@@ -117,7 +117,7 @@ export const ProjectsDirectory: React.FC<ProjectsDirectoryProps> = ({
                   ? `Live Coin Prices (${matchedLiveCount}) + Curated Profiles`
                   : 'Curated Verified Registry'
               }
-              lastObserved={matchedLiveCount > 0 ? new Date().toISOString() : '2026-12-10'}
+              lastObserved={matchedLiveCount > 0 ? new Date().toISOString() : '2026-12-18'}
               compact
             />
           </div>

@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ExternalLink, Newspaper, RefreshCw, Search } from 'lucide-react';
+import { Download, ExternalLink, Newspaper, RefreshCw, Search } from 'lucide-react';
 import { getModuleProvenance } from '../../services/api';
 import type { CryptoNewsItem } from '../../types';
 import { formatTimeAgo } from '../../utils/format';
 import { openExternalUrl, sanitizeExternalUrl } from '../../utils/links';
+import { downloadCsvFile } from '../../utils/share';
 import { DataProvenanceBadge } from '../DataProvenanceBadge';
 import { PaginationBar } from '../PaginationBar';
 
@@ -28,6 +29,9 @@ const PUBLISHER_FILTERS = [
   'All Publishers',
   'Cointelegraph',
   'CoinDesk',
+  'The Block',
+  'DL News',
+  'Blockworks',
   'Watcher.Guru',
   'Decrypt',
   'CryptoCompare',
@@ -71,7 +75,10 @@ export const NewsAggregator: React.FC<NewsAggregatorProps> = ({
       if (publisher !== 'All Publishers') {
         const srcLower = (item.source || '').toLowerCase();
         if (publisher === 'CryptoCompare') {
-          const isMajorRss = /(cointelegraph|coindesk|watcher\.guru|decrypt)/i.test(srcLower);
+          const isMajorRss =
+            /(cointelegraph|coindesk|the block|theblock|dl news|dlnews|blockworks|watcher\.guru|decrypt)/i.test(
+              srcLower
+            );
           if (isMajorRss) return false;
         } else if (!srcLower.includes(publisher.toLowerCase())) {
           return false;
@@ -154,19 +161,43 @@ export const NewsAggregator: React.FC<NewsAggregatorProps> = ({
             />
           </div>
           <p className="text-sm text-slate-600 dark:text-slate-400 mt-0.5">
-            {mergedArticles.length} real-time headlines sorted newest-first from Cointelegraph, CoinDesk, Watcher.Guru, Decrypt, and CryptoCompare.
+            {mergedArticles.length} real-time headlines sorted newest-first from Cointelegraph, CoinDesk, The Block, DL News, Blockworks, Watcher.Guru, and Decrypt.
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={onRefresh}
-          disabled={isLoading}
-          className="self-start sm:self-auto inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] hover:border-slate-400 text-xs font-medium text-slate-800 dark:text-slate-200 transition-colors min-h-[38px] whitespace-nowrap shrink-0"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-          <span>Refresh Headlines</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto shrink-0">
+          <button
+            type="button"
+            onClick={() =>
+              downloadCsvFile(
+                `qryntex-crypto-news-${new Date().toISOString().slice(0, 10)}.csv`,
+                ['Published_ISO', 'Source', 'Title', 'Categories', 'URL'],
+                filteredArticles.map((a) => [
+                  new Date((a.published_on || 0) * 1000).toISOString(),
+                  a.source,
+                  a.title,
+                  a.categories,
+                  a.url,
+                ])
+              )
+            }
+            disabled={filteredArticles.length === 0}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-medium text-slate-800 dark:text-slate-200 transition-colors min-h-[38px] whitespace-nowrap disabled:opacity-50"
+          >
+            <Download className="w-3.5 h-3.5 text-[#0052FF] dark:text-[#38BDF8]" />
+            <span>Export CSV</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onRefresh}
+            disabled={isLoading}
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] hover:border-slate-400 text-xs font-medium text-slate-800 dark:text-slate-200 transition-colors min-h-[38px] whitespace-nowrap"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+            <span>Refresh Headlines</span>
+          </button>
+        </div>
       </div>
 
       {/* Publisher Filter Row */}
@@ -280,9 +311,22 @@ export const NewsAggregator: React.FC<NewsAggregatorProps> = ({
         })}
 
         {pagedArticles.length === 0 && (
-          <div className="col-span-full p-10 text-center rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] text-xs text-slate-500 dark:text-slate-400">
-            <Newspaper className="w-5 h-5 text-slate-400 mx-auto mb-2" />
-            No articles matched &ldquo;{category}&rdquo; from {publisher}. Try clearing your filters.
+          <div className="col-span-full p-10 text-center rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] text-xs text-slate-500 dark:text-slate-400 space-y-3">
+            <Newspaper className="w-5 h-5 text-slate-400 mx-auto" />
+            <p>
+              No articles matched &ldquo;{category}&rdquo; from {publisher}. Try clearing your filters.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setCategory('All');
+                setPublisher('All Publishers');
+                setSearchQuery('');
+              }}
+              className="px-3 py-1.5 rounded-lg bg-[#0052FF] hover:bg-blue-600 text-white text-xs font-semibold transition-colors"
+            >
+              Reset All Filters
+            </button>
           </div>
         )}
       </div>

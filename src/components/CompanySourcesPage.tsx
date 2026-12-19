@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import {
   Activity,
+  AlertTriangle,
   Check,
   Copy,
   Database,
+  Download,
   ExternalLink,
   Flag,
   Mail,
@@ -11,13 +13,31 @@ import {
   MessageSquarePlus,
   Palette,
   RefreshCw,
+  Search,
   Send,
   ShieldCheck,
+  Sparkles,
   Users,
 } from 'lucide-react';
-import { getHealthLogs } from '../services/api';
-import type { DataHealthLog, MasterConfig } from '../types';
+import {
+  getAnomalyEvents,
+  getCanonicalHealthMap,
+  getFailureQueue,
+  getHealthLogs,
+  SOURCE_AUDIT_METADATA,
+} from '../services/healthRegistry';
+import type {
+  AnomalyEvent,
+  DataHealthLog,
+  FailedIngestionTask,
+  MasterConfig,
+} from '../types';
+import {
+  generateAnomalyDigestBrief,
+  type AiResearchBrief,
+} from '../utils/aiBrief';
 import { openExternalUrl, sanitizeExternalUrl } from '../utils/links';
+import { AiBriefPanel } from './AiBriefPanel';
 import { QRYNTEX_FAVICON_SVG, QryntexWordmark } from './QryntexLogo';
 import { SocialLinksRow } from './SocialLinksRow';
 import { SqrynmSection } from './SqrynmSection';
@@ -53,12 +73,29 @@ export const CompanySourcesPage: React.FC<CompanySourcesPageProps> = ({
   const [svgCopied, setSvgCopied] = useState(false);
   const [copiedHex, setCopiedHex] = useState<string | null>(null);
   const [healthLogs, setHealthLogs] = useState<DataHealthLog[]>(() => getHealthLogs());
+  const [canonicalMap, setCanonicalMap] = useState<Map<string, DataHealthLog>>(() =>
+    getCanonicalHealthMap()
+  );
+  const [anomalies, setAnomalies] = useState<AnomalyEvent[]>(() => getAnomalyEvents());
+  const [failureQueue, setFailureQueue] = useState<FailedIngestionTask[]>(() =>
+    getFailureQueue()
+  );
+  const [telemetryFilter, setTelemetryFilter] = useState<
+    'all' | 'live' | 'cached' | 'reference' | 'issues'
+  >('all');
+  const [sourceQuery, setSourceQuery] = useState('');
+  const [anomalyBrief, setAnomalyBrief] = useState<AiResearchBrief | null>(null);
+
+  const refreshAllTelemetry = () => {
+    setHealthLogs(getHealthLogs());
+    setCanonicalMap(getCanonicalHealthMap());
+    setAnomalies(getAnomalyEvents());
+    setFailureQueue(getFailureQueue());
+  };
 
   useEffect(() => {
-    setHealthLogs(getHealthLogs());
-    const timer = window.setInterval(() => {
-      setHealthLogs(getHealthLogs());
-    }, 3000);
+    refreshAllTelemetry();
+    const timer = window.setInterval(refreshAllTelemetry, 4000);
     return () => window.clearInterval(timer);
   }, [config]);
 
@@ -239,79 +276,311 @@ export const CompanySourcesPage: React.FC<CompanySourcesPageProps> = ({
 
       {/* Live API Data Quality & Health Telemetry */}
       <section className="p-5 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] space-y-4 shadow-sm dark:shadow-none">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Activity className="w-4 h-4 text-[#10B981]" />
-            <div>
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-                API Data Health &amp; Telemetry Centre
-              </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Real-time visibility into which public keyless feeds responded live vs. fell back to cached archives
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => setHealthLogs(getHealthLogs())}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] text-xs font-medium text-slate-700 dark:text-slate-200"
-          >
-            <RefreshCw className="w-3.5 h-3.5" />
-            <span>Refresh Telemetry</span>
-          </button>
-        </div>
+        {(() => {
+          const reconciledRows = sources.map((src) => {
+            const log = canonicalMap.get(src.id);
+            const meta = SOURCE_AUDIT_METADATA[src.id];
+            const isRef = Boolean(meta?.isReferenceOnly);
+            const status = log?.status || (isRef ? 'cached' : 'cached');
+            const confidence = log?.confidenceScore ?? (isRef ? 50 : 70);
+            const quality = log?.dataQualityStatus ?? (isRef ? 'good' : 'stale');
+            return { src, log, meta, isRef, status, confidence, quality };
+          });
+          const liveCount = reconciledRows.filter((r) => r.log?.status === 'live').length;
+          const refCount = reconciledRows.filter((r) => r.isRef).length;
+          const issueCount = reconciledRows.filter(
+            (r) =>
+              r.log?.status === 'fallback' ||
+              r.log?.status === 'unavailable' ||
+              Boolean(r.meta?.overlapNote)
+          ).length;
+          const avgConfidence =
+            reconciledRows.length > 0
+              ? Math.round(
+                  reconciledRows.reduce((s, r) => s + r.confidence, 0) /
+                    reconciledRows.length
+                )
+              : 0;
+          const q = sourceQuery.trim().toLowerCase();
+          const visibleRows = reconciledRows.filter((r) => {
+            if (telemetryFilter === 'live' && r.log?.status !== 'live') return false;
+            if (telemetryFilter === 'cached' && r.log?.status === 'live') return false;
+            if (telemetryFilter === 'reference' && !r.isRef) return false;
+            if (
+              telemetryFilter === 'issues' &&
+              r.log?.status !== 'fallback' &&
+              r.log?.status !== 'unavailable' &&
+              !r.meta?.overlapNote
+            ) {
+              return false;
+            }
+            if (
+              q &&
+              !`${r.src.name} ${r.src.category} ${r.src.domain} ${r.src.id}`
+                .toLowerCase()
+                .includes(q)
+            ) {
+              return false;
+            }
+            return true;
+          });
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-[13px]">
-            <thead>
-              <tr className="border-b border-slate-200 dark:border-[#1E293B] text-slate-500 dark:text-slate-400">
-                <th className="py-2.5 px-3">Provider</th>
-                <th className="py-2.5 px-3">Status</th>
-                <th className="py-2.5 px-3">Last Observed</th>
-                <th className="py-2.5 px-3 text-right">Records</th>
-                <th className="py-2.5 px-3">Notes / Diagnostics</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200 dark:divide-[#1E293B]">
-              {healthLogs.map((log) => (
-                <tr key={log.sourceId}>
-                  <td className="py-3.5 px-3 font-medium text-slate-900 dark:text-white">
-                    {log.sourceName}
-                  </td>
-                  <td className="py-3.5 px-3">
-                    <span
-                      className={`inline-flex px-2 py-0.5 rounded font-semibold capitalize ${
-                        log.status === 'live'
-                          ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
-                          : log.status === 'cached'
-                          ? 'bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300'
-                          : 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'
+          const handleExportAuditJson = () => {
+            const payload = {
+              exportedAt: new Date().toISOString(),
+              canonicalSourceCount: sources.length,
+              liveObservedCount: liveCount,
+              referenceOnlyCount: refCount,
+              avgConfidenceScore: avgConfidence,
+              anomalies,
+              failureQueue,
+              rawLogsCount: healthLogs.length,
+              sources: reconciledRows.map((r) => ({
+                id: r.src.id,
+                name: r.src.name,
+                category: r.src.category,
+                endpointUrl: r.src.endpointUrl,
+                accessTier: r.meta?.accessTier || 'keyless',
+                status: r.log?.status || 'unobserved',
+                confidenceScore: r.confidence,
+                dataQualityStatus: r.quality,
+                lastObserved: r.log?.lastObserved || null,
+                recordCount: r.log?.recordCount ?? null,
+                overlapNote: r.meta?.overlapNote || null,
+              })),
+            };
+            const blob = new Blob([JSON.stringify(payload, null, 2)], {
+              type: 'application/json;charset=utf-8',
+            });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `qryntex-data-audit-${new Date().toISOString().slice(0, 10)}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+          };
+
+          return (
+            <>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <Activity className="w-4 h-4 text-[#10B981]" />
+                  <div>
+                    <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                      Canonical {sources.length}-Source Data Health, Quality &amp; Anomaly Centre
+                    </h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Browser-session reconciliation with confidence scoring, overlap flags, and retry queue tracking
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setAnomalyBrief(generateAnomalyDigestBrief(anomalies))}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0052FF]/10 border border-[#0052FF]/30 hover:bg-[#0052FF]/15 text-xs font-semibold text-[#0052FF] dark:text-[#38BDF8]"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>Anomaly Brief</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleExportAuditJson}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-medium text-slate-700 dark:text-slate-200"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Export Audit JSON</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={refreshAllTelemetry}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] text-xs font-medium text-slate-700 dark:text-slate-200"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>Refresh</span>
+                  </button>
+                </div>
+              </div>
+
+              {anomalyBrief && (
+                <AiBriefPanel brief={anomalyBrief} onClose={() => setAnomalyBrief(null)} />
+              )}
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+                <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
+                  <div className="text-xs text-slate-500 dark:text-slate-400">Live Observed</div>
+                  <div className="mt-0.5 text-lg font-bold font-mono tabular-nums text-emerald-700 dark:text-[#10B981]">
+                    {liveCount} / {sources.length}
+                  </div>
+                </div>
+                <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
+                  <div className="text-xs text-slate-500 dark:text-slate-400">Avg Confidence</div>
+                  <div className="mt-0.5 text-lg font-bold font-mono tabular-nums text-[#0052FF] dark:text-[#38BDF8]">
+                    {avgConfidence}/100
+                  </div>
+                </div>
+                <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
+                  <div className="text-xs text-slate-500 dark:text-slate-400">Reference-Only</div>
+                  <div className="mt-0.5 text-lg font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+                    {refCount}
+                  </div>
+                </div>
+                <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
+                  <div className="text-xs text-slate-500 dark:text-slate-400">Overlaps / Issues</div>
+                  <div className="mt-0.5 text-lg font-bold font-mono tabular-nums text-amber-700 dark:text-[#F59E0B]">
+                    {issueCount}
+                  </div>
+                </div>
+                <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
+                  <div className="text-xs text-slate-500 dark:text-slate-400">Anomalies / Queue</div>
+                  <div className="mt-0.5 text-lg font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+                    {anomalies.length} / {failureQueue.length}
+                  </div>
+                </div>
+              </div>
+
+              {(anomalies.length > 0 || failureQueue.length > 0) && (
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                  {anomalies.length > 0 && (
+                    <div className="p-3.5 rounded-lg bg-amber-50/70 dark:bg-amber-500/5 border border-amber-200 dark:border-amber-500/25 space-y-2">
+                      <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-700 dark:text-amber-400">
+                        <AlertTriangle className="w-3.5 h-3.5" />
+                        <span>Active Market &amp; Telemetry Anomalies ({anomalies.length})</span>
+                      </div>
+                      <div className="space-y-1.5 max-h-40 overflow-y-auto">
+                        {anomalies.slice(0, 6).map((a) => (
+                          <div key={a.id} className="text-xs text-slate-700 dark:text-slate-300">
+                            <span className="font-semibold text-slate-900 dark:text-white">
+                              {a.entity}
+                            </span>{' '}
+                            — {a.summary}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {failureQueue.length > 0 && (
+                    <div className="p-3.5 rounded-lg bg-red-50/60 dark:bg-red-500/5 border border-red-200 dark:border-red-500/25 space-y-2">
+                      <div className="text-xs font-semibold text-red-700 dark:text-red-400">
+                        Retry &amp; Failure Recovery Queue ({failureQueue.length})
+                      </div>
+                      <div className="space-y-1.5 max-h-40 overflow-y-auto">
+                        {failureQueue.slice(0, 6).map((t) => (
+                          <div key={t.sourceId} className="text-xs text-slate-700 dark:text-slate-300">
+                            <span className="font-semibold text-slate-900 dark:text-white">
+                              {t.sourceName}
+                            </span>{' '}
+                            ({t.attempts} attempt{t.attempts === 1 ? '' : 's'}) — {t.lastError}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(
+                    [
+                      ['all', `All (${sources.length})`],
+                      ['live', `Live (${liveCount})`],
+                      ['cached', 'Standby / Cached'],
+                      ['reference', `Reference (${refCount})`],
+                      ['issues', `Issues / Notes (${issueCount})`],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => setTelemetryFilter(key)}
+                      className={`px-2.5 py-1 rounded-lg border text-xs font-semibold transition-colors ${
+                        telemetryFilter === key
+                          ? 'bg-[#0052FF] border-[#0052FF] text-white'
+                          : 'bg-slate-50 dark:bg-[#070B12] border-slate-200 dark:border-[#1E293B] text-slate-700 dark:text-slate-300 hover:border-[#0052FF]'
                       }`}
                     >
-                      {log.status}
-                    </span>
-                  </td>
-                  <td className="py-3.5 px-3 font-mono text-slate-600 dark:text-slate-300">
-                    {log.lastObserved}
-                  </td>
-                  <td className="py-3.5 px-3 text-right font-mono text-slate-700 dark:text-slate-300">
-                    {log.recordCount ?? '—'}
-                  </td>
-                  <td className="py-3.5 px-3 text-slate-500 dark:text-slate-400 truncate max-w-[260px]">
-                    {log.errorDetail || 'Nominal keyless response'}
-                  </td>
-                </tr>
-              ))}
-              {healthLogs.length === 0 && (
-                <tr>
-                  <td colSpan={5} className="py-6 text-center text-slate-500">
-                    Health telemetry initializes as public APIs finish syncing.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <div className="relative w-full sm:w-64">
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={sourceQuery}
+                    onChange={(e) => setSourceQuery(e.target.value)}
+                    placeholder="Filter sources..."
+                    className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] text-xs text-slate-900 dark:text-white focus:outline-none focus:border-[#0052FF]"
+                  />
+                </div>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-[13px]">
+                  <thead>
+                    <tr className="border-b border-slate-200 dark:border-[#1E293B] text-xs text-slate-500 dark:text-slate-400">
+                      <th className="py-2.5 px-3">Source &amp; Category</th>
+                      <th className="py-2.5 px-3">Status</th>
+                      <th className="py-2.5 px-3">Quality</th>
+                      <th className="py-2.5 px-3 text-right">Confidence</th>
+                      <th className="py-2.5 px-3 text-right">Records</th>
+                      <th className="py-2.5 px-3">Audit Notes / Diagnostics</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200 dark:divide-[#1E293B]">
+                    {visibleRows.map(({ src, log, meta, isRef, status, confidence, quality }) => (
+                      <tr key={src.id} className="hover:bg-slate-50/70 dark:hover:bg-[#131C2B]/40">
+                        <td className="py-3 px-3">
+                          <div className="font-medium text-slate-900 dark:text-white">{src.name}</div>
+                          <div className="text-xs text-slate-500 dark:text-slate-400">
+                            {src.category} · {src.domain}
+                          </div>
+                        </td>
+                        <td className="py-3 px-3">
+                          <span
+                            className={`inline-flex px-2 py-0.5 rounded text-xs font-semibold capitalize ${
+                              isRef
+                                ? 'bg-slate-100 text-slate-700 dark:bg-slate-700/40 dark:text-slate-300'
+                                : status === 'live'
+                                ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
+                                : status === 'cached'
+                                ? 'bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300'
+                                : 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'
+                            }`}
+                          >
+                            {isRef ? 'reference' : log ? log.status : 'standby'}
+                          </span>
+                        </td>
+                        <td className="py-3 px-3 text-xs capitalize font-medium text-slate-700 dark:text-slate-300">
+                          {quality}
+                        </td>
+                        <td className="py-3 px-3 text-right font-mono tabular-nums text-xs text-slate-800 dark:text-slate-200">
+                          {confidence}/100
+                        </td>
+                        <td className="py-3 px-3 text-right font-mono tabular-nums text-xs text-slate-700 dark:text-slate-300">
+                          {log?.recordCount ?? '—'}
+                        </td>
+                        <td className="py-3 px-3 text-xs text-slate-500 dark:text-slate-400 max-w-[290px]">
+                          {log?.errorDetail || meta?.overlapNote || 'Nominal keyless integration'}
+                        </td>
+                      </tr>
+                    ))}
+                    {visibleRows.length === 0 && (
+                      <tr>
+                        <td colSpan={6} className="py-6 text-center text-xs text-slate-500">
+                          No sources match your current filter criteria.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          );
+        })()}
       </section>
 
       <section id="sources-section" className="space-y-4 scroll-mt-24">

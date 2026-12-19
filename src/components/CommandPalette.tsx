@@ -433,12 +433,12 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                     <div className="text-xs font-semibold text-slate-900 dark:text-white truncate">
                       {hit.title}
                     </div>
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                    <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
                       {hit.subtitle}
                     </div>
                   </div>
                 </div>
-                <span className="text-[11px] font-mono text-slate-400 dark:text-slate-500 shrink-0">
+                <span className="text-xs font-mono text-slate-400 dark:text-slate-500 shrink-0">
                   {hit.group}
                 </span>
               </button>
@@ -446,7 +446,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           )}
         </div>
 
-        <div className="px-4 py-2 border-t border-slate-200 dark:border-[#1E293B] bg-slate-50 dark:bg-[#070B12] flex items-center justify-between text-[11px] text-slate-500">
+        <div className="px-4 py-2 border-t border-slate-200 dark:border-[#1E293B] bg-slate-50 dark:bg-[#070B12] flex items-center justify-between text-xs text-slate-500">
           <span>Shortcut: Ctrl+K / Cmd+K</span>
           <span>30+ Chains · 16 Modules · Unified Projects</span>
         </div>

@@ -343,7 +343,7 @@ export const FundraisingHub: React.FC<FundraisingHubProps> = ({
                         )}
                         <EvidenceBadge
                           status={r.evidenceStatus || 'Verified'}
-                          lastChecked={r.lastChecked || '2026-12-10'}
+                          lastChecked={r.lastChecked || '2026-12-18'}
                           sourceUrl={safeSourceUrl || undefined}
                           compact
                         />

@@ -2,97 +2,122 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://ais-pre-xklr3e3nn5skrz4a34oer4-349114588874.asia-east1.run.app/</loc>
+    <lastmod>2026-12-19</lastmod>
     <changefreq>hourly</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://ais-pre-xklr3e3nn5skrz4a34oer4-349114588874.asia-east1.run.app/?module=market</loc>
+    <loc>https://ais-pre-xklr3e3nn5skrz4a34oer4-349114588874.asia-east1.run.app/?module=intelligence</loc>
+    <lastmod>2026-12-19</lastmod>
     <changefreq>hourly</changefreq>
-    <priority>0.9</priority>
+    <priority>0.95</priority>
   </url>
   <url>
-    <loc>https://ais-pre-xklr3e3nn5skrz4a34oer4-349114588874.asia-east1.run.app/?module=binance</loc>
+    <loc>https://ais-pre-xklr3e3nn5skrz4a34oer4-349114588874.asia-east1.run.app/?module=market</loc>
+    <lastmod>2026-12-19</lastmod>
     <changefreq>hourly</changefreq>
-    <priority>0.9</priority>
+    <priority>0.95</priority>
   </url>
   <url>
     <loc>https://ais-pre-xklr3e3nn5skrz4a34oer4-349114588874.asia-east1.run.app/?module=security</loc>
+    <lastmod>2026-12-19</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
     <loc>https://ais-pre-xklr3e3nn5skrz4a34oer4-349114588874.asia-east1.run.app/?module=defi</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>hourly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://ais-pre-xklr3e3nn5skrz4a34oer4-349114588874.asia-east1.run.app/?module=exchanges</loc>
+    <lastmod>2026-12-19</lastmod>
     <changefreq>hourly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
     <loc>https://ais-pre-xklr3e3nn5skrz4a34oer4-349114588874.asia-east1.run.app/?module=alpha</loc>
+    <lastmod>2026-12-19</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
     <loc>https://ais-pre-xklr3e3nn5skrz4a34oer4-349114588874.asia-east1.run.app/?module=projects</loc>
+    <lastmod>2026-12-19</lastmod>
     <changefreq>daily</changefreq>
-    <priority>0.8</priority>
+    <priority>0.85</priority>
   </url>
   <url>
     <loc>https://ais-pre-xklr3e3nn5skrz4a34oer4-349114588874.asia-east1.run.app/?module=ecosystems</loc>
+    <lastmod>2026-12-19</lastmod>
     <changefreq>daily</changefreq>
-    <priority>0.8</priority>
+    <priority>0.85</priority>
   </url>
   <url>
     <loc>https://ais-pre-xklr3e3nn5skrz4a34oer4-349114588874.asia-east1.run.app/?module=fundraising</loc>
+    <lastmod>2026-12-19</lastmod>
     <changefreq>daily</changefreq>
-    <priority>0.8</priority>
+    <priority>0.85</priority>
   </url>
   <url>
     <loc>https://ais-pre-xklr3e3nn5skrz4a34oer4-349114588874.asia-east1.run.app/?module=vcs</loc>
+    <lastmod>2026-12-19</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://ais-pre-xklr3e3nn5skrz4a34oer4-349114588874.asia-east1.run.app/?module=launchpads</loc>
+    <lastmod>2026-12-19</lastmod>
     <changefreq>daily</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://ais-pre-xklr3e3nn5skrz4a34oer4-349114588874.asia-east1.run.app/?module=exchanges</loc>
-    <changefreq>hourly</changefreq>
-    <priority>0.8</priority>
+    <priority>0.85</priority>
   </url>
   <url>
     <loc>https://ais-pre-xklr3e3nn5skrz4a34oer4-349114588874.asia-east1.run.app/?module=news</loc>
+    <lastmod>2026-12-19</lastmod>
     <changefreq>hourly</changefreq>
-    <priority>0.8</priority>
+    <priority>0.85</priority>
   </url>
   <url>
     <loc>https://ais-pre-xklr3e3nn5skrz4a34oer4-349114588874.asia-east1.run.app/?module=articles</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://ais-pre-xklr3e3nn5skrz4a34oer4-349114588874.asia-east1.run.app/?module=events</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://ais-pre-xklr3e3nn5skrz4a34oer4-349114588874.asia-east1.run.app/?module=points</loc>
+    <lastmod>2026-12-19</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://ais-pre-xklr3e3nn5skrz4a34oer4-349114588874.asia-east1.run.app/?module=events</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
     <loc>https://ais-pre-xklr3e3nn5skrz4a34oer4-349114588874.asia-east1.run.app/?module=profiler</loc>
+    <lastmod>2026-12-19</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://ais-pre-xklr3e3nn5skrz4a34oer4-349114588874.asia-east1.run.app/?module=swap</loc>
+    <lastmod>2026-12-19</lastmod>
     <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
+    <priority>0.75</priority>
   </url>
   <url>
     <loc>https://ais-pre-xklr3e3nn5skrz4a34oer4-349114588874.asia-east1.run.app/?module=tools</loc>
+    <lastmod>2026-12-19</lastmod>
     <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
+    <priority>0.75</priority>
   </url>
   <url>
     <loc>https://ais-pre-xklr3e3nn5skrz4a34oer4-349114588874.asia-east1.run.app/?module=company</loc>
+    <lastmod>2026-12-19</lastmod>
     <changefreq>weekly</changefreq>
-    <priority>0.6</priority>
+    <priority>0.7</priority>
   </url>
 </urlset>

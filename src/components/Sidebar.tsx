@@ -4,6 +4,7 @@ import {
   Award,
   BarChart3,
   BookOpen,
+  BrainCircuit,
   Briefcase,
   Building2,
   CalendarDays,
@@ -36,6 +37,7 @@ interface NavItem {
 }
 
 export const MODULE_NAV_ITEMS: NavItem[] = [
+  { id: 'intelligence', label: 'Intelligence OS', shortLabel: 'OS', group: 'Core', icon: BrainCircuit },
   { id: 'market', label: 'Market & Pulse', shortLabel: 'Market', group: 'Core', icon: Activity },
   { id: 'projects', label: 'Projects Intelligence', shortLabel: 'Projects', group: 'Core', icon: FolderKanban },
   { id: 'ecosystems', label: 'Ecosystems Hub', shortLabel: 'Chains', group: 'Core', icon: Network },

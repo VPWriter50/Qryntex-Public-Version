@@ -18,6 +18,7 @@ import type {
   DerivativesExchangeItem,
   DexOverviewItem,
 } from '../../types';
+import type { SpotVenueId } from '../../types/venueTerminals';
 import { formatNumber, formatUsd } from '../../utils/format';
 import { openExternalUrl, sanitizeExternalUrl } from '../../utils/links';
 import { DataProvenanceBadge } from '../DataProvenanceBadge';
@@ -32,6 +33,7 @@ interface ExchangesLeaderboardProps {
   isLoading: boolean;
   onRefresh: () => void;
   onOpenBinanceModule?: () => void;
+  onOpenVenueTerminal?: (venueId: SpotVenueId, asset?: string) => void;
   onOpenSourcesPage?: () => void;
 }
 
@@ -46,6 +48,7 @@ export const ExchangesLeaderboard: React.FC<ExchangesLeaderboardProps> = ({
   isLoading,
   onRefresh,
   onOpenBinanceModule,
+  onOpenVenueTerminal,
   onOpenSourcesPage,
 }) => {
   const [venueMode, setVenueMode] = useState<'cex' | 'dex' | 'derivatives'>('cex');
@@ -252,8 +255,36 @@ export const ExchangesLeaderboard: React.FC<ExchangesLeaderboardProps> = ({
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#0052FF] hover:bg-blue-600 text-xs font-semibold text-white whitespace-nowrap"
             >
               <CandlestickChart className="w-3.5 h-3.5" />
-              <span>Binance Live Order Book &amp; Charts</span>
+              <span>Binance Terminal</span>
             </button>
+          )}
+          {onOpenVenueTerminal && (
+            <>
+              <button
+                type="button"
+                onClick={() => onOpenVenueTerminal('coinbase', 'BTC')}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-semibold text-slate-800 dark:text-slate-100 whitespace-nowrap"
+              >
+                <CandlestickChart className="w-3.5 h-3.5 text-[#0052FF]" />
+                <span>Coinbase</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenVenueTerminal('kraken', 'BTC')}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-semibold text-slate-800 dark:text-slate-100 whitespace-nowrap"
+              >
+                <CandlestickChart className="w-3.5 h-3.5 text-[#8B5CF6]" />
+                <span>Kraken</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenVenueTerminal('bybit', 'BTC')}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-semibold text-slate-800 dark:text-slate-100 whitespace-nowrap"
+              >
+                <CandlestickChart className="w-3.5 h-3.5 text-[#F59E0B]" />
+                <span>Bybit</span>
+              </button>
+            </>
           )}
           {onOpenSourcesPage && (
             <button
@@ -372,16 +403,48 @@ export const ExchangesLeaderboard: React.FC<ExchangesLeaderboardProps> = ({
                         {ex.country || 'Global'} · {ex.year_established || 'N/A'}
                       </td>
                       <td className="py-3.5 px-4 text-right">
-                        <a
-                          href={tradeUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          onClick={(e) => openExternalUrl(e, tradeUrl)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#0052FF] hover:bg-blue-600 text-xs font-semibold text-white transition-colors"
-                        >
-                          <span>Visit</span>
-                          <ExternalLink className="w-3 h-3" />
-                        </a>
+                        <div className="inline-flex items-center justify-end gap-2">
+                          {ex.id === 'binance' && onOpenBinanceModule && (
+                            <button
+                              type="button"
+                              onClick={onOpenBinanceModule}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-medium text-[#0052FF] dark:text-[#38BDF8] transition-colors"
+                            >
+                              <CandlestickChart className="w-3.5 h-3.5" />
+                              <span>Terminal</span>
+                            </button>
+                          )}
+                          {(ex.id === 'gdax' || ex.id === 'kraken' || ex.id === 'bybit_spot') &&
+                            onOpenVenueTerminal && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onOpenVenueTerminal(
+                                    ex.id === 'gdax'
+                                      ? 'coinbase'
+                                      : ex.id === 'kraken'
+                                      ? 'kraken'
+                                      : 'bybit',
+                                    'BTC'
+                                  )
+                                }
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-medium text-[#0052FF] dark:text-[#38BDF8] transition-colors"
+                              >
+                                <CandlestickChart className="w-3.5 h-3.5" />
+                                <span>Terminal</span>
+                              </button>
+                            )}
+                          <a
+                            href={tradeUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) => openExternalUrl(e, tradeUrl)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#0052FF] hover:bg-blue-600 text-xs font-semibold text-white transition-colors"
+                          >
+                            <span>Visit</span>
+                            <ExternalLink className="w-3 h-3" />
+                          </a>
+                        </div>
                       </td>
                     </tr>
                   );

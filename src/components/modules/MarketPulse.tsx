@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   ArrowUpDown,
   ArrowUpRight,
+  Bell,
   Building2,
   CandlestickChart,
   CheckCircle2,
@@ -94,6 +95,9 @@ interface MarketPulseProps {
   onSelectProject?: (project: ProjectProfile) => void;
   onOpenBinanceModule?: (symbol?: string) => void;
   onOpenSourcesPage?: () => void;
+  onOpenIntelligenceOs?: () => void;
+  onOpenAlerts?: () => void;
+  unreadAlertsCount?: number;
   requestedSubTab?: { tab: MarketSubTab; symbol?: string; seq: number } | null;
 }
 
@@ -154,6 +158,9 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
   onScanToken,
   onSelectProject,
   onOpenSourcesPage,
+  onOpenIntelligenceOs,
+  onOpenAlerts,
+  unreadAlertsCount = 0,
   requestedSubTab,
 }) => {
   const [subTab, setSubTab] = useState<MarketSubTab>(requestedSubTab?.tab || 'markets');
@@ -663,6 +670,56 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
           </button>
         </div>
       </div>
+
+      {/* Compact Intelligence OS Radar Strip */}
+      {(onOpenIntelligenceOs || onOpenAlerts) && (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] shadow-sm dark:shadow-none">
+          <div className="flex items-start sm:items-center gap-3 min-w-0">
+            <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-[#0052FF]/10 text-[#0052FF] dark:text-[#38BDF8] shrink-0">
+              <Sparkles className="w-4 h-4" />
+            </span>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[13px] font-semibold text-slate-900 dark:text-white tracking-tight">
+                  QRYNTEX 3.0 · Autonomous Intelligence
+                </span>
+                <span className="hidden sm:inline text-slate-300 dark:text-slate-600" aria-hidden="true">·</span>
+                <span className="text-xs text-slate-600 dark:text-slate-400">
+                  9-Agent Discovery, Temporal Knowledge Graph, Scenario Lab &amp; Daily Briefings
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {onOpenAlerts && (
+              <button
+                type="button"
+                onClick={onOpenAlerts}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-[#0A101A] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-medium text-slate-700 dark:text-slate-200 transition-colors whitespace-nowrap"
+              >
+                <Bell className="w-3.5 h-3.5 text-[#0052FF] dark:text-[#38BDF8]" />
+                <span>Smart Alerts</span>
+                {unreadAlertsCount > 0 && (
+                  <span className="px-1.5 py-0.5 rounded bg-[#0052FF] text-white font-mono text-[10px] leading-none tabular-nums">
+                    {unreadAlertsCount}
+                  </span>
+                )}
+              </button>
+            )}
+            {onOpenIntelligenceOs && (
+              <button
+                type="button"
+                onClick={onOpenIntelligenceOs}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0052FF] hover:bg-[#0045D8] text-xs font-semibold text-white transition-colors whitespace-nowrap"
+              >
+                <span>Open Intelligence OS</span>
+                <ArrowUpRight className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Dedicated Clean Navigation Bar (un-crowded for 100% actual-size readability) */}
       <div className="flex flex-wrap items-center gap-1.5 p-1.5 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] shadow-sm dark:shadow-none">
@@ -1937,7 +1994,7 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
                           )}
                           <EvidenceBadge
                             status={r.evidenceStatus || 'Verified'}
-                            lastChecked={r.lastChecked || '2026-12-10'}
+                            lastChecked={r.lastChecked || '2026-12-18'}
                             sourceUrl={safeRaiseUrl || undefined}
                             compact
                           />

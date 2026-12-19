@@ -36,7 +36,7 @@
     "tagline": "Evidence-Based AI Crypto, Web3 & Future Finance Intelligence Platform",
     "mission": "Operate an open, strict $0 Free-Access Policy intelligence platform—delivering structured AI research synthesis, smart contract risk auditing, DeFi & RWA telemetry, and verifiable project provenance across 30+ blockchains without paywalling core market safety.",
     "vision": "Unify crypto markets, multi-chain Web3 protocols, venture intelligence, and macro future finance inside a transparent, chain-neutral research ecosystem where every claim maps cleanly to primary evidence.",
-    "securityStatement": "100% Non-Custodial & Client-Side Architecture: Qryntex executes purely in the browser with zero backend servers and never executes on-site token swaps. We never custody user funds, store private keys, or submit unauthorized transactions.",
+    "securityStatement": "100% Non-Custodial Architecture: Qryntex queries keyless public feeds directly or via its thin allowlisted read-only /api/rss proxy and never executes on-site token swaps. We never custody user funds, store private keys, or submit unauthorized transactions.",
     "contactEmail": "qryntexbusiness@gmail.com",
     "team": [
       {

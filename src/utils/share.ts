@@ -10,6 +10,12 @@ export const MODULE_SEO_META: Record<
   ModuleId,
   { title: string; description: string; shortName: string }
 > = {
+  intelligence: {
+    shortName: 'QRYNTEX 2.0 Intelligence OS',
+    title: 'Qryntex — AI-Native Crypto Intelligence OS, Entity Graph & Signals',
+    description:
+      'Unified crypto entity graph, multi-signal narrative intelligence, explainable market regime engine, and evidence-first research assistant across 54 sources.',
+  },
   market: {
     shortName: 'Multi-Chain Market Pulse',
     title: 'Qryntex — Live 6-Exchange Crypto Markets, DEX & VC Pulse',

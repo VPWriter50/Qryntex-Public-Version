@@ -57,11 +57,21 @@ export const AiBriefPanel: React.FC<AiBriefPanelProps> = ({ brief, onClose }) =>
               <h3 className="text-sm font-semibold text-slate-900 dark:text-white">{brief.title}</h3>
               <span className="text-xs text-slate-500 dark:text-slate-400">· {brief.scopeLabel}</span>
               <span className={`text-xs font-semibold ${verdictColor}`}>· {brief.verdict}</span>
-              <span className={`px-2 py-0.5 rounded border text-[10px] font-semibold ${impactColor}`}>
-                Market Impact: {brief.marketImpact}
+              <span className={`px-2 py-0.5 rounded border text-xs font-semibold ${impactColor}`}>
+                Impact: {brief.marketImpact}
               </span>
+              {typeof brief.confidenceScore === 'number' && (
+                <span className="px-2 py-0.5 rounded border border-slate-200 dark:border-[#1E293B] bg-slate-50 dark:bg-[#070B12] text-xs font-mono font-semibold text-slate-700 dark:text-slate-200">
+                  Confidence: {brief.confidenceScore}/100
+                </span>
+              )}
+              {brief.dataQualityStatus && (
+                <span className="px-2 py-0.5 rounded border border-[#10B981]/30 bg-[#10B981]/10 text-xs font-semibold capitalize text-emerald-700 dark:text-[#10B981]">
+                  Quality: {brief.dataQualityStatus}
+                </span>
+              )}
             </div>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               {brief.attributionLabel} · Generated at {brief.generatedAt}
             </p>
           </div>

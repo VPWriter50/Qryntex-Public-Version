@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -88,6 +88,25 @@ export const SecurityScanner: React.FC<SecurityScannerProps> = ({
   const [hacksFeed, setHacksFeed] = useState<DefiHackItem[]>([]);
   const [hacksLoading, setHacksLoading] = useState(true);
   const [hacksError, setHacksError] = useState<string | null>(null);
+  const [hacksSearch, setHacksSearch] = useState('');
+
+  const filteredHacks = useMemo(() => {
+    const q = hacksSearch.trim().toLowerCase();
+    const list = q
+      ? hacksFeed.filter((h) => {
+          const hay = `${h.name} ${h.classification || ''} ${h.technique || ''} ${(h.chain || []).join(' ')}`.toLowerCase();
+          return hay.includes(q);
+        })
+      : hacksFeed;
+    return list;
+  }, [hacksFeed, hacksSearch]);
+
+  const hacksStats = useMemo(() => {
+    const slice = filteredHacks.slice(0, 15);
+    const totalUsd = slice.reduce((acc, h) => acc + (typeof h.amount === 'number' ? h.amount : 0), 0);
+    const bridgeCount = slice.filter((h) => h.bridgeHack).length;
+    return { count: slice.length, totalUsd, bridgeCount };
+  }, [filteredHacks]);
 
   useEffect(() => {
     let mounted = true;
@@ -738,7 +757,7 @@ export const SecurityScanner: React.FC<SecurityScannerProps> = ({
 
       {/* Live DeFi & Bridge Exploit Feed (DefiLlama Hacks API) */}
       <section className="rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] overflow-hidden shadow-sm dark:shadow-none">
-        <div className="p-4 md:p-5 border-b border-slate-200 dark:border-[#1E293B] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div className="p-4 md:p-5 border-b border-slate-200 dark:border-[#1E293B] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <ShieldAlert className="w-4 h-4 text-[#EF4444]" />
@@ -751,19 +770,31 @@ export const SecurityScanner: React.FC<SecurityScannerProps> = ({
               />
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Recent disclosed DeFi, bridge, and chain exploits via DefiLlama Open Security Database · Click any incident for source details
+              Showing {hacksStats.count} disclosed incidents ({formatUsd(hacksStats.totalUsd, true)} extracted · {hacksStats.bridgeCount} bridge incidents) via DefiLlama Open Security Database.
             </p>
           </div>
-          <a
-            href={sanitizeExternalUrl('https://defillama.com/hacks')}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={(e) => openExternalUrl(e, 'https://defillama.com/hacks')}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-medium text-[#0052FF] dark:text-[#38BDF8] whitespace-nowrap shrink-0"
-          >
-            <span>DefiLlama Hacks Archive</span>
-            <ExternalLink className="w-3.5 h-3.5" />
-          </a>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="relative w-56">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={hacksSearch}
+                onChange={(e) => setHacksSearch(e.target.value)}
+                placeholder="Filter protocol, chain, vector..."
+                className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#0052FF]"
+              />
+            </div>
+            <a
+              href={sanitizeExternalUrl('https://defillama.com/hacks')}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => openExternalUrl(e, 'https://defillama.com/hacks')}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-medium text-[#0052FF] dark:text-[#38BDF8] whitespace-nowrap shrink-0"
+            >
+              <span>DefiLlama Hacks Archive</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+          </div>
         </div>
 
         <div className="overflow-x-auto">
@@ -779,7 +810,7 @@ export const SecurityScanner: React.FC<SecurityScannerProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 dark:divide-[#1E293B]">
-              {hacksFeed.slice(0, 10).map((hack, idx) => {
+              {filteredHacks.slice(0, 15).map((hack, idx) => {
                 const targetUrl = sanitizeExternalUrl(
                   hack.source && /^https?:\/\//i.test(hack.source)
                     ? hack.source
@@ -833,12 +864,12 @@ export const SecurityScanner: React.FC<SecurityScannerProps> = ({
                   </tr>
                 );
               })}
-              {hacksFeed.length === 0 && (
+              {filteredHacks.length === 0 && (
                 <tr>
                   <td colSpan={6} className="py-8 text-center text-slate-500 dark:text-slate-400">
                     {hacksLoading
                       ? 'Fetching live DefiLlama exploit telemetry...'
-                      : hacksError || 'Live exploit feed currently unavailable.'}
+                      : hacksError || 'No exploit incidents matched your filter.'}
                   </td>
                 </tr>
               )}

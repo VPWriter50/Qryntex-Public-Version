@@ -31,12 +31,12 @@ export const DEFAULT_UNIFIED_PROJECTS: ProjectProfile[] = [
     securityAudits: ['Trail of Bits', 'OpenZeppelin', 'ABDK Consulting', 'Spearbit'],
     governanceUrl: 'https://vote.uniswapfoundation.org',
     evidenceSources: [
-      { label: 'Uniswap Official Docs', url: 'https://docs.uniswap.org', status: 'Official Source', lastChecked: '2026-12-10' },
-      { label: 'Uniswap Tokenomics Governance', url: 'https://vote.uniswapfoundation.org', status: 'Official Source', lastChecked: '2026-12-10' },
-      { label: 'DefiLlama Uniswap TVL', url: 'https://defillama.com/protocol/uniswap', status: 'Third-Party Verified', lastChecked: '2026-12-10' },
+      { label: 'Uniswap Official Docs', url: 'https://docs.uniswap.org', status: 'Official Source', lastChecked: '2026-12-18' },
+      { label: 'Uniswap Tokenomics Governance', url: 'https://vote.uniswapfoundation.org', status: 'Official Source', lastChecked: '2026-12-18' },
+      { label: 'DefiLlama Uniswap TVL', url: 'https://defillama.com/protocol/uniswap', status: 'Third-Party Verified', lastChecked: '2026-12-18' },
     ],
     primaryEvidenceStatus: 'Official Source',
-    lastChecked: '2026-12-10',
+    lastChecked: '2026-12-18',
     isFeatured: true,
   },
   {
@@ -69,12 +69,12 @@ export const DEFAULT_UNIFIED_PROJECTS: ProjectProfile[] = [
     securityAudits: ['Certora', 'Trail of Bits', 'Sigma Prime', 'PeckShield', 'ABDK'],
     governanceUrl: 'https://governance.aave.com',
     evidenceSources: [
-      { label: 'Aave Official Docs', url: 'https://aave.com/docs', status: 'Official Source', lastChecked: '2026-12-10' },
-      { label: 'Aave DAO Governance', url: 'https://governance.aave.com', status: 'Official Source', lastChecked: '2026-12-10' },
-      { label: 'DefiLlama Aave Metrics', url: 'https://defillama.com/protocol/aave', status: 'Third-Party Verified', lastChecked: '2026-12-10' },
+      { label: 'Aave Official Docs', url: 'https://aave.com/docs', status: 'Official Source', lastChecked: '2026-12-18' },
+      { label: 'Aave DAO Governance', url: 'https://governance.aave.com', status: 'Official Source', lastChecked: '2026-12-18' },
+      { label: 'DefiLlama Aave Metrics', url: 'https://defillama.com/protocol/aave', status: 'Third-Party Verified', lastChecked: '2026-12-18' },
     ],
     primaryEvidenceStatus: 'Official Source',
-    lastChecked: '2026-12-10',
+    lastChecked: '2026-12-18',
     isFeatured: true,
   },
   {
@@ -107,11 +107,11 @@ export const DEFAULT_UNIFIED_PROJECTS: ProjectProfile[] = [
     securityAudits: ['Spearbit', 'Cantina', 'Trail of Bits', 'Certora Formal Verification'],
     governanceUrl: 'https://snapshot.org/#/morpho.eth',
     evidenceSources: [
-      { label: 'Morpho Official Docs', url: 'https://docs.morpho.org', status: 'Official Source', lastChecked: '2026-12-10' },
-      { label: 'Ribbit Series A Announcement', url: 'https://morpho.org/blog', status: 'Official Source', lastChecked: '2026-12-10' },
+      { label: 'Morpho Official Docs', url: 'https://docs.morpho.org', status: 'Official Source', lastChecked: '2026-12-18' },
+      { label: 'Ribbit Series A Announcement', url: 'https://morpho.org/blog', status: 'Official Source', lastChecked: '2026-12-18' },
     ],
     primaryEvidenceStatus: 'Official Source',
-    lastChecked: '2026-12-10',
+    lastChecked: '2026-12-18',
     isFeatured: true,
   },
   {
@@ -144,11 +144,11 @@ export const DEFAULT_UNIFIED_PROJECTS: ProjectProfile[] = [
     securityAudits: ['Spearbit', 'Code4rena', 'OpenZeppelin (Velodrome v2 Core)'],
     governanceUrl: 'https://aerodrome.finance/vote',
     evidenceSources: [
-      { label: 'Aerodrome Docs', url: 'https://aerodrome.finance/docs', status: 'Official Source', lastChecked: '2026-12-10' },
-      { label: 'DefiLlama Aerodrome', url: 'https://defillama.com/protocol/aerodrome', status: 'Third-Party Verified', lastChecked: '2026-12-10' },
+      { label: 'Aerodrome Docs', url: 'https://aerodrome.finance/docs', status: 'Official Source', lastChecked: '2026-12-18' },
+      { label: 'DefiLlama Aerodrome', url: 'https://defillama.com/protocol/aerodrome', status: 'Third-Party Verified', lastChecked: '2026-12-18' },
     ],
     primaryEvidenceStatus: 'Official Source',
-    lastChecked: '2026-12-10',
+    lastChecked: '2026-12-18',
   },
   {
     id: 'proj-jupiter',
@@ -180,11 +180,11 @@ export const DEFAULT_UNIFIED_PROJECTS: ProjectProfile[] = [
     securityAudits: ['OtterSec', 'Offside Labs', 'Sec3'],
     governanceUrl: 'https://vote.jup.ag',
     evidenceSources: [
-      { label: 'Jupiter Station Docs', url: 'https://station.jup.ag/docs', status: 'Official Source', lastChecked: '2026-12-10' },
-      { label: 'Jupiter Governance', url: 'https://vote.jup.ag', status: 'Official Source', lastChecked: '2026-12-10' },
+      { label: 'Jupiter Station Docs', url: 'https://station.jup.ag/docs', status: 'Official Source', lastChecked: '2026-12-18' },
+      { label: 'Jupiter Governance', url: 'https://vote.jup.ag', status: 'Official Source', lastChecked: '2026-12-18' },
     ],
     primaryEvidenceStatus: 'Official Source',
-    lastChecked: '2026-12-10',
+    lastChecked: '2026-12-18',
     isFeatured: true,
   },
   {
@@ -217,10 +217,10 @@ export const DEFAULT_UNIFIED_PROJECTS: ProjectProfile[] = [
     securityAudits: ['MadShield', 'OtterSec'],
     governanceUrl: 'https://docs.raydium.io',
     evidenceSources: [
-      { label: 'Raydium Docs', url: 'https://docs.raydium.io', status: 'Official Source', lastChecked: '2026-12-10' },
+      { label: 'Raydium Docs', url: 'https://docs.raydium.io', status: 'Official Source', lastChecked: '2026-12-18' },
     ],
     primaryEvidenceStatus: 'Official Source',
-    lastChecked: '2026-12-10',
+    lastChecked: '2026-12-18',
   },
   {
     id: 'proj-lido',
@@ -252,11 +252,11 @@ export const DEFAULT_UNIFIED_PROJECTS: ProjectProfile[] = [
     securityAudits: ['Statemind', 'MixBytes', 'ChainSecurity', 'Sigma Prime'],
     governanceUrl: 'https://research.lido.fi',
     evidenceSources: [
-      { label: 'Lido Official Docs', url: 'https://docs.lido.fi', status: 'Official Source', lastChecked: '2026-12-10' },
-      { label: 'Lido Governance Research', url: 'https://research.lido.fi', status: 'Official Source', lastChecked: '2026-12-10' },
+      { label: 'Lido Official Docs', url: 'https://docs.lido.fi', status: 'Official Source', lastChecked: '2026-12-18' },
+      { label: 'Lido Governance Research', url: 'https://research.lido.fi', status: 'Official Source', lastChecked: '2026-12-18' },
     ],
     primaryEvidenceStatus: 'Official Source',
-    lastChecked: '2026-12-10',
+    lastChecked: '2026-12-18',
   },
   {
     id: 'proj-eigenlayer',
@@ -288,11 +288,11 @@ export const DEFAULT_UNIFIED_PROJECTS: ProjectProfile[] = [
     securityAudits: ['Sigma Prime', 'ConsenSys Diligence', 'ChainSecurity'],
     governanceUrl: 'https://forum.eigenlayer.xyz',
     evidenceSources: [
-      { label: 'EigenLayer Official Docs', url: 'https://docs.eigenlayer.xyz', status: 'Official Source', lastChecked: '2026-12-10' },
-      { label: 'Eigen Foundation Governance', url: 'https://forum.eigenlayer.xyz', status: 'Official Source', lastChecked: '2026-12-10' },
+      { label: 'EigenLayer Official Docs', url: 'https://docs.eigenlayer.xyz', status: 'Official Source', lastChecked: '2026-12-18' },
+      { label: 'Eigen Foundation Governance', url: 'https://forum.eigenlayer.xyz', status: 'Official Source', lastChecked: '2026-12-18' },
     ],
     primaryEvidenceStatus: 'Official Source',
-    lastChecked: '2026-12-10',
+    lastChecked: '2026-12-18',
   },
   {
     id: 'proj-ethena',
@@ -323,11 +323,11 @@ export const DEFAULT_UNIFIED_PROJECTS: ProjectProfile[] = [
     securityAudits: ['Zellic', 'Spearbit', 'Pashov Audit Group', 'Quantstamp'],
     governanceUrl: 'https://gov.ethenafoundation.com',
     evidenceSources: [
-      { label: 'Ethena Official Docs', url: 'https://docs.ethena.fi', status: 'Official Source', lastChecked: '2026-12-10' },
-      { label: 'Ethena Custodian Attestations', url: 'https://app.ethena.fi/dashboards/transparency', status: 'Official Source', lastChecked: '2026-12-10' },
+      { label: 'Ethena Official Docs', url: 'https://docs.ethena.fi', status: 'Official Source', lastChecked: '2026-12-18' },
+      { label: 'Ethena Custodian Attestations', url: 'https://app.ethena.fi/dashboards/transparency', status: 'Official Source', lastChecked: '2026-12-18' },
     ],
     primaryEvidenceStatus: 'Official Source',
-    lastChecked: '2026-12-10',
+    lastChecked: '2026-12-18',
     isFeatured: true,
   },
   {
@@ -359,11 +359,11 @@ export const DEFAULT_UNIFIED_PROJECTS: ProjectProfile[] = [
     securityAudits: ['Code4rena', 'Nethermind', 'Zokyo'],
     governanceUrl: 'https://forum.ondo.finance',
     evidenceSources: [
-      { label: 'Ondo Finance Official Site', url: 'https://ondo.finance', status: 'Official Source', lastChecked: '2026-12-10' },
-      { label: 'DefiLlama Ondo RWA TVL', url: 'https://defillama.com/protocol/ondo-finance', status: 'Third-Party Verified', lastChecked: '2026-12-10' },
+      { label: 'Ondo Finance Official Site', url: 'https://ondo.finance', status: 'Official Source', lastChecked: '2026-12-18' },
+      { label: 'DefiLlama Ondo RWA TVL', url: 'https://defillama.com/protocol/ondo-finance', status: 'Third-Party Verified', lastChecked: '2026-12-18' },
     ],
     primaryEvidenceStatus: 'Official Source',
-    lastChecked: '2026-12-10',
+    lastChecked: '2026-12-18',
     isFeatured: true,
   },
   {
@@ -395,10 +395,10 @@ export const DEFAULT_UNIFIED_PROJECTS: ProjectProfile[] = [
     securityAudits: ['Cantina', 'Halborn'],
     governanceUrl: 'https://docs.plumenetwork.xyz',
     evidenceSources: [
-      { label: 'Plume Docs', url: 'https://docs.plumenetwork.xyz', status: 'Official Source', lastChecked: '2026-12-10' },
+      { label: 'Plume Docs', url: 'https://docs.plumenetwork.xyz', status: 'Official Source', lastChecked: '2026-12-18' },
     ],
     primaryEvidenceStatus: 'Official Source',
-    lastChecked: '2026-12-10',
+    lastChecked: '2026-12-18',
   },
   {
     id: 'proj-hyperliquid',
@@ -429,11 +429,11 @@ export const DEFAULT_UNIFIED_PROJECTS: ProjectProfile[] = [
     securityAudits: ['Zellic (Bridge Contracts)'],
     governanceUrl: 'https://hyperfoundation.org',
     evidenceSources: [
-      { label: 'Hyperliquid Official Docs', url: 'https://hyperliquid.gitbook.io/hyperliquid-docs', status: 'Official Source', lastChecked: '2026-12-10' },
-      { label: 'Hyper Foundation', url: 'https://hyperfoundation.org', status: 'Official Source', lastChecked: '2026-12-10' },
+      { label: 'Hyperliquid Official Docs', url: 'https://hyperliquid.gitbook.io/hyperliquid-docs', status: 'Official Source', lastChecked: '2026-12-18' },
+      { label: 'Hyper Foundation', url: 'https://hyperfoundation.org', status: 'Official Source', lastChecked: '2026-12-18' },
     ],
     primaryEvidenceStatus: 'Official Source',
-    lastChecked: '2026-12-10',
+    lastChecked: '2026-12-18',
     isFeatured: true,
   },
   {
@@ -465,11 +465,11 @@ export const DEFAULT_UNIFIED_PROJECTS: ProjectProfile[] = [
     securityAudits: ['In Progress Pre-Mainnet'],
     governanceUrl: 'https://www.monad.xyz',
     evidenceSources: [
-      { label: 'Monad Official Docs', url: 'https://docs.monad.xyz', status: 'Official Source', lastChecked: '2026-12-10' },
-      { label: 'Paradigm Series A Note', url: 'https://www.monad.xyz/announcements', status: 'Official Source', lastChecked: '2026-12-10' },
+      { label: 'Monad Official Docs', url: 'https://docs.monad.xyz', status: 'Official Source', lastChecked: '2026-12-18' },
+      { label: 'Paradigm Series A Note', url: 'https://www.monad.xyz/announcements', status: 'Official Source', lastChecked: '2026-12-18' },
     ],
     primaryEvidenceStatus: 'Official Source',
-    lastChecked: '2026-12-10',
+    lastChecked: '2026-12-18',
   },
   {
     id: 'proj-berachain',
@@ -500,11 +500,11 @@ export const DEFAULT_UNIFIED_PROJECTS: ProjectProfile[] = [
     securityAudits: ['Trail of Bits', 'Halborn', 'Cantina'],
     governanceUrl: 'https://hub.berachain.com',
     evidenceSources: [
-      { label: 'Berachain Official Docs', url: 'https://docs.berachain.com', status: 'Official Source', lastChecked: '2026-12-10' },
-      { label: 'Berascan Explorer', url: 'https://berascan.com', status: 'Official Source', lastChecked: '2026-12-10' },
+      { label: 'Berachain Official Docs', url: 'https://docs.berachain.com', status: 'Official Source', lastChecked: '2026-12-18' },
+      { label: 'Berascan Explorer', url: 'https://berascan.com', status: 'Official Source', lastChecked: '2026-12-18' },
     ],
     primaryEvidenceStatus: 'Official Source',
-    lastChecked: '2026-12-10',
+    lastChecked: '2026-12-18',
   },
   {
     id: 'proj-story',
@@ -535,10 +535,10 @@ export const DEFAULT_UNIFIED_PROJECTS: ProjectProfile[] = [
     securityAudits: ['Trail of Bits', 'Spearbit'],
     governanceUrl: 'https://www.story.foundation',
     evidenceSources: [
-      { label: 'Story Official Docs', url: 'https://docs.story.foundation', status: 'Official Source', lastChecked: '2026-12-10' },
+      { label: 'Story Official Docs', url: 'https://docs.story.foundation', status: 'Official Source', lastChecked: '2026-12-18' },
     ],
     primaryEvidenceStatus: 'Official Source',
-    lastChecked: '2026-12-10',
+    lastChecked: '2026-12-18',
   },
   {
     id: 'proj-babylon',
@@ -569,10 +569,10 @@ export const DEFAULT_UNIFIED_PROJECTS: ProjectProfile[] = [
     securityAudits: ['Coinspect', 'Zellic', 'Informal Systems'],
     governanceUrl: 'https://forum.babylon.foundation',
     evidenceSources: [
-      { label: 'Babylon Official Docs', url: 'https://docs.babylonlabs.io', status: 'Official Source', lastChecked: '2026-12-10' },
+      { label: 'Babylon Official Docs', url: 'https://docs.babylonlabs.io', status: 'Official Source', lastChecked: '2026-12-18' },
     ],
     primaryEvidenceStatus: 'Official Source',
-    lastChecked: '2026-12-10',
+    lastChecked: '2026-12-18',
   },
   {
     id: 'proj-farcaster',
@@ -604,10 +604,10 @@ export const DEFAULT_UNIFIED_PROJECTS: ProjectProfile[] = [
     securityAudits: ['OpenZeppelin (ID & Storage Registry)'],
     governanceUrl: 'https://github.com/farcasterxyz/protocol/discussions',
     evidenceSources: [
-      { label: 'Farcaster Official Docs', url: 'https://docs.farcaster.xyz', status: 'Official Source', lastChecked: '2026-12-10' },
+      { label: 'Farcaster Official Docs', url: 'https://docs.farcaster.xyz', status: 'Official Source', lastChecked: '2026-12-18' },
     ],
     primaryEvidenceStatus: 'Official Source',
-    lastChecked: '2026-12-10',
+    lastChecked: '2026-12-18',
   },
   {
     id: 'proj-kaito',
@@ -638,10 +638,10 @@ export const DEFAULT_UNIFIED_PROJECTS: ProjectProfile[] = [
     securityAudits: ['CertiK / Contract Audits'],
     governanceUrl: 'https://docs.kaito.ai',
     evidenceSources: [
-      { label: 'Kaito Official Docs', url: 'https://docs.kaito.ai', status: 'Official Source', lastChecked: '2026-12-10' },
+      { label: 'Kaito Official Docs', url: 'https://docs.kaito.ai', status: 'Official Source', lastChecked: '2026-12-18' },
     ],
     primaryEvidenceStatus: 'Official Source',
-    lastChecked: '2026-12-10',
+    lastChecked: '2026-12-18',
   },
   {
     id: 'proj-grass',
@@ -672,10 +672,10 @@ export const DEFAULT_UNIFIED_PROJECTS: ProjectProfile[] = [
     securityAudits: ['OtterSec'],
     governanceUrl: 'https://www.grassfoundation.io',
     evidenceSources: [
-      { label: 'Grass Foundation Docs', url: 'https://grass-foundation.gitbook.io/grass-docs', status: 'Official Source', lastChecked: '2026-12-10' },
+      { label: 'Grass Foundation Docs', url: 'https://grass-foundation.gitbook.io/grass-docs', status: 'Official Source', lastChecked: '2026-12-18' },
     ],
     primaryEvidenceStatus: 'Official Source',
-    lastChecked: '2026-12-10',
+    lastChecked: '2026-12-18',
   },
   {
     id: 'proj-virtuals',
@@ -706,10 +706,10 @@ export const DEFAULT_UNIFIED_PROJECTS: ProjectProfile[] = [
     securityAudits: ['CertiK', 'Halborn'],
     governanceUrl: 'https://whitepaper.virtuals.io',
     evidenceSources: [
-      { label: 'Virtuals Whitepaper', url: 'https://whitepaper.virtuals.io', status: 'Official Source', lastChecked: '2026-12-10' },
+      { label: 'Virtuals Whitepaper', url: 'https://whitepaper.virtuals.io', status: 'Official Source', lastChecked: '2026-12-18' },
     ],
     primaryEvidenceStatus: 'Official Source',
-    lastChecked: '2026-12-10',
+    lastChecked: '2026-12-18',
   },
   {
     id: 'proj-base',
@@ -741,11 +741,11 @@ export const DEFAULT_UNIFIED_PROJECTS: ProjectProfile[] = [
     securityAudits: ['OP Stack Audits (Spearbit, Sherlock, OpenZeppelin)'],
     governanceUrl: 'https://docs.base.org',
     evidenceSources: [
-      { label: 'Base Official Docs', url: 'https://docs.base.org', status: 'Official Source', lastChecked: '2026-12-10' },
-      { label: 'L2BEAT Base Stage 1 Risk Review', url: 'https://l2beat.com/scaling/projects/base', status: 'Third-Party Verified', lastChecked: '2026-12-10' },
+      { label: 'Base Official Docs', url: 'https://docs.base.org', status: 'Official Source', lastChecked: '2026-12-18' },
+      { label: 'L2BEAT Base Stage 1 Risk Review', url: 'https://l2beat.com/scaling/projects/base', status: 'Third-Party Verified', lastChecked: '2026-12-18' },
     ],
     primaryEvidenceStatus: 'Official Source',
-    lastChecked: '2026-12-10',
+    lastChecked: '2026-12-18',
   },
   {
     id: 'proj-arbitrum',
@@ -777,11 +777,11 @@ export const DEFAULT_UNIFIED_PROJECTS: ProjectProfile[] = [
     securityAudits: ['Trail of Bits', 'OpenZeppelin', 'Certora'],
     governanceUrl: 'https://www.tally.xyz/gov/arbitrum',
     evidenceSources: [
-      { label: 'Arbitrum Official Docs', url: 'https://docs.arbitrum.io', status: 'Official Source', lastChecked: '2026-12-10' },
-      { label: 'L2BEAT Arbitrum One', url: 'https://l2beat.com/scaling/projects/arbitrum', status: 'Third-Party Verified', lastChecked: '2026-12-10' },
+      { label: 'Arbitrum Official Docs', url: 'https://docs.arbitrum.io', status: 'Official Source', lastChecked: '2026-12-18' },
+      { label: 'L2BEAT Arbitrum One', url: 'https://l2beat.com/scaling/projects/arbitrum', status: 'Third-Party Verified', lastChecked: '2026-12-18' },
     ],
     primaryEvidenceStatus: 'Official Source',
-    lastChecked: '2026-12-10',
+    lastChecked: '2026-12-18',
   },
   {
     id: 'proj-optimism',
@@ -813,11 +813,11 @@ export const DEFAULT_UNIFIED_PROJECTS: ProjectProfile[] = [
     securityAudits: ['Spearbit', 'Sherlock', 'OpenZeppelin'],
     governanceUrl: 'https://vote.optimism.io',
     evidenceSources: [
-      { label: 'Optimism Docs', url: 'https://docs.optimism.io', status: 'Official Source', lastChecked: '2026-12-10' },
-      { label: 'L2BEAT OP Mainnet', url: 'https://l2beat.com/scaling/projects/optimism', status: 'Third-Party Verified', lastChecked: '2026-12-10' },
+      { label: 'Optimism Docs', url: 'https://docs.optimism.io', status: 'Official Source', lastChecked: '2026-12-18' },
+      { label: 'L2BEAT OP Mainnet', url: 'https://l2beat.com/scaling/projects/optimism', status: 'Third-Party Verified', lastChecked: '2026-12-18' },
     ],
     primaryEvidenceStatus: 'Official Source',
-    lastChecked: '2026-12-10',
+    lastChecked: '2026-12-18',
   },
   {
     id: 'proj-solana',
@@ -849,10 +849,10 @@ export const DEFAULT_UNIFIED_PROJECTS: ProjectProfile[] = [
     securityAudits: ['Kudelski Security', 'Neodyme', 'OtterSec'],
     governanceUrl: 'https://forums.solana.com',
     evidenceSources: [
-      { label: 'Solana Official Docs', url: 'https://solana.com/docs', status: 'Official Source', lastChecked: '2026-12-10' },
+      { label: 'Solana Official Docs', url: 'https://solana.com/docs', status: 'Official Source', lastChecked: '2026-12-18' },
     ],
     primaryEvidenceStatus: 'Official Source',
-    lastChecked: '2026-12-10',
+    lastChecked: '2026-12-18',
   },
   {
     id: 'proj-sui',
@@ -884,10 +884,10 @@ export const DEFAULT_UNIFIED_PROJECTS: ProjectProfile[] = [
     securityAudits: ['Zellic', 'OtterSec', 'MoveBit'],
     governanceUrl: 'https://docs.sui.io',
     evidenceSources: [
-      { label: 'Sui Official Docs', url: 'https://docs.sui.io', status: 'Official Source', lastChecked: '2026-12-10' },
+      { label: 'Sui Official Docs', url: 'https://docs.sui.io', status: 'Official Source', lastChecked: '2026-12-18' },
     ],
     primaryEvidenceStatus: 'Official Source',
-    lastChecked: '2026-12-10',
+    lastChecked: '2026-12-18',
   },
 ];
 

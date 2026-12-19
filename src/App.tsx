@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AdminCenter, type AdminSection } from './components/AdminCenter';
 import { AuthModal } from './components/AuthModal';
 import { CommandPalette } from './components/CommandPalette';
@@ -17,6 +17,8 @@ import { Sidebar } from './components/Sidebar';
 import { SponsorModal } from './components/SponsorModal';
 import { SubmitCorrectionModal } from './components/SubmitCorrectionModal';
 import { WatchlistDrawer } from './components/WatchlistDrawer';
+import { IntelligenceAlertsDrawer } from './components/IntelligenceAlertsDrawer';
+import { evaluateAlertRules } from './services/alertRules';
 import { AlphaHub } from './components/modules/AlphaHub';
 import { ArticlesAcademy } from './components/modules/ArticlesAcademy';
 import { DefiExplorer } from './components/modules/DefiExplorer';
@@ -25,6 +27,7 @@ import { EcosystemsHub } from './components/modules/EcosystemsHub';
 import { EventsCalendar } from './components/modules/EventsCalendar';
 import { ExchangesLeaderboard } from './components/modules/ExchangesLeaderboard';
 import { FundraisingHub } from './components/modules/FundraisingHub';
+import { IntelligenceOS } from './components/modules/IntelligenceOS';
 import { LaunchpadsTracker } from './components/modules/LaunchpadsTracker';
 import { MarketPulse, type MarketSubTab } from './components/modules/MarketPulse';
 import { NewsAggregator } from './components/modules/NewsAggregator';
@@ -61,6 +64,8 @@ import {
   fetchBitcoinMempoolStats,
   fetchCexExchanges,
   fetchChainTvls,
+  fetchClankerLaunches,
+  fetchCoinbaseLobstarPair,
   fetchCoinPaprikaGlobal,
   fetchCryptoNews,
   fetchDefiFeesOverview,
@@ -71,13 +76,19 @@ import {
   fetchDexAggregatorsOverview,
   fetchDexOverview,
   fetchDexPairsByChain,
+  fetchDexProtocolSuite,
   fetchFearAndGreed,
+  fetchFourMemePairs,
   fetchGlobalMarketData,
   fetchLifiLiveRoutingSummary,
   fetchLiveBaseTokenPrices,
   fetchLiveLaunchpadEcosystemTokens,
   fetchLiveTokenLaunchNotices,
+  fetchLiveWeb3EventsFeed,
   fetchMultiChainGasMatrix,
+  fetchOnChainStocks,
+  fetchPumpFunPools,
+  fetchRpcInfraStatus,
   fetchSnapshotProposals,
   fetchSolanaNetworkPerf,
   fetchStablecoinChainLiquidity,
@@ -87,7 +98,9 @@ import {
   fetchVcRaises,
   getHealthLogs,
 } from './services/api';
+import { detectStablecoinDepegAnomalies, getCanonicalHealthMap } from './services/healthRegistry';
 import { fetchMultiExchangeAssetMatrix } from './services/multiExchange';
+import type { SpotVenueId } from './types/venueTerminals';
 import { fetchIntelligenceFeeds } from './utils/newsEngine';
 import type {
   CexExchangeItem,
@@ -195,6 +208,8 @@ export default function App() {
   const [adminInitialSection, setAdminInitialSection] = useState<AdminSection>('overview');
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [watchlistOpen, setWatchlistOpen] = useState(false);
+  const [alertsOpen, setAlertsOpen] = useState(false);
+  const [alertsTick, setAlertsTick] = useState(0);
   const [scrollToSourcesSignal, setScrollToSourcesSignal] = useState(0);
   const [scrollToSqrynmSignal, setScrollToSqrynmSignal] = useState(0);
 
@@ -342,6 +357,10 @@ export default function App() {
     if (ogTitle) ogTitle.setAttribute('content', nextTitle);
     const ogDesc = document.querySelector('meta[property="og:description"]');
     if (ogDesc) ogDesc.setAttribute('content', nextDesc);
+    const twTitle = document.querySelector('meta[name="twitter:title"]');
+    if (twTitle) twTitle.setAttribute('content', nextTitle);
+    const twDesc = document.querySelector('meta[name="twitter:description"]');
+    if (twDesc) twDesc.setAttribute('content', nextDesc);
 
     try {
       const currentSearch = new URLSearchParams(window.location.search);
@@ -422,6 +441,7 @@ export default function App() {
     setCoins(coinsRes.data);
     setDexPairs(dexRes.data);
     setStablecoins(stablesRes.data);
+    detectStablecoinDepegAnomalies(stablesRes.data);
     setVcRaises(raisesRes.data);
     setLivePrices(pricesRes);
     setMarketLoading(false);
@@ -477,9 +497,13 @@ export default function App() {
   }, [masterConfig.newsFeeds]);
 
   const syncHealthSummary = useCallback(() => {
-    const liveLogs = getHealthLogs().filter((l) => l.status === 'live').length;
-    setLiveFeedCount(liveLogs);
-    setFeedStatus(liveLogs > 0 ? 'live' : 'cached');
+    const canonicalLive = Array.from(getCanonicalHealthMap().values()).filter(
+      (l) => l.status === 'live'
+    ).length;
+    const fallbackLive = getHealthLogs().filter((l) => l.status === 'live').length;
+    const count = Math.max(canonicalLive, fallbackLive > 0 ? canonicalLive : 0);
+    setLiveFeedCount(count);
+    setFeedStatus(count > 0 ? 'live' : 'cached');
   }, []);
 
   const bootstrapAll = useCallback(async () => {
@@ -500,6 +524,7 @@ export default function App() {
     // Hydrate secondary telemetry & article wires asynchronously so every active feed reports live health cleanly
     void Promise.allSettled([
       fetchMultiExchangeAssetMatrix('BTC'),
+      fetchOnChainStocks(),
       fetchBitcoinMempoolStats(),
       fetchSolanaNetworkPerf(),
       fetchCoinPaprikaGlobal(),
@@ -507,6 +532,13 @@ export default function App() {
       fetchLiveLaunchpadEcosystemTokens(),
       fetchLiveTokenLaunchNotices(),
       fetchBinanceLaunchpadBenchmarks(),
+      fetchClankerLaunches(),
+      fetchPumpFunPools(),
+      fetchFourMemePairs(),
+      fetchCoinbaseLobstarPair(),
+      fetchDexProtocolSuite(),
+      fetchRpcInfraStatus(),
+      fetchLiveWeb3EventsFeed(),
       fetchDerivativesExchanges(),
       fetchDefiHacks(),
       fetchDefiFeesOverview(),
@@ -535,6 +567,7 @@ export default function App() {
     bootstrapAll();
 
     const gasInterval = window.setInterval(() => {
+      if (document.hidden) return;
       fetchMultiChainGasMatrix(
         livePrices.ETH,
         livePrices.POL,
@@ -545,9 +578,22 @@ export default function App() {
       });
     }, 30000);
 
+    // Visibility-aware incremental market/health sync every 5 minutes (pauses on hidden tabs)
+    const incrementalSyncInterval = window.setInterval(() => {
+      if (document.hidden || !mounted) return;
+      void Promise.allSettled([
+        loadHeaderTelemetry(livePrices.ETH, livePrices.POL, livePrices.BNB, livePrices.AVAX),
+        loadMarketFeeds(selectedChain, false),
+        fetchMultiExchangeAssetMatrix('BTC'),
+      ]).then(() => {
+        if (mounted) syncHealthSummary();
+      });
+    }, 5 * 60 * 1000);
+
     return () => {
       mounted = false;
       window.clearInterval(gasInterval);
+      window.clearInterval(incrementalSyncInterval);
     };
   }, []);
 
@@ -580,6 +626,20 @@ export default function App() {
     }));
   }, []);
 
+  const handleOpenVenueTerminal = useCallback((venueId: SpotVenueId, asset = 'BTC') => {
+    setActiveModule('market');
+    const tabMap: Record<SpotVenueId, MarketSubTab> = {
+      coinbase: 'coinbase-terminal',
+      kraken: 'kraken-terminal',
+      bybit: 'bybit-terminal',
+    };
+    setMarketSubTabRequest((prev) => ({
+      tab: tabMap[venueId],
+      symbol: asset,
+      seq: (prev?.seq || 0) + 1,
+    }));
+  }, []);
+
   const handleSelectModule = useCallback(
     (nextModule: ModuleId) => {
       if (nextModule === 'binance') {
@@ -605,6 +665,24 @@ export default function App() {
     coins.find((c) => c.symbol.toLowerCase() === 'btc')?.current_price ||
     livePrices.cbBTC ||
     96400;
+
+  const triggeredAlerts = useMemo(
+    () =>
+      evaluateAlertRules({
+        coins,
+        protocols,
+        stablecoins,
+        vcRaises: [...masterConfig.customRaises, ...vcRaises],
+        globalStats,
+        fearGreed,
+      }),
+    [coins, protocols, stablecoins, masterConfig.customRaises, vcRaises, globalStats, fearGreed, alertsTick]
+  );
+
+  const unreadAlertsCount = useMemo(
+    () => triggeredAlerts.filter((a) => !a.read).length,
+    [triggeredAlerts]
+  );
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#070B12] text-slate-900 dark:text-slate-100 flex transition-colors duration-150">
@@ -637,6 +715,8 @@ export default function App() {
           onOpenSponsorModal={() => setSponsorModalOpen(true)}
           onOpenCommandPalette={() => setCommandPaletteOpen(true)}
           onOpenWatchlist={() => setWatchlistOpen(true)}
+          onOpenAlerts={() => setAlertsOpen(true)}
+          unreadAlertsCount={unreadAlertsCount}
           onOpenShareModal={() => {
             setShareModalTab('share');
             setShareModalOpen(true);
@@ -645,6 +725,24 @@ export default function App() {
         />
 
         <main className="qryntex-main flex-1 px-5 py-6 md:px-8 md:py-7 max-w-[1440px] w-full mx-auto">
+
+          {activeModule === 'intelligence' && (
+            <IntelligenceOS
+              config={masterConfig}
+              coins={coins}
+              protocols={protocols}
+              chainTvls={chainTvls}
+              dexOverview={dexOverview}
+              stablecoins={stablecoins}
+              vcRaises={[...masterConfig.customRaises, ...vcRaises]}
+              cryptoNews={[...masterConfig.customNews, ...cryptoNews]}
+              globalStats={globalStats}
+              fearGreed={fearGreed}
+              onSelectModule={setActiveModule}
+              onSelectProject={setSelectedProject}
+              onSelectChain={handleSelectChain}
+            />
+          )}
 
           {activeModule === 'market' && (
             <MarketPulse
@@ -663,6 +761,9 @@ export default function App() {
               onSelectProject={setSelectedProject}
               onOpenBinanceModule={handleOpenSpotTerminal}
               onOpenSourcesPage={handleOpenDataSources}
+              onOpenIntelligenceOs={() => setActiveModule('intelligence')}
+              onOpenAlerts={() => setAlertsOpen(true)}
+              unreadAlertsCount={unreadAlertsCount}
               requestedSubTab={marketSubTabRequest}
             />
           )}
@@ -726,6 +827,7 @@ export default function App() {
               isLoading={exchangesLoading}
               onRefresh={loadExchangeFeeds}
               onOpenBinanceModule={() => handleOpenSpotTerminal('BTCUSDT')}
+              onOpenVenueTerminal={handleOpenVenueTerminal}
               onOpenSourcesPage={handleOpenDataSources}
             />
           )}
@@ -759,6 +861,7 @@ export default function App() {
               launchpadPlatforms={masterConfig.launchpadPlatforms}
               projects={masterConfig.unifiedProjects}
               onSelectProject={setSelectedProject}
+              onScanToken={handleScanTokenFromMarket}
             />
           )}
 
@@ -851,6 +954,7 @@ export default function App() {
               fiatOnRampUrl={masterConfig.monetization.fiatOnRampUrl}
               approvalRevokerUrl={masterConfig.monetization.approvalRevokerUrl}
               onOpenProModal={() => setProModalOpen(true)}
+              onScanToken={handleScanTokenFromMarket}
             />
           )}
 
@@ -1007,6 +1111,14 @@ export default function App() {
             setActiveModule('profiler');
           }
         }}
+      />
+
+      <IntelligenceAlertsDrawer
+        open={alertsOpen}
+        onClose={() => setAlertsOpen(false)}
+        triggeredAlerts={triggeredAlerts}
+        onAlertsChanged={() => setAlertsTick((t) => t + 1)}
+        onOpenIntelligenceOs={() => setActiveModule('intelligence')}
       />
 
       <WatchlistDrawer

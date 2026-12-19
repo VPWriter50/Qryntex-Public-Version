@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   Award,
+  Bell,
   Bookmark,
   ChevronDown,
   ExternalLink,
@@ -52,9 +53,12 @@ interface HeaderProps {
   onOpenWatchlist: () => void;
   onOpenShareModal: () => void;
   onOpenPoints?: () => void;
+  onOpenAlerts?: () => void;
+  unreadAlertsCount?: number;
 }
 
 const MODULE_TITLES: Record<ModuleId, string> = {
+  intelligence: 'Intelligence OS',
   market: 'Market & Pulse',
   binance: 'Binance Markets Intelligence',
   projects: 'Projects Intelligence',
@@ -97,6 +101,8 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenWatchlist,
   onOpenShareModal,
   onOpenPoints,
+  onOpenAlerts,
+  unreadAlertsCount = 0,
 }) => {
   const [bannerDismissed, setBannerDismissed] = useState(false);
   const [walletMenuOpen, setWalletMenuOpen] = useState(false);
@@ -244,6 +250,24 @@ export const Header: React.FC<HeaderProps> = ({
               </div>
             )}
           </div>
+
+          {/* Smart Alerts Inbox */}
+          {onOpenAlerts && (
+            <button
+              type="button"
+              onClick={onOpenAlerts}
+              className="relative inline-flex items-center justify-center p-2 rounded-lg bg-slate-50 dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-slate-700 dark:text-slate-200 transition-colors min-h-[38px] min-w-[38px]"
+              title="Open Smart Alerts & Rule Builder"
+              aria-label="Open Smart Alerts"
+            >
+              <Bell className="w-4 h-4 text-[#0052FF] dark:text-[#38BDF8]" />
+              {unreadAlertsCount > 0 && (
+                <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
+                  {unreadAlertsCount > 9 ? '9+' : unreadAlertsCount}
+                </span>
+              )}
+            </button>
+          )}
 
           {/* Watchlist Drawer */}
           <button

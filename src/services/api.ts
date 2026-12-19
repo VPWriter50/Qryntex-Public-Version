@@ -86,25 +86,69 @@ interface CachedGlobalMarketRecord {
   cachedAtMs: number;
 }
 
+// Keyless CoinGecko pacing queue prevents burst HTTP 429 throttling across parallel boot modules
+let cgQueueChain: Promise<void> = Promise.resolve();
+let cgLastRequestAt = 0;
+const CG_MIN_INTERVAL_MS = 450;
+
+async function waitForCoinGeckoSlot(): Promise<void> {
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const prev = cgQueueChain;
+  cgQueueChain = prev.then(() => gate);
+  await prev;
+  const elapsed = Date.now() - cgLastRequestAt;
+  if (elapsed < CG_MIN_INTERVAL_MS) {
+    await new Promise((r) => globalThis.setTimeout(r, CG_MIN_INTERVAL_MS - elapsed));
+  }
+  cgLastRequestAt = Date.now();
+  release();
+}
+
 async function fetchJsonWithTimeout<T>(
   url: string,
   options: RequestInit = {},
-  timeoutMs = 8000
+  timeoutMs = 8000,
+  retries = 1
 ): Promise<T> {
-  const controller = new AbortController();
-  const timer = globalThis.setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const response = await fetch(url, {
-      ...options,
-      signal: controller.signal,
-    });
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}`);
+  const isCoinGecko = url.includes('api.coingecko.com');
+  let lastErr: unknown;
+
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    if (isCoinGecko) {
+      await waitForCoinGeckoSlot();
     }
-    return (await response.json()) as T;
-  } finally {
-    globalThis.clearTimeout(timer);
+    const controller = new AbortController();
+    const timer = globalThis.setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const response = await fetch(url, {
+        ...options,
+        signal: controller.signal,
+      });
+      if (response.status === 429 && attempt < retries) {
+        globalThis.clearTimeout(timer);
+        const backoffMs = 900 * Math.pow(2, attempt);
+        await new Promise((r) => globalThis.setTimeout(r, backoffMs));
+        continue;
+      }
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+      return (await response.json()) as T;
+    } catch (err) {
+      lastErr = err;
+      if (attempt < retries && !isCoinGecko) {
+        await new Promise((r) => globalThis.setTimeout(r, 350));
+      } else if (attempt >= retries) {
+        throw lastErr;
+      }
+    } finally {
+      globalThis.clearTimeout(timer);
+    }
   }
+  throw lastErr instanceof Error ? lastErr : new Error('Request failed');
 }
 
 export async function fetchFearAndGreed(): Promise<{ data: FearGreedData; isLive: boolean }> {
@@ -1650,67 +1694,79 @@ export async function fetchSolanaWalletProfile(addressInput: string): Promise<{
   isLive: boolean;
 }> {
   const address = addressInput.trim();
-  const solRpc = 'https://api.mainnet-beta.solana.com';
-  try {
-    const [balRes, sigRes] = await Promise.all([
-      fetchJsonWithTimeout<{ result?: { value?: number } }>(solRpc, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          jsonrpc: '2.0',
-          id: 1,
-          method: 'getBalance',
-          params: [address],
+  const rpcCandidates = [
+    'https://solana-rpc.publicnode.com',
+    'https://api.mainnet-beta.solana.com',
+  ];
+
+  let lastErrorMsg = 'Solana public RPC rate-limited';
+
+  for (const solRpc of rpcCandidates) {
+    try {
+      const [balRes, sigRes] = await Promise.all([
+        fetchJsonWithTimeout<{ result?: { value?: number } }>(solRpc, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            jsonrpc: '2.0',
+            id: 1,
+            method: 'getBalance',
+            params: [address],
+          }),
         }),
-      }),
-      fetchJsonWithTimeout<{ result?: SolanaTxSignature[] }>(solRpc, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          jsonrpc: '2.0',
-          id: 2,
-          method: 'getSignaturesForAddress',
-          params: [address, { limit: 15 }],
+        fetchJsonWithTimeout<{ result?: SolanaTxSignature[] }>(solRpc, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            jsonrpc: '2.0',
+            id: 2,
+            method: 'getSignaturesForAddress',
+            params: [address, { limit: 15 }],
+          }),
         }),
-      }),
-    ]);
+      ]);
 
-    const lamports = balRes?.result?.value;
-    if (typeof lamports !== 'number') throw new Error('Invalid Solana balance response');
-    const fetchedNow = new Date().toISOString();
+      const lamports = balRes?.result?.value;
+      if (typeof lamports !== 'number') throw new Error('Invalid Solana balance response');
+      const fetchedNow = new Date().toISOString();
 
-    recordHealthLog({
-      sourceId: 'src-solana-rpc',
-      sourceName: 'Solana Public RPC',
-      endpointUrl: solRpc,
-      status: 'live',
-      lastObserved: fetchedNow,
-      recordCount: Array.isArray(sigRes?.result) ? sigRes.result.length : 0,
-    });
+      recordHealthLog({
+        sourceId: 'src-solana-rpc',
+        sourceName: 'Solana Public RPC',
+        endpointUrl: solRpc,
+        status: 'live',
+        lastObserved: fetchedNow,
+        recordCount: Array.isArray(sigRes?.result) ? sigRes.result.length : 0,
+      });
 
-    return {
-      data: {
-        address,
-        solBalance: lamports / 1e9,
-        signatures: Array.isArray(sigRes?.result) ? sigRes.result : [],
-        isFallback: false,
-        dataUnavailable: false,
-        provenance: {
-          state: 'live',
-          sourceName: 'Solana Public RPC',
-          lastObserved: fetchedNow,
-          lastFetched: fetchedNow,
+      return {
+        data: {
+          address,
+          solBalance: lamports / 1e9,
+          signatures: Array.isArray(sigRes?.result) ? sigRes.result : [],
+          isFallback: false,
+          dataUnavailable: false,
+          provenance: {
+            state: 'live',
+            sourceName: 'Solana Public RPC',
+            lastObserved: fetchedNow,
+            lastFetched: fetchedNow,
+          },
         },
-      },
-      isLive: true,
-    };
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : 'Solana public RPC rate-limited';
+        isLive: true,
+      };
+    } catch (err) {
+      lastErrorMsg = err instanceof Error ? err.message : lastErrorMsg;
+    }
+  }
+
+  {
+    const msg = lastErrorMsg;
     const errNow = new Date().toISOString();
     recordHealthLog({
       sourceId: 'src-solana-rpc',
       sourceName: 'Solana Public RPC',
-      endpointUrl: solRpc,
+      endpointUrl: rpcCandidates[0],
       status: 'unavailable',
       lastObserved: 'Unavailable',
       errorDetail: msg,
@@ -2821,21 +2877,103 @@ export async function fetchLiveTokenLaunchNotices(): Promise<{
   };
 }
 
+interface GenericRssItem {
+  guid?: string;
+  title?: string;
+  link?: string;
+  pubDate?: string;
+  author?: string;
+  description?: string;
+  content?: string;
+  categories?: string[];
+}
+
+function readApiSessionCache<T>(key: string, ttlMs = 3 * 60 * 1000): T | null {
+  try {
+    if (typeof window === 'undefined' || !window.sessionStorage) return null;
+    const raw = window.sessionStorage.getItem(key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { cachedAtMs: number; payload: T };
+    if (parsed && Date.now() - parsed.cachedAtMs < ttlMs) {
+      return parsed.payload;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return null;
+}
+
+function writeApiSessionCache<T>(key: string, payload: T): void {
+  try {
+    if (typeof window !== 'undefined' && window.sessionStorage) {
+      window.sessionStorage.setItem(key, JSON.stringify({ cachedAtMs: Date.now(), payload }));
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+async function fetchRssViaProxyOrFallback(
+  rssUrl: string,
+  timeoutMs = 7500
+): Promise<GenericRssItem[]> {
+  try {
+    const proxyRes = await fetchJsonWithTimeout<{
+      status?: string;
+      items?: GenericRssItem[];
+    }>(`/api/rss?url=${encodeURIComponent(rssUrl)}`, {}, timeoutMs);
+    if (Array.isArray(proxyRes?.items) && proxyRes.items.length > 0) {
+      return proxyRes.items;
+    }
+  } catch {
+    // Fallback to rss2json if first-party RSS proxy did not return items
+  }
+
+  try {
+    const fallbackUrl = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(rssUrl)}`;
+    const fallbackRes = await fetchJsonWithTimeout<{
+      items?: GenericRssItem[];
+    }>(fallbackUrl, {}, timeoutMs);
+    if (Array.isArray(fallbackRes?.items) && fallbackRes.items.length > 0) {
+      return fallbackRes.items;
+    }
+  } catch {
+    // Return empty array gracefully
+  }
+
+  return [];
+}
+
 export async function fetchLiveWeb3EventsFeed(): Promise<{
   data: Web3EventItem[];
   isLive: boolean;
 }> {
+  const CACHE_KEY = 'qryntex:cache:web3_events_v2';
+  const cached = readApiSessionCache<{ data: Web3EventItem[]; isLive: boolean }>(
+    CACHE_KEY,
+    4 * 60 * 1000
+  );
+  if (cached && cached.data.length > 0) {
+    return cached;
+  }
+
   const feeds = [
     {
       name: 'CoinMarketCal',
-      rssUrl: 'https://coinmarketcal.com/en/rss',
+      rssUrl: 'https://news.google.com/rss/search?q=site:coinmarketcal.com&hl=en-US&gl=US&ceid=US:en',
       defaultChain: 'all' as ChainKey,
       isCatalystFeed: true,
     },
     {
       name: 'Ethereum Foundation',
-      rssUrl: 'https://blog.ethereum.org/en/feed.xml',
+      rssUrl: 'https://blog.ethereum.org/feed.xml',
       defaultChain: 'ethereum' as ChainKey,
+      isCatalystFeed: false,
+    },
+    {
+      name: 'Blockworks',
+      rssUrl: 'https://blockworks.co/feed',
+      defaultChain: 'all' as ChainKey,
       isCatalystFeed: false,
     },
     {
@@ -2855,17 +2993,8 @@ export async function fetchLiveWeb3EventsFeed(): Promise<{
   try {
     const batches = await Promise.all(
       feeds.map(async (f) => {
-        const apiUrl = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(f.rssUrl)}`;
-        const res = await fetchJsonWithTimeout<{
-          items?: Array<{
-            guid?: string;
-            title?: string;
-            link?: string;
-            pubDate?: string;
-            description?: string;
-          }>;
-        }>(apiUrl, {}, 6500).catch(() => null);
-        return (res?.items || []).map((it) => ({
+        const items = await fetchRssViaProxyOrFallback(f.rssUrl, 6500);
+        return items.map((it) => ({
           ...it,
           publisher: f.name,
           defaultChain: f.defaultChain,
@@ -2887,7 +3016,7 @@ export async function fetchLiveWeb3EventsFeed(): Promise<{
 
       if (
         !it.isCatalystFeed &&
-        !/(hackathon|devcon|ethglobal|token2049|breakpoint|consensus|summit|conference|meetup|bounty|builders|symposium)/i.test(
+        !/(hackathon|devcon|ethglobal|token2049|breakpoint|consensus|summit|conference|meetup|bounty|builders|symposium|upgrade|hard fork)/i.test(
           hay
         )
       ) {
@@ -2937,8 +3066,8 @@ export async function fetchLiveWeb3EventsFeed(): Promise<{
     if (cmcCalCount > 0) {
       recordHealthLog({
         sourceId: 'src-coinmarketcal',
-        sourceName: 'CoinMarketCal Live RSS',
-        endpointUrl: 'https://coinmarketcal.com/en/rss',
+        sourceName: 'CoinMarketCal Catalysts (via RSS Mirror)',
+        endpointUrl: '/api/rss?url=site:coinmarketcal.com',
         status: 'live',
         lastObserved: new Date().toISOString(),
         recordCount: cmcCalCount,
@@ -2949,13 +3078,15 @@ export async function fetchLiveWeb3EventsFeed(): Promise<{
       recordHealthLog({
         sourceId: 'src-cryptocompare',
         sourceName: 'Live Ecosystem Events & Hackathon RSS',
-        endpointUrl: 'https://blog.ethereum.org/en/feed.xml',
+        endpointUrl: '/api/rss?url=https://blog.ethereum.org/feed.xml',
         status: 'live',
         lastObserved: new Date().toISOString(),
         recordCount: events.length,
       });
     }
-    return { data: events.slice(0, 20), isLive: events.length > 0 };
+    const result = { data: events.slice(0, 24), isLive: events.length > 0 };
+    if (result.isLive) writeApiSessionCache(CACHE_KEY, result);
+    return result;
   } catch {
     return { data: [], isLive: false };
   }
@@ -3030,6 +3161,11 @@ function normalizePublisherName(rawSource: string): string {
   if (lower.includes('coindesk')) return 'CoinDesk';
   if (lower.includes('watcher')) return 'Watcher.Guru';
   if (lower.includes('decrypt')) return 'Decrypt';
+  if (lower.includes('the block') || lower.includes('theblock')) return 'The Block';
+  if (lower.includes('dl news') || lower.includes('dlnews')) return 'DL News';
+  if (lower.includes('blockworks')) return 'Blockworks';
+  if (lower.includes('defiant')) return 'The Defiant';
+  if (lower.includes('cryptorank')) return 'CryptoRank';
   if (lower.includes('bankless')) return 'Bankless';
   if (lower.includes('coingecko')) return 'CoinGecko Research';
   return rawSource.trim() || 'CryptoCompare';
@@ -3042,20 +3178,9 @@ export async function fetchResearchFeeds(
   const batches = await Promise.all(
     activeFeeds.map(async (feed): Promise<ResearchArticle[]> => {
       try {
-        const apiUrl = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(feed.rssUrl)}`;
-        const res = await fetchJsonWithTimeout<{
-          items?: Array<{
-            guid?: string;
-            title?: string;
-            link?: string;
-            pubDate?: string;
-            author?: string;
-            description?: string;
-            content?: string;
-          }>;
-        }>(apiUrl, {}, 7000);
-        if (!Array.isArray(res?.items) || res.items.length === 0) return [];
-        return res.items
+        const items = await fetchRssViaProxyOrFallback(feed.rssUrl, 7000);
+        if (items.length === 0) return [];
+        return items
           .filter((it) => Boolean(it.title && it.link))
           .slice(0, 6)
           .map((it, idx) => {
@@ -3100,7 +3225,7 @@ export async function fetchResearchFeeds(
   recordHealthLog({
     sourceId: 'src-research-rss',
     sourceName: 'Academy RSS Research Feeds',
-    endpointUrl: 'https://api.rss2json.com',
+    endpointUrl: '/api/rss',
     status: merged.length > 0 ? 'live' : 'fallback',
     lastObserved: new Date().toISOString(),
     recordCount: merged.length,
@@ -3119,23 +3244,10 @@ export async function fetchCryptoNews(
 
   const rssPromises = activeFeeds.map(async (feed): Promise<CryptoNewsItem[]> => {
     try {
-      const apiUrl = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(feed.rssUrl)}`;
-      const res = await fetchJsonWithTimeout<{
-        status?: string;
-        items?: Array<{
-          guid?: string;
-          title?: string;
-          link?: string;
-          pubDate?: string;
-          description?: string;
-          content?: string;
-          categories?: string[];
-        }>;
-      }>(apiUrl, {}, 8500);
+      const items = await fetchRssViaProxyOrFallback(feed.rssUrl, 8500);
+      if (items.length === 0) return [];
 
-      if (!Array.isArray(res?.items) || res.items.length === 0) return [];
-
-      return res.items
+      return items
         .filter((it) => Boolean(it.title && it.link))
         .slice(0, 15)
         .map((it, idx) => {
@@ -3164,7 +3276,7 @@ export async function fetchCryptoNews(
   const rssResults = await Promise.all(rssPromises);
   const liveMerged = rssResults.flat();
 
-  // Record per-feed health logs for CoinDesk / Cointelegraph / Decrypt
+  // Record per-feed health logs for CoinDesk / Cointelegraph / Decrypt / The Block
   activeFeeds.forEach((feed, i) => {
     const itemsForFeed = rssResults[i] || [];
     if (itemsForFeed.length > 0) {
@@ -3175,6 +3287,12 @@ export async function fetchCryptoNews(
           ? 'src-coindesk'
           : feed.id === 'feed-decrypt'
           ? 'src-decrypt'
+          : feed.id === 'feed-theblock'
+          ? 'src-the-block'
+          : feed.id === 'feed-dlnews'
+          ? 'src-dlnews'
+          : feed.id === 'feed-blockworks'
+          ? 'src-blockworks'
           : null;
       if (mappedId) {
         recordHealthLog({
@@ -3205,18 +3323,18 @@ export async function fetchCryptoNews(
     recordHealthLog({
       sourceId: 'src-cryptocompare',
       sourceName: 'Live RSS Wire Aggregation',
-      endpointUrl: 'https://api.rss2json.com',
+      endpointUrl: '/api/rss',
       status: 'live',
       lastObserved: new Date().toISOString(),
       recordCount: deduped.length,
     });
-    return { data: deduped.slice(0, 80), isLive: true };
+    return { data: deduped.slice(0, 100), isLive: true };
   }
 
   recordHealthLog({
     sourceId: 'src-cryptocompare',
     sourceName: 'Live RSS Wire Aggregation',
-    endpointUrl: 'https://api.rss2json.com',
+    endpointUrl: '/api/rss',
     status: 'fallback',
     lastObserved: 'Cached Fallback',
     errorDetail: 'No live articles returned',
@@ -3371,6 +3489,10 @@ export async function fetchClankerLaunches(): Promise<{
   data: ClankerLaunchItem[];
   isLive: boolean;
 }> {
+  const CACHE_KEY = 'qryntex:cache:clanker_v1';
+  const cached = readApiSessionCache<{ data: ClankerLaunchItem[]; isLive: boolean }>(CACHE_KEY);
+  if (cached && cached.data.length > 0) return cached;
+
   const endpointUrl = 'https://www.clanker.world/api/tokens?page=1&limit=12';
   try {
     const res = await fetchJsonWithTimeout<{
@@ -3419,7 +3541,9 @@ export async function fetchClankerLaunches(): Promise<{
         recordCount: mapped.length,
       });
     }
-    return { data: mapped, isLive: mapped.length > 0 };
+    const payload = { data: mapped, isLive: mapped.length > 0 };
+    if (payload.isLive) writeApiSessionCache(CACHE_KEY, payload);
+    return payload;
   } catch {
     return { data: [], isLive: false };
   }
@@ -3470,6 +3594,10 @@ export async function fetchPumpFunPools(): Promise<{
   data: GeckoPoolLaunchItem[];
   isLive: boolean;
 }> {
+  const CACHE_KEY = 'qryntex:cache:pumpfun_v1';
+  const cached = readApiSessionCache<{ data: GeckoPoolLaunchItem[]; isLive: boolean }>(CACHE_KEY);
+  if (cached && cached.data.length > 0) return cached;
+
   const endpointUrl =
     'https://api.geckoterminal.com/api/v2/networks/solana/dexes/pump-fun/pools?page=1';
   try {
@@ -3489,7 +3617,9 @@ export async function fetchPumpFunPools(): Promise<{
         recordCount: mapped.length,
       });
     }
-    return { data: mapped, isLive: mapped.length > 0 };
+    const payload = { data: mapped, isLive: mapped.length > 0 };
+    if (payload.isLive) writeApiSessionCache(CACHE_KEY, payload);
+    return payload;
   } catch {
     return { data: [], isLive: false };
   }
@@ -3499,6 +3629,10 @@ export async function fetchFourMemePairs(): Promise<{
   data: DexPairSpotlightItem[];
   isLive: boolean;
 }> {
+  const CACHE_KEY = 'qryntex:cache:fourmeme_v1';
+  const cached = readApiSessionCache<{ data: DexPairSpotlightItem[]; isLive: boolean }>(CACHE_KEY);
+  if (cached && cached.data.length > 0) return cached;
+
   const endpointUrl = 'https://api.dexscreener.com/latest/dex/search?q=fourmeme';
   try {
     const res = await fetchJsonWithTimeout<{ pairs?: any[] }>(endpointUrl, {}, 8000);
@@ -3540,7 +3674,9 @@ export async function fetchFourMemePairs(): Promise<{
         recordCount: mapped.length,
       });
     }
-    return { data: mapped, isLive: mapped.length > 0 };
+    const payload = { data: mapped, isLive: mapped.length > 0 };
+    if (payload.isLive) writeApiSessionCache(CACHE_KEY, payload);
+    return payload;
   } catch {
     return { data: [], isLive: false };
   }
@@ -3550,6 +3686,12 @@ export async function fetchCoinbaseLobstarPair(): Promise<{
   data: DexPairSpotlightItem | null;
   isLive: boolean;
 }> {
+  const CACHE_KEY = 'qryntex:cache:lobstar_v1';
+  const cached = readApiSessionCache<{ data: DexPairSpotlightItem | null; isLive: boolean }>(
+    CACHE_KEY
+  );
+  if (cached && cached.data) return cached;
+
   const lobstarMint = 'AVF9F4C4j8b1Kh4BmNHqybDaHgnZpJ7W7yLvL7hUpump';
   const endpointUrl = `https://api.dexscreener.com/latest/dex/tokens/${lobstarMint}`;
   try {
@@ -3583,7 +3725,9 @@ export async function fetchCoinbaseLobstarPair(): Promise<{
       lastObserved: new Date().toISOString(),
       recordCount: 1,
     });
-    return { data: item, isLive: true };
+    const payload = { data: item, isLive: true };
+    writeApiSessionCache(CACHE_KEY, payload);
+    return payload;
   } catch {
     return { data: null, isLive: false };
   }
@@ -3607,9 +3751,21 @@ export async function fetchDexProtocolSuite(): Promise<DexProtocolSuiteData> {
 
   const [uniLlama, jupLlama, cakeLlama, uniPoolsRes, cakePoolsRes, jupTokensRes] =
     await Promise.all([
-      fetchJsonWithTimeout<any>('https://api.llama.fi/summary/dexs/uniswap', {}, 8000).catch(() => null),
-      fetchJsonWithTimeout<any>('https://api.llama.fi/summary/dexs/jupiter', {}, 8000).catch(() => null),
-      fetchJsonWithTimeout<any>('https://api.llama.fi/summary/dexs/pancakeswap', {}, 8000).catch(() => null),
+      fetchJsonWithTimeout<any>(
+        'https://api.llama.fi/summary/dexs/uniswap?excludeTotalDataChart=true&excludeTotalDataChartBreakdown=true',
+        {},
+        8000
+      ).catch(() => null),
+      fetchJsonWithTimeout<any>(
+        'https://api.llama.fi/summary/dexs/jupiter?excludeTotalDataChart=true&excludeTotalDataChartBreakdown=true',
+        {},
+        8000
+      ).catch(() => null),
+      fetchJsonWithTimeout<any>(
+        'https://api.llama.fi/summary/dexs/pancakeswap?excludeTotalDataChart=true&excludeTotalDataChartBreakdown=true',
+        {},
+        8000
+      ).catch(() => null),
       fetchJsonWithTimeout<any>(
         'https://api.geckoterminal.com/api/v2/networks/eth/dexes/uniswap_v3/pools?page=1',
         {},
@@ -3746,6 +3902,10 @@ export async function fetchDexProtocolSuite(): Promise<DexProtocolSuiteData> {
 }
 
 export async function fetchRpcInfraStatus(): Promise<InfraStatusReport[]> {
+  const CACHE_KEY = 'qryntex:cache:rpc_infra_v1';
+  const cached = readApiSessionCache<InfraStatusReport[]>(CACHE_KEY, 4 * 60 * 1000);
+  if (cached && cached.length > 0) return cached;
+
   const [alchemyRes, heliusRes] = await Promise.all([
     fetchJsonWithTimeout<any>('https://status.alchemy.com/api/v2/summary.json', {}, 7000).catch(
       () => null
@@ -3809,6 +3969,7 @@ export async function fetchRpcInfraStatus(): Promise<InfraStatusReport[]> {
     });
   }
 
+  if (reports.length > 0) writeApiSessionCache(CACHE_KEY, reports);
   return reports;
 }
 

@@ -224,9 +224,9 @@ export const DEFAULT_ARTICLE_SOURCE_REGISTRY: ArticleSourceConfig[] = [
     feedType: 'rss',
     feedUrl: 'https://messari.io/rss',
     siteUrl: 'https://messari.io/research',
-    enabled: true,
+    enabled: false,
     defaultCategory: 'Research Articles',
-    notes: 'Institutional protocol research and sector reports.',
+    notes: 'Paused from live RSS sync: verified messari.io/rss currently mirrors identical Blockworks RSS payload (deduplicated).',
   },
   {
     id: 'src-glassnode',
