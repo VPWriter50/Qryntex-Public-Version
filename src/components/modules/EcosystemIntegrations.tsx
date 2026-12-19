@@ -49,6 +49,11 @@ type MorphoVault = {
   asset_address?: string;
   curator?: string;
 };
+type PendleMarket = { name?: string; protocol?: string; address?: string; expiry?: string; details?: { totalTvl?: number; tradingVolume?: number; impliedApy?: number } };
+type RaydiumPool = { id?: string; mintA?: { symbol?: string }; mintB?: { symbol?: string }; tvl?: number; day?: { volume?: number; apr?: number } };
+type JupiterToken = { id?: string; name?: string; symbol?: string; usdPrice?: number; mcap?: number; liquidity?: number; holderCount?: number; isVerified?: boolean; organicScore?: number };
+type HyperliquidMeta = { universe?: Array<{ name: string; maxLeverage?: number }> };
+type HyperliquidContext = { markPx?: string; funding?: string; openInterest?: string; dayNtlVlm?: string; prevDayPx?: string };
 type IntegrationState = {
   aave: AaveMarket[];
   aaveV4Chains: Array<{ name: string; chainId: number }>;
@@ -60,6 +65,10 @@ type IntegrationState = {
   lidoObservedAt: string | null;
   usdcSupply: number | null;
   usdcChains: number | null;
+  pendleMarkets: PendleMarket[];
+  raydiumPools: RaydiumPool[];
+  jupiterToken: JupiterToken | null;
+  hyperliquidMarkets: Array<{ name: string; markPx?: string; funding?: string; openInterest?: string; dayNtlVlm?: string; maxLeverage?: number }>;
 };
 
 const EMPTY: IntegrationState = {
@@ -73,6 +82,10 @@ const EMPTY: IntegrationState = {
   lidoObservedAt: null,
   usdcSupply: null,
   usdcChains: null,
+  pendleMarkets: [],
+  raydiumPools: [],
+  jupiterToken: null,
+  hyperliquidMarkets: [],
 };
 
 async function getJson<T>(url: string): Promise<T> {
@@ -81,6 +94,12 @@ async function getJson<T>(url: string): Promise<T> {
     signal: AbortSignal.timeout(12000),
   });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return (await response.json()) as T;
+}
+
+async function postJson<T>(url: string, body: unknown): Promise<T> {
+  const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(15000) });
+  if (!response.ok) throw new Error('HTTP ' + response.status);
   return (await response.json()) as T;
 }
 
