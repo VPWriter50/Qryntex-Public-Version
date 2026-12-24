@@ -100,7 +100,7 @@ export const CHAIN_CONFIGS: Record<ChainKey, ChainConfig> = {
     evmChainId: 137,
     lifiChainId: 137,
     nativeSymbol: 'POL',
-    rpcUrl: 'https://polygon-rpc.com',
+    rpcUrl: 'https://polygon-bor-rpc.publicnode.com',
     dexScreenerId: 'polygon',
     llamaName: 'Polygon',
     blockscoutApiBase: 'https://polygon.blockscout.com/api/v2',

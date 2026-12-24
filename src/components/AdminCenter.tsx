@@ -1774,7 +1774,7 @@ export const AdminCenter: React.FC<AdminCenterProps> = ({
                 <span>Owner Wallet Cryptographic Admin Gate</span>
               </div>
               <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                Admin access is strictly locked to the owner wallet ({shortenAddress(ADMIN_OWNER_WALLET)}) and requires signing a gasless <code className="text-slate-900 dark:text-slate-200">personal_sign</code> session challenge in your browser wallet. Demo wallets and passcodes are disabled.
+                Connecting the owner wallet ({shortenAddress(ADMIN_OWNER_WALLET)}) and signing a gasless <code className="text-slate-900 dark:text-slate-200">personal_sign</code> challenge unlocks <strong>local browser config editing only</strong> (no server/Firestore privileges without cryptographic server verification). Authoritative Points &amp; backend moderation require the Google Firebase Admin ACL below.
               </p>
 
               {authError && (
@@ -1870,8 +1870,8 @@ export const AdminCenter: React.FC<AdminCenterProps> = ({
                 <div className="font-mono text-[#0052FF] dark:text-[#38BDF8] truncate">
                   Treasury: {shortenAddress(config.monetization.feeRecipientWallet)}
                 </div>
-                <div>
-                  Pro Key: <code className="text-amber-600 dark:text-[#F59E0B]">{config.monetization.proActivationKey}</code>
+                <div className="text-slate-500 dark:text-slate-400">
+                  Pilot Mode · Billing Disabled
                 </div>
               </div>
             </aside>
@@ -3726,8 +3726,8 @@ export const AdminCenter: React.FC<AdminCenterProps> = ({
                         <input type="url" value={config.monetization.proFiatPaymentUrl} onChange={(e) => onUpdateConfig({ ...config, monetization: { ...config.monetization, proFiatPaymentUrl: e.target.value } })} className={`w-full ${INPUT_CLS}`} />
                       </div>
                       <div>
-                        <label className="block text-slate-500 dark:text-slate-400 mb-1">Pro Activation Key</label>
-                        <input type="text" value={config.monetization.proActivationKey} onChange={(e) => onUpdateConfig({ ...config, monetization: { ...config.monetization, proActivationKey: e.target.value } })} className={`w-full font-mono ${INPUT_CLS}`} />
+                        <label className="block text-slate-500 dark:text-slate-400 mb-1">Pro Access Mode (Server-Side Planned)</label>
+                        <input type="text" value={config.monetization.proActivationKey} onChange={(e) => onUpdateConfig({ ...config, monetization: { ...config.monetization, proActivationKey: e.target.value } })} placeholder="Disabled in $0 pilot (no hardcoded key)" className={`w-full font-mono ${INPUT_CLS}`} />
                       </div>
                       <div>
                         <label className="block text-slate-500 dark:text-slate-400 mb-1">Pro Monthly Price Label</label>

@@ -4,9 +4,11 @@ import {
   CheckCircle2,
   FlaskConical,
   Gauge,
+  RefreshCw,
+  Scale,
   Trash2,
 } from 'lucide-react';
-import type { ChainTvlItem, DefiProtocol, GlobalMarketStats } from '../../types';
+import type { ChainTvlItem, CoinMarketItem, DefiProtocol, GlobalMarketStats } from '../../types';
 import type { IntelligenceGraphSnapshot } from '../../services/intelligenceGraph';
 import {
   clearIntelligenceMemory,
@@ -19,6 +21,11 @@ import {
   computeQualityEvaluation,
   recordScenarioForecast,
 } from '../../services/scenarioLab';
+import {
+  buildQuboAssets,
+  computeQuantumKernelMatrix,
+  solveQuboPortfolioSqa,
+} from '../../services/quantumEngine';
 import type { SignalEngineSnapshot } from '../../services/signalEngine';
 import { formatUsd } from '../../utils/format';
 
@@ -28,6 +35,7 @@ interface IntelligenceScenarioLabProps {
   signals: SignalEngineSnapshot;
   globalStats: GlobalMarketStats | null;
   chainTvls: ChainTvlItem[];
+  coins: CoinMarketItem[];
   protocols: DefiProtocol[];
   onMemoryUpdated: () => void;
 }
@@ -38,6 +46,7 @@ export const IntelligenceScenarioLab: React.FC<IntelligenceScenarioLabProps> = (
   signals,
   globalStats,
   chainTvls,
+  coins,
   protocols,
   onMemoryUpdated,
 }) => {
@@ -45,6 +54,11 @@ export const IntelligenceScenarioLab: React.FC<IntelligenceScenarioLabProps> = (
   const [targetId, setTargetId] = useState<string>('');
   const [horizonDays, setHorizonDays] = useState<7 | 30 | 90>(30);
   const [outcomeInputs, setOutcomeInputs] = useState<Record<string, string>>({});
+
+  // Multi-Factor Risk Basket controls (powered internally by our private optimization engine)
+  const [basketSizeK, setBasketSizeK] = useState<number>(3);
+  const [riskLambda, setRiskLambda] = useState<number>(1.2);
+  const [optSeed, setOptSeed] = useState<number>(20261224);
 
   const mem = loadIntelligenceMemory();
 
@@ -67,6 +81,25 @@ export const IntelligenceScenarioLab: React.FC<IntelligenceScenarioLabProps> = (
     [canonicalSourceTotal, graph, mem.updatedAt]
   );
 
+  const candidates = useMemo(() => buildQuboAssets(coins, protocols, 8), [coins, protocols]);
+
+  const basketResult = useMemo(() => {
+    if (candidates.length < 2) return null;
+    return solveQuboPortfolioSqa({
+      assets: candidates,
+      cardinalityK: Math.min(basketSizeK, candidates.length),
+      riskAversionLambda: riskLambda,
+      trotterReplicas: 10,
+      sweeps: 90,
+      seed: optSeed,
+    });
+  }, [candidates, basketSizeK, riskLambda, optSeed]);
+
+  const similarityMatrix = useMemo(
+    () => (basketResult ? computeQuantumKernelMatrix(basketResult.assets) : null),
+    [basketResult]
+  );
+
   const handleSaveForecast = () => {
     recordScenarioForecast(scenario);
     onMemoryUpdated();
@@ -84,6 +117,16 @@ export const IntelligenceScenarioLab: React.FC<IntelligenceScenarioLabProps> = (
     clearIntelligenceMemory();
     onMemoryUpdated();
   };
+
+  // Convergence SVG path for multi-factor optimizer
+  const trace = basketResult?.annealingTrace ?? [];
+  const allEnergies = trace.flatMap((t) => [t.bestEnergy, t.meanEnergy]);
+  if (basketResult) allEnergies.push(basketResult.exactGroundEnergy);
+  const eMin = allEnergies.length > 0 ? Math.min(...allEnergies) : 0;
+  const eMax = allEnergies.length > 0 ? Math.max(...allEnergies) : 1;
+  const eRange = Math.max(1e-4, eMax - eMin);
+  const toX = (idx: number) => (trace.length > 1 ? 20 + (idx / (trace.length - 1)) * 280 : 160);
+  const toY = (val: number) => 92 - ((val - eMin) / eRange) * 76;
 
   return (
     <div className="space-y-5">
@@ -207,6 +250,210 @@ export const IntelligenceScenarioLab: React.FC<IntelligenceScenarioLabProps> = (
           </p>
         </div>
       </section>
+
+      {/* Multi-Factor Diversified Risk Basket & Similarity Matrix (clean institutional layer) */}
+      {basketResult && similarityMatrix && (
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+          <section className="xl:col-span-7 rounded-2xl border border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#0F1623] p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#0052FF] dark:text-[#38BDF8]">
+                  <Scale className="w-4 h-4" />
+                  <span>Multi-Factor Risk Basket Optimizer</span>
+                </div>
+                <h3 className="mt-0.5 text-base font-bold text-slate-900 dark:text-white">
+                  Correlation-Adjusted Asset Selection ({basketResult.assets.length} Live Proxies)
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setOptSeed((s) => s + 137)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 dark:border-[#1E293B] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#172133]"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>Re-Optimize</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+              <label className="space-y-1">
+                <div className="flex justify-between font-medium text-slate-700 dark:text-slate-300">
+                  <span>Target Basket Size</span>
+                  <span className="font-mono font-bold">k = {Math.min(basketSizeK, basketResult.assets.length)}</span>
+                </div>
+                <input
+                  type="range"
+                  min={2}
+                  max={Math.max(2, Math.min(6, basketResult.assets.length))}
+                  step={1}
+                  value={Math.min(basketSizeK, basketResult.assets.length)}
+                  onChange={(e) => setBasketSizeK(Number(e.target.value))}
+                  className="w-full accent-[#0052FF]"
+                />
+              </label>
+              <label className="space-y-1">
+                <div className="flex justify-between font-medium text-slate-700 dark:text-slate-300">
+                  <span>Risk Aversion Penalty</span>
+                  <span className="font-mono font-bold">λ = {riskLambda.toFixed(1)}</span>
+                </div>
+                <input
+                  type="range"
+                  min={0.4}
+                  max={3.5}
+                  step={0.2}
+                  value={riskLambda}
+                  onChange={(e) => setRiskLambda(Number(e.target.value))}
+                  className="w-full accent-[#0052FF]"
+                />
+              </label>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+              <div className="rounded-xl border border-[#0052FF]/35 bg-[#0052FF]/5 dark:bg-[#38BDF8]/10 p-3">
+                <div className="text-[10px] font-bold uppercase text-[#0052FF] dark:text-[#38BDF8]">
+                  Optimized Basket
+                </div>
+                <div className="mt-1 text-lg font-bold text-slate-900 dark:text-white tabular-nums">
+                  {basketResult.sqaEnergy.toFixed(4)}
+                </div>
+                <div className="text-[11px] font-medium text-slate-700 dark:text-slate-300">
+                  {basketResult.selectedIndicesSqa.map((i) => basketResult.assets[i]?.symbol).join(', ')}
+                </div>
+              </div>
+              <div className="rounded-xl border border-emerald-500/30 bg-emerald-50/50 dark:bg-emerald-950/20 p-3">
+                <div className="text-[10px] font-bold uppercase text-emerald-700 dark:text-emerald-300">
+                  Exact Optimal Benchmark
+                </div>
+                <div className="mt-1 text-lg font-bold text-slate-900 dark:text-white tabular-nums">
+                  {basketResult.exactGroundEnergy.toFixed(4)}
+                </div>
+                <div className="text-[11px] text-slate-600 dark:text-slate-300">
+                  {basketResult.selectedIndicesExact.map((i) => basketResult.assets[i]?.symbol).join(', ')}
+                </div>
+              </div>
+              <div className="rounded-xl border border-slate-200 dark:border-[#1E293B] bg-slate-50/70 dark:bg-[#0B1220] p-3">
+                <div className="text-[10px] font-bold uppercase text-slate-500">
+                  Naive Baseline
+                </div>
+                <div className="mt-1 text-lg font-bold text-slate-900 dark:text-white tabular-nums">
+                  {basketResult.greedyEnergy.toFixed(4)}
+                </div>
+                <div className="text-[11px] text-slate-500">
+                  {basketResult.improvementVsGreedy >= 0
+                    ? `Improved by ${basketResult.improvementVsGreedy.toFixed(4)}`
+                    : `Diff ${basketResult.improvementVsGreedy.toFixed(4)}`}
+                </div>
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-slate-200/80 dark:border-[#1E293B] bg-slate-50/60 dark:bg-[#0B1220] p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-500 mb-1">
+                <span>Objective Score Convergence (Lower = Better Risk/Return Trade-off)</span>
+                <span className="font-mono">Gap: {Math.max(0, basketResult.optimalityGap).toFixed(4)}</span>
+              </div>
+              <svg
+                viewBox="0 0 320 108"
+                className="w-full h-24"
+                role="img"
+                aria-label="Risk basket optimization convergence curve"
+              >
+                <line
+                  x1="20"
+                  x2="300"
+                  y1={toY(basketResult.exactGroundEnergy)}
+                  y2={toY(basketResult.exactGroundEnergy)}
+                  stroke="#10B981"
+                  strokeDasharray="4 3"
+                  strokeWidth="1.2"
+                />
+                <polyline
+                  fill="none"
+                  stroke="#94A3B8"
+                  strokeWidth="1.2"
+                  points={trace.map((t, i) => `${toX(i).toFixed(1)},${toY(t.meanEnergy).toFixed(1)}`).join(' ')}
+                />
+                <polyline
+                  fill="none"
+                  stroke="#0052FF"
+                  strokeWidth="2.2"
+                  points={trace.map((t, i) => `${toX(i).toFixed(1)},${toY(t.bestEnergy).toFixed(1)}`).join(' ')}
+                />
+              </svg>
+            </div>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              Uses trailing 24h/7d live market proxies to illustrate diversification trade-offs. Research tool only — not financial advice.
+            </p>
+          </section>
+
+          <section className="xl:col-span-5 rounded-2xl border border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#0F1623] p-5 space-y-3">
+            <div>
+              <div className="text-xs font-bold uppercase tracking-wider text-[#0052FF] dark:text-[#38BDF8]">
+                Pairwise Dispersion Structure
+              </div>
+              <h3 className="mt-0.5 text-base font-bold text-slate-900 dark:text-white">
+                Asset Similarity &amp; Outlier Matrix
+              </h3>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                Scores similarity across trailing momentum and volatility (1.00 = identical regime profile). Lowest row average flags the structural outlier.
+              </p>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-[11px] text-center border-collapse">
+                <thead>
+                  <tr className="text-slate-500 border-b border-slate-200 dark:border-[#1E293B]">
+                    <th className="py-2 pr-2 text-left">Asset</th>
+                    {similarityMatrix.symbols.map((sym) => (
+                      <th key={sym} className="py-2 px-1 font-mono">
+                        {sym}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {similarityMatrix.symbols.map((rowSym, i) => (
+                    <tr key={rowSym} className="border-b border-slate-100 dark:border-[#1E293B]/60">
+                      <td className="py-1.5 pr-2 text-left font-bold text-slate-900 dark:text-white font-mono">
+                        {rowSym}
+                      </td>
+                      {similarityMatrix.matrix[i].map((val, j) => (
+                        <td
+                          key={`${i}-${j}`}
+                          className={`py-1.5 px-1 font-mono tabular-nums ${
+                            i === j
+                              ? 'text-slate-400'
+                              : val >= 0.9
+                              ? 'bg-[#0052FF]/15 text-[#0052FF] dark:text-[#38BDF8] font-semibold'
+                              : val <= 0.75
+                              ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 font-semibold'
+                              : 'text-slate-700 dark:text-slate-300'
+                          }`}
+                        >
+                          {val.toFixed(2)}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="space-y-1 text-xs text-slate-600 dark:text-slate-300 pt-1">
+              {similarityMatrix.mostAnomalousSymbol && (
+                <p>
+                  <strong className="text-slate-900 dark:text-white">Structural Outlier:</strong>{' '}
+                  {similarityMatrix.mostAnomalousSymbol} exhibits the lowest mean similarity against top peers.
+                </p>
+              )}
+              {similarityMatrix.mostCorrelatedPair && (
+                <p>
+                  <strong className="text-slate-900 dark:text-white">Closest Pair:</strong>{' '}
+                  {similarityMatrix.mostCorrelatedPair.a} ↔ {similarityMatrix.mostCorrelatedPair.b} (
+                  {(similarityMatrix.mostCorrelatedPair.fidelity * 100).toFixed(1)}% similarity).
+                </p>
+              )}
+            </div>
+          </section>
+        </div>
+      )}
 
       {/* Forecast vs Outcome Calibration Ledger */}
       <section className="rounded-2xl border border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#0F1623] p-5 space-y-3">

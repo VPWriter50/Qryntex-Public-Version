@@ -279,16 +279,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 className="w-full py-2.5 rounded-lg bg-[#0052FF] hover:bg-blue-600 text-xs font-semibold text-white transition-colors min-h-[40px] disabled:opacity-60"
               >
                 {busy
-                  ? 'Securing local profile...'
+                  ? 'Saving local profile...'
                   : mode === 'signup'
-                  ? 'Create Local Account'
-                  : 'Sign In to Workspace'}
+                  ? 'Create Local Workspace Profile'
+                  : 'Open Local Workspace Profile'}
               </button>
 
               <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-                <ShieldCheck className="w-3.5 h-3.5 text-[#10B981] shrink-0" />
+                <ShieldCheck className="w-3.5 h-3.5 text-amber-500 shrink-0" />
                 <span>
-                  100% client-side SHA-256 salted credential hash stored locally ($0 server cost).
+                  Browser-local workspace convenience only — not cross-device authentication. Use Google Sign-In in Community Points for verified account access.
                 </span>
               </div>
             </form>

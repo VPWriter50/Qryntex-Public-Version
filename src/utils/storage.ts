@@ -88,10 +88,22 @@ export function loadUserAccounts(): UserAccount[] {
   }
 }
 
+function stripPasswordHash(user: UserAccount): UserAccount {
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    passwordHash: '',
+    createdAt: user.createdAt,
+  };
+}
+
 export function loadActiveUserAccount(): UserAccount | null {
   try {
     const raw = window.localStorage.getItem(ACTIVE_ACCOUNT_KEY);
-    return raw ? (JSON.parse(raw) as UserAccount) : null;
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as UserAccount;
+    return parsed?.id ? stripPasswordHash(parsed) : null;
   } catch {
     return null;
   }
@@ -127,13 +139,14 @@ export async function registerUserAccount(params: {
     passwordHash,
     createdAt: new Date().toISOString(),
   };
+  const publicUser = stripPasswordHash(user);
   try {
     window.localStorage.setItem(ACCOUNTS_STORAGE_KEY, JSON.stringify([user, ...accounts]));
-    window.localStorage.setItem(ACTIVE_ACCOUNT_KEY, JSON.stringify(user));
+    window.localStorage.setItem(ACTIVE_ACCOUNT_KEY, JSON.stringify(publicUser));
   } catch {
     return { ok: false, error: 'Browser storage quota prevented saving your account.' };
   }
-  return { ok: true, user };
+  return { ok: true, user: publicUser };
 }
 
 export async function loginUserAccount(params: {
@@ -150,12 +163,13 @@ export async function loginUserAccount(params: {
   if (matched.passwordHash !== passwordHash) {
     return { ok: false, error: 'Incorrect password.' };
   }
+  const publicUser = stripPasswordHash(matched);
   try {
-    window.localStorage.setItem(ACTIVE_ACCOUNT_KEY, JSON.stringify(matched));
+    window.localStorage.setItem(ACTIVE_ACCOUNT_KEY, JSON.stringify(publicUser));
   } catch {
     // ignore
   }
-  return { ok: true, user: matched };
+  return { ok: true, user: publicUser };
 }
 
 export function loadUserResearchNotes(scopeKey?: string | null): Record<string, string> {

@@ -654,7 +654,7 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
                 </span>
                 <span className="hidden sm:inline text-slate-300 dark:text-slate-600" aria-hidden="true">·</span>
                 <span className="text-xs text-slate-600 dark:text-slate-400">
-                  9-Agent Discovery, Temporal Knowledge Graph, Scenario Lab &amp; Daily Briefings
+                  10-Agent Discovery, Risk Optimization, Temporal Knowledge Graph, Scenario Lab &amp; Daily Briefings
                 </span>
               </div>
             </div>

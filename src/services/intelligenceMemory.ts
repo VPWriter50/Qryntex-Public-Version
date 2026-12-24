@@ -114,6 +114,21 @@ export interface QualityCorrection {
   actor: string;
 }
 
+export interface AgentRunHistoryEntry {
+  runId: string;
+  mission: string;
+  completedAt: string;
+  consensusScore: number;
+  discoveriesScanned: number;
+  discoveriesAdded: number;
+  conflictsCount: number;
+  investigationsCount: number;
+  optimizedBasket: string[];
+  outlierSymbol: string | null;
+  resilienceAvgScore: number;
+  critiqueCount: number;
+}
+
 export interface IntelligenceMemoryStore {
   version: 1;
   updatedAt: string;
@@ -124,6 +139,7 @@ export interface IntelligenceMemoryStore {
   signalHistory: SignalHistoryEntry[];
   forecasts: ScenarioForecast[];
   corrections: QualityCorrection[];
+  agentRunHistory: AgentRunHistoryEntry[];
 }
 
 function emptyMemory(): IntelligenceMemoryStore {
@@ -137,6 +153,7 @@ function emptyMemory(): IntelligenceMemoryStore {
     signalHistory: [],
     forecasts: [],
     corrections: [],
+    agentRunHistory: [],
   };
 }
 
@@ -165,6 +182,7 @@ export function loadIntelligenceMemory(): IntelligenceMemoryStore {
       signalHistory: Array.isArray(parsed.signalHistory) ? parsed.signalHistory.slice(0, 60) : [],
       forecasts: Array.isArray(parsed.forecasts) ? parsed.forecasts.slice(0, 40) : [],
       corrections: Array.isArray(parsed.corrections) ? parsed.corrections.slice(0, 120) : [],
+      agentRunHistory: Array.isArray(parsed.agentRunHistory) ? parsed.agentRunHistory.slice(0, 15) : [],
     };
     return cachedMemory;
   } catch {
@@ -183,6 +201,7 @@ export function persistIntelligenceMemory(next: IntelligenceMemoryStore): void {
     signalHistory: next.signalHistory.slice(0, 60),
     forecasts: next.forecasts.slice(0, 40),
     corrections: next.corrections.slice(0, 120),
+    agentRunHistory: (next.agentRunHistory || []).slice(0, 15),
   };
   cachedMemory = capped;
   if (typeof window === 'undefined' || !window.localStorage) return;
@@ -410,6 +429,18 @@ export function recordQualityCorrection(
   return item;
 }
 
+export function recordAgentRunHistory(entry: AgentRunHistoryEntry): void {
+  const mem = loadIntelligenceMemory();
+  persistIntelligenceMemory({
+    ...mem,
+    agentRunHistory: [entry, ...(mem.agentRunHistory || []).filter((r) => r.runId !== entry.runId)].slice(0, 15),
+  });
+}
+
+export function getAgentRunHistory(limit = 10): AgentRunHistoryEntry[] {
+  return (loadIntelligenceMemory().agentRunHistory || []).slice(0, limit);
+}
+
 export function getMemoryStats() {
   const mem = loadIntelligenceMemory();
   return {
@@ -421,6 +452,7 @@ export function getMemoryStats() {
     forecastsCount: mem.forecasts.length,
     evaluatedForecastsCount: mem.forecasts.filter((f) => f.status === 'evaluated').length,
     correctionsCount: mem.corrections.length,
+    agentRunsCount: (mem.agentRunHistory || []).length,
     updatedAt: mem.updatedAt,
   };
 }

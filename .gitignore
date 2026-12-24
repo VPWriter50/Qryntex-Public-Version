@@ -6,3 +6,11 @@ coverage/
 *.log
 .env*
 !.env.example
+*.pem
+*.key
+*serviceAccount*.json
+*credentials*.json
+firebase-debug.log*
+firestore-debug.log*
+*.tar.gz
+.aistudio/

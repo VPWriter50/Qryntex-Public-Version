@@ -1215,9 +1215,8 @@ export const DEFAULT_MASTER_CONFIG: MasterConfig = {
     proAnnualPriceLabel: masterConfigJson.monetization?.proAnnualPriceLabel || '',
     proPricingNote:
       masterConfigJson.monetization?.proPricingNote ||
-      'Custom / Set in Admin — Unlock via Pro Activation Key or Ecosystem Membership',
-    proActivationKey:
-      masterConfigJson.monetization?.proActivationKey || 'QRYNTEX-PRO-2026',
+      'Core intelligence is free ($0) during the experimental pilot. Paid plans and server-side verification are not yet enabled.',
+    proActivationKey: masterConfigJson.monetization?.proActivationKey || '',
     cexAffiliateUrl:
       masterConfigJson.monetization?.cexAffiliateUrl || 'https://www.coinbase.com',
     hardwareWalletUrl:

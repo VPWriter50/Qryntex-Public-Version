@@ -314,6 +314,8 @@ export const IntelligenceOS: React.FC<IntelligenceOSProps> = ({
       globalStats,
       fearGreed,
       vcRaises,
+      coins,
+      protocols,
     });
     const assistantMsg: AssistantMessage = {
       id: `a-${Date.now() + 1}`,
@@ -406,7 +408,7 @@ export const IntelligenceOS: React.FC<IntelligenceOSProps> = ({
               Connected Discovery, Temporal Graph &amp; Research Workspace
             </h1>
             <p className="mt-1 text-sm text-slate-600 dark:text-slate-400 max-w-3xl">
-              Uniting {config.sources.length} canonical sources across a 9-agent bounded blackboard, temporal entity graph, continuous local memory ({memStats.discoveriesCount} discoveries · {memStats.revisionsCount} revisions), transparent scenario lab, and optional server-side Gemini synthesis.
+              Uniting {config.sources.length} canonical sources across a 10-agent bounded blackboard, temporal entity graph, continuous local memory ({memStats.discoveriesCount} discoveries · {memStats.revisionsCount} revisions · {memStats.agentRunsCount} saved runs), multi-factor risk optimizer, scenario calibration, and server-side Gemini synthesis.
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0 flex-wrap">
@@ -801,10 +803,23 @@ export const IntelligenceOS: React.FC<IntelligenceOSProps> = ({
                           <p className="text-slate-900 dark:text-slate-100 leading-relaxed">
                             {geminiByMsg[msg.id].synthesis!.directAnswer}
                           </p>
+                          {geminiByMsg[msg.id].synthesis!.keyEvidencePoints?.length > 0 && (
+                            <ul className="list-disc pl-4 space-y-0.5 text-slate-700 dark:text-slate-200">
+                              {geminiByMsg[msg.id].synthesis!.keyEvidencePoints.map((pt, i) => (
+                                <li key={i}>{pt}</li>
+                              ))}
+                            </ul>
+                          )}
                           <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
                             <strong>Interpretation:</strong>{' '}
                             {geminiByMsg[msg.id].synthesis!.analyticalInterpretation}
                           </p>
+                          {geminiByMsg[msg.id].synthesis!.missingOrConflictingData?.length > 0 && (
+                            <div className="text-[11px] text-amber-800 dark:text-amber-200">
+                              <strong>Gaps / Conflicts:</strong>{' '}
+                              {geminiByMsg[msg.id].synthesis!.missingOrConflictingData.join(' · ')}
+                            </div>
+                          )}
                         </div>
                       )}
 
@@ -967,7 +982,7 @@ export const IntelligenceOS: React.FC<IntelligenceOSProps> = ({
         </div>
       )}
 
-      {/* TAB: DISCOVERY & 9-AGENT COORDINATOR */}
+      {/* TAB: DISCOVERY & 10-AGENT COORDINATOR */}
       {activeTab === 'discovery' && (
         <IntelligenceDiscoveryPanel
           input={{
@@ -983,10 +998,11 @@ export const IntelligenceOS: React.FC<IntelligenceOSProps> = ({
           }}
           onMemoryUpdated={() => setMemoryTick((t) => t + 1)}
           onJumpToEntity={jumpToGraphNode}
+          onOpenScenarios={() => setActiveTab('scenarios')}
         />
       )}
 
-      {/* TAB: SCENARIO LAB & QUALITY SELF-EVALUATION */}
+      {/* TAB: SCENARIO LAB, MULTI-FACTOR OPTIMIZER & QUALITY SELF-EVALUATION */}
       {activeTab === 'scenarios' && (
         <IntelligenceScenarioLab
           canonicalSourceTotal={config.sources.length}
@@ -994,6 +1010,7 @@ export const IntelligenceOS: React.FC<IntelligenceOSProps> = ({
           signals={signals}
           globalStats={globalStats}
           chainTvls={chainTvls}
+          coins={coins}
           protocols={protocols}
           onMemoryUpdated={() => setMemoryTick((t) => t + 1)}
         />

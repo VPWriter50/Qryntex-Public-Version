@@ -26,6 +26,13 @@ import {
   getHealthLogs,
   SOURCE_AUDIT_METADATA,
 } from '../services/healthRegistry';
+import {
+  getProviderRegistrySummary,
+  listRegisteredProviders,
+  resetProviderOverrides,
+  setProviderEnabled,
+  type ProviderAccessTier,
+} from '../services/providerRegistry';
 import type {
   AnomalyEvent,
   DataHealthLog,
@@ -85,12 +92,14 @@ export const CompanySourcesPage: React.FC<CompanySourcesPageProps> = ({
   >('all');
   const [sourceQuery, setSourceQuery] = useState('');
   const [anomalyBrief, setAnomalyBrief] = useState<AiResearchBrief | null>(null);
+  const [registryVersion, setRegistryVersion] = useState(0);
 
   const refreshAllTelemetry = () => {
     setHealthLogs(getHealthLogs());
     setCanonicalMap(getCanonicalHealthMap());
     setAnomalies(getAnomalyEvents());
     setFailureQueue(getFailureQueue());
+    setRegistryVersion((v) => v + 1);
   };
 
   useEffect(() => {
@@ -584,64 +593,142 @@ export const CompanySourcesPage: React.FC<CompanySourcesPageProps> = ({
       </section>
 
       <section id="sources-section" className="space-y-4 scroll-mt-24">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div>
-            <div className="flex items-center gap-2">
-              <Database className="w-4 h-4 text-[#0052FF]" />
-              <h3 className="text-lg font-semibold text-slate-900 dark:text-white tracking-tight">
-                Sources &amp; Open Public Infrastructure Attribution
-              </h3>
-            </div>
-            <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed mt-1">
-              Intelligence datasets attributed neutrally to Binance, Coinbase Exchange, Kraken, OKX, Crypto.com, Bybit, Base, Ethereum, Solana PublicNode, Mempool.space, DefiLlama, CoinGecko, CoinPaprika, LI.FI, GoPlus Security, DexScreener, Blockscout, RootData, CryptoRank, Snapshot, Cointelegraph, CoinDesk &amp; Watcher.Guru.
-            </p>
-          </div>
-          <span className="text-xs text-slate-500 dark:text-slate-400 font-mono shrink-0">
-            {sources.length} Keyless Public Data Providers
-          </span>
-        </div>
+        {(() => {
+          void registryVersion;
+          const summary = getProviderRegistrySummary(sources);
+          const policies = listRegisteredProviders(sources);
+          const tierLabels: Record<ProviderAccessTier, string> = {
+            live_api: 'Keyless Live API',
+            rss_proxy: 'RSS via /api/rss',
+            reference_only: 'Reference Link Only',
+            requires_key_omitted: 'Requires Key (Omitted)',
+            static_curated: 'Curated / Static',
+          };
+          const tierClasses: Record<ProviderAccessTier, string> = {
+            live_api: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-300 dark:border-emerald-500/30',
+            rss_proxy: 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-500/10 dark:text-sky-300 dark:border-sky-500/30',
+            reference_only: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-700/30 dark:text-slate-300 dark:border-slate-600/40',
+            requires_key_omitted: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:border-amber-500/30',
+            static_curated: 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-500/10 dark:text-indigo-300 dark:border-indigo-500/30',
+          };
+          const handleToggleProvider = (id: string, next: boolean) => {
+            setProviderEnabled(id, next);
+            setRegistryVersion((v) => v + 1);
+          };
+          const handleResetProviders = () => {
+            resetProviderOverrides();
+            setRegistryVersion((v) => v + 1);
+          };
 
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {sources.map((src, idx) => {
-            const safeUrl = sanitizeExternalUrl(src.url);
-            return (
-              <article
-                key={`${src.id}-${idx}`}
-                className="p-4 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] flex flex-col justify-between gap-3 shadow-sm dark:shadow-none"
-              >
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="font-semibold text-[#0052FF] dark:text-[#38BDF8]">
-                      {src.category}
-                    </span>
-                    <span className="font-mono text-slate-500">{src.domain}</span>
+          return (
+            <>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <Database className="w-4 h-4 text-[#0052FF]" />
+                    <h3 className="text-lg font-semibold text-slate-900 dark:text-white tracking-tight">
+                      Central Provider Registry &amp; Attribution
+                    </h3>
                   </div>
-                  <h4 className="text-sm font-semibold text-slate-900 dark:text-white">
-                    {src.name}
-                  </h4>
-                  <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed leading-relaxed">
-                    {src.description}
+                  <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed mt-1">
+                    {summary.canonicalSources} canonical sources + {summary.protocolAdapters} direct DeFi protocol adapters ({summary.totalRegistered} total registered). Access tiers distinguish live keyless APIs from RSS feeds, reference-only links, and key-gated providers omitted under the $0 policy.
                   </p>
                 </div>
-                <div className="pt-2.5 border-t border-slate-200 dark:border-[#1E293B] flex items-center justify-between text-xs">
-                  <span className="font-mono text-xs text-slate-500 truncate max-w-[190px]">
-                    {src.endpointUrl}
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="text-xs text-slate-500 dark:text-slate-400 font-mono">
+                    {summary.enabledCount}/{summary.totalRegistered} Enabled
                   </span>
-                  <a
-                    href={safeUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={(e) => openExternalUrl(e, safeUrl)}
-                    className="inline-flex items-center gap-1 text-[#0052FF] dark:text-[#38BDF8] hover:underline font-medium shrink-0"
+                  <button
+                    type="button"
+                    onClick={handleResetProviders}
+                    className="px-2.5 py-1 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-medium text-slate-700 dark:text-slate-300"
                   >
-                    <span>Visit</span>
-                    <ExternalLink className="w-3 h-3" />
-                  </a>
+                    Reset Overrides
+                  </button>
                 </div>
-              </article>
-            );
-          })}
-        </div>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+                {(Object.keys(tierLabels) as ProviderAccessTier[]).map((tier) => (
+                  <div
+                    key={tier}
+                    className="p-3 rounded-lg bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B]"
+                  >
+                    <div className="text-xs text-slate-500 dark:text-slate-400">{tierLabels[tier]}</div>
+                    <div className="mt-0.5 text-lg font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+                      {summary.byTier[tier]}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                {sources.map((src, idx) => {
+                  const safeUrl = sanitizeExternalUrl(src.url);
+                  const policy = policies.find((p) => p.id === src.id);
+                  const tier = policy?.accessTier || 'static_curated';
+                  const isEnabled = policy ? policy.enabled : true;
+
+                  return (
+                    <article
+                      key={`${src.id}-${idx}`}
+                      className={`p-4 rounded-xl bg-white dark:bg-[#0F1623] border flex flex-col justify-between gap-3 shadow-sm dark:shadow-none ${
+                        isEnabled
+                          ? 'border-slate-200 dark:border-[#1E293B]'
+                          : 'border-amber-200/70 dark:border-amber-500/30 opacity-75'
+                      }`}
+                    >
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <span className="font-semibold text-[#0052FF] dark:text-[#38BDF8]">
+                            {src.category}
+                          </span>
+                          <span className={`px-2 py-0.5 rounded border text-[11px] font-medium ${tierClasses[tier]}`}>
+                            {tierLabels[tier]}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-2">
+                          <h4 className="text-sm font-semibold text-slate-900 dark:text-white">
+                            {src.name}
+                          </h4>
+                          <button
+                            type="button"
+                            onClick={() => handleToggleProvider(src.id, !isEnabled)}
+                            className={`px-2 py-0.5 rounded border text-[11px] font-semibold transition-colors shrink-0 ${
+                              isEnabled
+                                ? 'bg-emerald-50 border-emerald-200 text-emerald-700 dark:bg-emerald-500/10 dark:border-emerald-500/30 dark:text-emerald-300'
+                                : 'bg-slate-100 border-slate-300 text-slate-600 dark:bg-slate-800 dark:border-slate-600 dark:text-slate-300'
+                            }`}
+                          >
+                            {isEnabled ? 'Enabled' : 'Paused'}
+                          </button>
+                        </div>
+                        <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                          {src.description}
+                        </p>
+                      </div>
+                      <div className="pt-2.5 border-t border-slate-200 dark:border-[#1E293B] flex items-center justify-between text-xs gap-2">
+                        <span className="font-mono text-xs text-slate-500 truncate max-w-[190px]">
+                          {policy ? `${Math.round(policy.timeoutMs / 1000)}s timeout · ${Math.round(policy.cacheTtlMs / 60000)}m cache` : src.domain}
+                        </span>
+                        <a
+                          href={safeUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => openExternalUrl(e, safeUrl)}
+                          className="inline-flex items-center gap-1 text-[#0052FF] dark:text-[#38BDF8] hover:underline font-medium shrink-0"
+                        >
+                          <span>Visit</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            </>
+          );
+        })()}
       </section>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

@@ -86,10 +86,27 @@ interface CachedGlobalMarketRecord {
   cachedAtMs: number;
 }
 
-// Keyless CoinGecko pacing queue prevents burst HTTP 429 throttling across parallel boot modules
+// Keyless CoinGecko pacing queue + 60s 429 cooldown prevents burst HTTP 429 throttling across parallel boot modules
 let cgQueueChain: Promise<void> = Promise.resolve();
 let cgLastRequestAt = 0;
+let cgCooldownUntilMs = 0;
 const CG_MIN_INTERVAL_MS = 450;
+const CG_CLIENT_COOLDOWN_MS = 60 * 1000;
+const RSS_CLIENT_COOLDOWN_MS = 5 * 60 * 1000;
+const rssCooldownUntilMap = new Map<string, { untilMs: number; status: number }>();
+
+function rewriteCoinGeckoUrl(url: string): string {
+  if (typeof window === 'undefined') return url;
+  const prefix = 'https://api.coingecko.com/api/v3/';
+  if (!url.startsWith(prefix)) return url;
+  const rest = url.slice(prefix.length);
+  const qIdx = rest.indexOf('?');
+  const pathPart = qIdx === -1 ? rest : rest.slice(0, qIdx);
+  const queryPart = qIdx === -1 ? '' : rest.slice(qIdx + 1);
+  return queryPart
+    ? `/api/cg?path=${encodeURIComponent(pathPart)}&${queryPart}`
+    : `/api/cg?path=${encodeURIComponent(pathPart)}`;
+}
 
 async function waitForCoinGeckoSlot(): Promise<void> {
   let release!: () => void;
@@ -113,25 +130,39 @@ async function fetchJsonWithTimeout<T>(
   timeoutMs = 8000,
   retries = 1
 ): Promise<T> {
-  const isCoinGecko = url.includes('api.coingecko.com');
+  const isCoinGecko = url.includes('api.coingecko.com') || url.startsWith('/api/cg');
+  const effectiveUrl = rewriteCoinGeckoUrl(url);
   let lastErr: unknown;
+
+  if (isCoinGecko && Date.now() < cgCooldownUntilMs) {
+    throw new Error('HTTP 429 (cooldown active)');
+  }
 
   for (let attempt = 0; attempt <= retries; attempt++) {
     if (isCoinGecko) {
       await waitForCoinGeckoSlot();
+      if (Date.now() < cgCooldownUntilMs) {
+        throw new Error('HTTP 429 (cooldown active)');
+      }
     }
     const controller = new AbortController();
     const timer = globalThis.setTimeout(() => controller.abort(), timeoutMs);
     try {
-      const response = await fetch(url, {
+      const response = await fetch(effectiveUrl, {
         ...options,
         signal: controller.signal,
       });
-      if (response.status === 429 && attempt < retries) {
-        globalThis.clearTimeout(timer);
-        const backoffMs = 900 * Math.pow(2, attempt);
-        await new Promise((r) => globalThis.setTimeout(r, backoffMs));
-        continue;
+      if (response.status === 429) {
+        if (isCoinGecko) {
+          cgCooldownUntilMs = Date.now() + CG_CLIENT_COOLDOWN_MS;
+          throw new Error('HTTP 429');
+        }
+        if (attempt < retries) {
+          globalThis.clearTimeout(timer);
+          const backoffMs = 900 * Math.pow(2, attempt);
+          await new Promise((r) => globalThis.setTimeout(r, backoffMs));
+          continue;
+        }
       }
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}`);
@@ -141,7 +172,7 @@ async function fetchJsonWithTimeout<T>(
       lastErr = err;
       if (attempt < retries && !isCoinGecko) {
         await new Promise((r) => globalThis.setTimeout(r, 350));
-      } else if (attempt >= retries) {
+      } else if (attempt >= retries || isCoinGecko) {
         throw lastErr;
       }
     } finally {
@@ -844,35 +875,17 @@ export async function fetchVcRaises(): Promise<{
   data: VcRaiseItem[];
   isLive: boolean;
 }> {
-  const crRssUrl = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(
-    'https://cryptorank.io/news/feed'
-  )}`;
-  const ctInvestUrl = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(
-    'https://cointelegraph.com/rss/tag/investments'
-  )}`;
-  const theBlockRssUrl = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(
-    'https://www.theblock.co/rss.xml'
-  )}`;
-  const dlNewsRssUrl = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(
-    'https://www.dlnews.com/arc/outboundfeeds/rss/'
-  )}`;
-
-  type RssBatch = {
-    items?: Array<{
-      guid?: string;
-      title?: string;
-      link?: string;
-      pubDate?: string;
-      description?: string;
-    }>;
-  };
+  const crFeedUrl = 'https://cryptorank.io/news/feed';
+  const ctInvestFeedUrl = 'https://cointelegraph.com/rss/tag/investments';
+  const theBlockFeedUrl = 'https://www.theblock.co/rss.xml';
+  const dlNewsFeedUrl = 'https://www.dlnews.com/arc/outboundfeeds/rss/';
 
   try {
-    const [crRes, ctRes, tbRes, dlRes, llamaChainsPing] = await Promise.all([
-      fetchJsonWithTimeout<RssBatch>(crRssUrl, {}, 5500).catch(() => null),
-      fetchJsonWithTimeout<RssBatch>(ctInvestUrl, {}, 5500).catch(() => null),
-      fetchJsonWithTimeout<RssBatch>(theBlockRssUrl, {}, 5500).catch(() => null),
-      fetchJsonWithTimeout<RssBatch>(dlNewsRssUrl, {}, 5500).catch(() => null),
+    const [crItems, ctItems, tbItems, dlItems, llamaChainsPing] = await Promise.all([
+      fetchRssViaProxyOrFallback(crFeedUrl, 5500).catch(() => []),
+      fetchRssViaProxyOrFallback(ctInvestFeedUrl, 5500).catch(() => []),
+      fetchRssViaProxyOrFallback(theBlockFeedUrl, 5500).catch(() => []),
+      fetchRssViaProxyOrFallback(dlNewsFeedUrl, 5500).catch(() => []),
       fetchJsonWithTimeout<unknown[]>(
         'https://api.llama.fi/v2/chains',
         {},
@@ -881,26 +894,26 @@ export async function fetchVcRaises(): Promise<{
     ]);
 
     const rawItems: Array<{
-      item: NonNullable<RssBatch['items']>[number];
+      item: GenericRssItem;
       refLabel: string;
       fallbackUrl: string;
     }> = [
-      ...(crRes?.items || []).map((item) => ({
+      ...crItems.map((item) => ({
         item,
         refLabel: 'CryptoRank RSS',
         fallbackUrl: 'https://cryptorank.io',
       })),
-      ...(ctRes?.items || []).map((item) => ({
+      ...ctItems.map((item) => ({
         item,
         refLabel: 'Cointelegraph Investments',
         fallbackUrl: 'https://cointelegraph.com/tags/investments',
       })),
-      ...(tbRes?.items || []).map((item) => ({
+      ...tbItems.map((item) => ({
         item,
         refLabel: 'The Block',
         fallbackUrl: 'https://www.theblock.co',
       })),
-      ...(dlRes?.items || []).map((item) => ({
+      ...dlItems.map((item) => ({
         item,
         refLabel: 'DL News',
         fallbackUrl: 'https://www.dlnews.com',
@@ -978,29 +991,29 @@ export async function fetchVcRaises(): Promise<{
     recordHealthLog({
       sourceId: 'src-cryptorank',
       sourceName: 'CryptoRank, The Block, DL News & Cointelegraph VC Feeds',
-      endpointUrl: ctInvestUrl,
+      endpointUrl: ctInvestFeedUrl,
       status: liveItems.length > 0 ? 'live' : 'cached',
       lastObserved: new Date().toISOString(),
       recordCount: merged.length,
     });
-    if ((tbRes?.items || []).length > 0) {
+    if (tbItems.length > 0) {
       recordHealthLog({
         sourceId: 'src-the-block',
         sourceName: 'The Block RSS',
-        endpointUrl: 'https://www.theblock.co/rss.xml',
+        endpointUrl: theBlockFeedUrl,
         status: 'live',
         lastObserved: new Date().toISOString(),
-        recordCount: tbRes?.items?.length || 0,
+        recordCount: tbItems.length,
       });
     }
-    if ((dlRes?.items || []).length > 0) {
+    if (dlItems.length > 0) {
       recordHealthLog({
         sourceId: 'src-dlnews',
         sourceName: 'DL News RSS',
-        endpointUrl: 'https://www.dlnews.com/arc/outboundfeeds/rss/',
+        endpointUrl: dlNewsFeedUrl,
         status: 'live',
         lastObserved: new Date().toISOString(),
-        recordCount: dlRes?.items?.length || 0,
+        recordCount: dlItems.length,
       });
     }
     return { data: merged, isLive };
@@ -1010,7 +1023,7 @@ export async function fetchVcRaises(): Promise<{
     recordHealthLog({
       sourceId: 'src-cryptorank',
       sourceName: 'CryptoRank & Multi-Wire VC Feeds',
-      endpointUrl: ctInvestUrl,
+      endpointUrl: ctInvestFeedUrl,
       status: 'cached',
       lastObserved: 'Verified Local Archive',
       recordCount: fallbackData.length,
@@ -2929,27 +2942,51 @@ async function fetchRssViaProxyOrFallback(
   rssUrl: string,
   timeoutMs = 7500
 ): Promise<GenericRssItem[]> {
+  const cooldown = rssCooldownUntilMap.get(rssUrl);
+  if (cooldown && Date.now() < cooldown.untilMs) {
+    return [];
+  }
+
   try {
     const proxyRes = await fetchJsonWithTimeout<{
       status?: string;
       items?: GenericRssItem[];
-    }>(`/api/rss?url=${encodeURIComponent(rssUrl)}`, {}, timeoutMs);
+    }>(`/api/rss?url=${encodeURIComponent(rssUrl)}`, {}, timeoutMs, 0);
     if (Array.isArray(proxyRes?.items) && proxyRes.items.length > 0) {
+      rssCooldownUntilMap.delete(rssUrl);
       return proxyRes.items;
     }
-  } catch {
-    // Fallback to rss2json if first-party RSS proxy did not return items
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : '';
+    const blockedMatch = msg.match(/HTTP (403|429)\b/);
+    if (blockedMatch) {
+      rssCooldownUntilMap.set(rssUrl, {
+        untilMs: Date.now() + RSS_CLIENT_COOLDOWN_MS,
+        status: Number(blockedMatch[1]),
+      });
+      return [];
+    }
+    // Fallback to rss2json only for transient proxy failures
   }
 
   try {
     const fallbackUrl = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(rssUrl)}`;
     const fallbackRes = await fetchJsonWithTimeout<{
       items?: GenericRssItem[];
-    }>(fallbackUrl, {}, timeoutMs);
+    }>(fallbackUrl, {}, timeoutMs, 0);
     if (Array.isArray(fallbackRes?.items) && fallbackRes.items.length > 0) {
+      rssCooldownUntilMap.delete(rssUrl);
       return fallbackRes.items;
     }
-  } catch {
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : '';
+    const blockedMatch = msg.match(/HTTP (403|422|429)\b/);
+    if (blockedMatch) {
+      rssCooldownUntilMap.set(rssUrl, {
+        untilMs: Date.now() + RSS_CLIENT_COOLDOWN_MS,
+        status: Number(blockedMatch[1]),
+      });
+    }
     // Return empty array gracefully
   }
 
@@ -3506,6 +3543,7 @@ export async function fetchClankerLaunches(): Promise<{
   if (cached && cached.data.length > 0) return cached;
 
   const endpointUrl = 'https://www.clanker.world/api/tokens?page=1&limit=12';
+  const fetchUrl = typeof window !== 'undefined' ? '/api/clanker?page=1&limit=12' : endpointUrl;
   try {
     const res = await fetchJsonWithTimeout<{
       data?: Array<{
@@ -3518,7 +3556,7 @@ export async function fetchClankerLaunches(): Promise<{
         img_url?: string;
         related?: { market?: { marketCap?: number } };
       }>;
-    }>(endpointUrl, {}, 8000);
+    }>(fetchUrl, {}, 8000, 0);
 
     const rows = Array.isArray(res?.data) ? res.data : [];
     const mapped: ClankerLaunchItem[] = rows

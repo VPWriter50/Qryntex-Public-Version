@@ -535,6 +535,9 @@ export function convertCuratedOriginalsToItems(
   });
 }
 
+const NEWS_RSS_COOLDOWN_MS = 5 * 60 * 1000;
+const newsRssCooldownMap = new Map<string, { untilMs: number; status: number }>();
+
 async function fetchJsonWithTimeout<T>(url: string, timeoutMs: number): Promise<T> {
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), timeoutMs);
@@ -1207,8 +1210,13 @@ export async function fetchIntelligenceFeeds(
         return;
       }
 
-      // Standard RSS via first-party /api/rss server proxy (fallback to rss2json if proxy unavailable)
+      // Standard RSS via first-party /api/rss server proxy (fallback to rss2json only for transient proxy failures)
       try {
+        const activeCooldown = newsRssCooldownMap.get(source.feedUrl);
+        if (!options.forceRefresh && activeCooldown && Date.now() < activeCooldown.untilMs) {
+          throw new Error(`HTTP ${activeCooldown.status} (cooldown active)`);
+        }
+
         const localProxyUrl = `/api/rss?url=${encodeURIComponent(source.feedUrl)}${
           options.forceRefresh ? '&force=1' : ''
         }`;
@@ -1218,14 +1226,37 @@ export async function fetchIntelligenceFeeds(
             localProxyUrl,
             FETCH_TIMEOUT_MS
           );
-        } catch {
+          newsRssCooldownMap.delete(source.feedUrl);
+        } catch (proxyErr) {
+          const proxyMsg = proxyErr instanceof Error ? proxyErr.message : '';
+          const blockedMatch = proxyMsg.match(/HTTP (403|429)\b/);
+          if (blockedMatch) {
+            newsRssCooldownMap.set(source.feedUrl, {
+              untilMs: Date.now() + NEWS_RSS_COOLDOWN_MS,
+              status: Number(blockedMatch[1]),
+            });
+            throw proxyErr;
+          }
           const fallbackProxyUrl = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(
             source.feedUrl
           )}`;
-          res = await fetchJsonWithTimeout<Rss2JsonResponse>(
-            fallbackProxyUrl,
-            FETCH_TIMEOUT_MS
-          );
+          try {
+            res = await fetchJsonWithTimeout<Rss2JsonResponse>(
+              fallbackProxyUrl,
+              FETCH_TIMEOUT_MS
+            );
+            newsRssCooldownMap.delete(source.feedUrl);
+          } catch (fbErr) {
+            const fbMsg = fbErr instanceof Error ? fbErr.message : '';
+            const fbBlocked = fbMsg.match(/HTTP (403|422|429)\b/);
+            if (fbBlocked) {
+              newsRssCooldownMap.set(source.feedUrl, {
+                untilMs: Date.now() + NEWS_RSS_COOLDOWN_MS,
+                status: Number(fbBlocked[1]),
+              });
+            }
+            throw fbErr;
+          }
         }
         if (res?.status && res.status !== 'ok') {
           throw new Error(res.message || `RSS status ${res.status}`);

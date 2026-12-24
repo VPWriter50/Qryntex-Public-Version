@@ -109,7 +109,7 @@ export const LegalModal: React.FC<LegalModalProps> = ({
                   4. Pilot Access &amp; Contact Inquiries
                 </h3>
                 <p>
-                  Qryntex is currently in an early-stage pilot with $0 free access across supported analytical modules. Contact{' '}
+                  QRYNTEX is an experimental, non-commercial technology pilot. Data may be incomplete, delayed or inaccurate. Testnet features are experimental. No investment recommendation, financial return or token allocation is promised. Core analytical modules remain free ($0) during the pilot. Contact{' '}
                   <a href={`mailto:${contactEmail}`} className="text-[#0052FF] dark:text-[#38BDF8] hover:underline">
                     {contactEmail}
                   </a>{' '}
@@ -121,10 +121,10 @@ export const LegalModal: React.FC<LegalModalProps> = ({
             <>
               <section className="space-y-1.5">
                 <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-                  1. Zero-Backend, Zero-Tracking Architecture
+                  1. Minimal Backend &amp; Zero Ad-Tech Tracking
                 </h3>
                 <p>
-                  Qryntex runs 100% client-side inside your web browser with zero proprietary backend databases, zero user tracking pixels, and zero behavioral ad-tech telemetry.
+                  Qryntex runs primarily client-side with a thin read-only Express proxy for allowlisted RSS feeds and optional server-side AI synthesis, plus Firebase Auth/Firestore strictly for the Community Points programme. No tracking pixels or behavioral advertising trackers are used.
                 </p>
               </section>
 

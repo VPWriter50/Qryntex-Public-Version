@@ -215,11 +215,13 @@ export const Footer: React.FC<FooterProps> = ({
         </div>
         <div className="flex items-start gap-2.5">
           <AlertTriangle className="w-4 h-4 text-[#F59E0B] shrink-0 mt-0.5" />
-          <p>
-            <strong className="text-slate-900 dark:text-slate-200">
-              Not Financial Advice (NFA) / DYOR Risk Disclaimer:
-            </strong>{' '}
-            Qryntex aggregates keyless public on-chain, DeFi, and market APIs strictly for informational research purposes. Nothing on this platform constitutes financial, investment, tax, or legal advice. Digital assets and smart contracts carry high risk of loss—always verify primary sources and contract addresses independently.
+          <p className="space-y-1">
+            <span className="block font-medium text-slate-900 dark:text-slate-200">
+              QRYNTEX is an experimental, non-commercial technology pilot. Data may be incomplete, delayed or inaccurate. Testnet features are experimental. No investment recommendation, financial return or token allocation is promised.
+            </span>
+            <span className="block">
+              Always verify primary sources and contract addresses independently.
+            </span>
           </p>
         </div>
       </div>

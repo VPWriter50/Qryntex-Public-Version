@@ -474,12 +474,18 @@
           "minLength": 1,
           "maxLength": 128
         },
+        "lastSubmissionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Deterministic ID of the latest paired points_submissions document."
+        },
         "updatedAt": {
           "type": "string",
           "format": "date-time"
         }
       },
-      "required": ["urlHash", "submissionCount", "lastUid", "updatedAt"]
+      "required": ["urlHash", "submissionCount", "lastUid", "lastSubmissionId", "updatedAt"]
     },
     "AdminMember": {
       "title": "AdminMember",

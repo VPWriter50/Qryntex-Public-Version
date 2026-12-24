@@ -774,6 +774,7 @@ export async function submitTaskEvidenceClaim(params: {
       batch.update(doc(db, 'evidence_url_locks', urlHash), {
         submissionCount: currentUrlCount + 1,
         lastUid: uid,
+        lastSubmissionId: submissionId,
         updatedAt: ts,
       });
     } else {
@@ -781,6 +782,7 @@ export async function submitTaskEvidenceClaim(params: {
         urlHash,
         submissionCount: 1,
         lastUid: uid,
+        lastSubmissionId: submissionId,
         updatedAt: ts,
       });
     }

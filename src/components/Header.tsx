@@ -153,23 +153,23 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
       )}
 
-      <div className="px-5 md:px-8 h-16 flex items-center justify-between gap-4">
-        <div className="flex items-center gap-2.5 min-w-0">
+      <div className="px-3.5 sm:px-5 md:px-6 xl:px-7 py-2.5 md:py-0 min-h-[64px] md:h-16 flex flex-wrap md:flex-nowrap items-center justify-between gap-2 md:gap-3">
+        <div className="order-1 flex items-center gap-2 min-w-0 flex-1">
           <div className="md:hidden shrink-0">
-            <QryntexWordmark logoSize={26} />
+            <QryntexWordmark logoSize={24} />
           </div>
-          <span className="md:hidden text-slate-300 dark:text-slate-600" aria-hidden="true">/</span>
-          <span className="text-base md:text-lg font-semibold text-slate-900 dark:text-slate-100 truncate">
+          <span className="md:hidden text-slate-300 dark:text-slate-600 shrink-0" aria-hidden="true">/</span>
+          <span className="text-sm sm:text-base md:text-lg font-semibold text-slate-900 dark:text-slate-100 truncate">
             {MODULE_TITLES[activeModule]}
           </span>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="order-3 md:order-2 w-full md:w-auto flex flex-wrap md:flex-nowrap items-center justify-between sm:justify-end gap-1 sm:gap-1.5 xl:gap-2 min-w-0 md:shrink-0">
           {/* Global Ctrl+K Search */}
           <button
             type="button"
             onClick={onOpenCommandPalette}
-            className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-50 dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-[13px] text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white transition-colors min-h-[38px]"
+            className="inline-flex items-center justify-center gap-2 p-1.5 sm:px-3 sm:py-2 rounded-lg bg-slate-50 dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-[13px] text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white transition-colors min-h-[34px] min-w-[34px] sm:min-h-[38px] sm:min-w-[38px]"
             title="Global Terminal Search (Ctrl+K)"
             aria-label="Global Terminal Search"
           >
@@ -256,7 +256,7 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               type="button"
               onClick={onOpenAlerts}
-              className="relative inline-flex items-center justify-center p-2 rounded-lg bg-slate-50 dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-slate-700 dark:text-slate-200 transition-colors min-h-[38px] min-w-[38px]"
+              className="relative inline-flex items-center justify-center p-1.5 sm:p-2 rounded-lg bg-slate-50 dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-slate-700 dark:text-slate-200 transition-colors min-h-[34px] min-w-[34px] sm:min-h-[38px] sm:min-w-[38px]"
               title="Open Smart Alerts & Rule Builder"
               aria-label="Open Smart Alerts"
             >
@@ -273,7 +273,7 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             type="button"
             onClick={onOpenWatchlist}
-            className="inline-flex items-center justify-center p-2 rounded-lg bg-slate-50 dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] hover:border-[#F59E0B] text-slate-700 dark:text-slate-200 transition-colors min-h-[38px] min-w-[38px]"
+            className="inline-flex items-center justify-center p-1.5 sm:p-2 rounded-lg bg-slate-50 dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] hover:border-[#F59E0B] text-slate-700 dark:text-slate-200 transition-colors min-h-[34px] min-w-[34px] sm:min-h-[38px] sm:min-w-[38px]"
             title="Open Saved Watchlist Drawer"
             aria-label="Open Watchlist Drawer"
           >
@@ -284,7 +284,7 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             type="button"
             onClick={onOpenShareModal}
-            className="inline-flex items-center justify-center p-2 rounded-lg bg-slate-50 dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-slate-700 dark:text-slate-200 transition-colors min-h-[38px] min-w-[38px]"
+            className="inline-flex items-center justify-center p-1.5 sm:p-2 rounded-lg bg-slate-50 dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-slate-700 dark:text-slate-200 transition-colors min-h-[34px] min-w-[34px] sm:min-h-[38px] sm:min-w-[38px]"
             title="Share deep link & growth kit"
             aria-label="Share deep link"
           >
@@ -295,7 +295,7 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             type="button"
             onClick={onToggleTheme}
-            className="inline-flex items-center justify-center p-2 rounded-lg bg-slate-50 dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-slate-700 dark:text-slate-200 transition-colors min-h-[38px] min-w-[38px]"
+            className="inline-flex items-center justify-center p-1.5 sm:p-2 rounded-lg bg-slate-50 dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-slate-700 dark:text-slate-200 transition-colors min-h-[34px] min-w-[34px] sm:min-h-[38px] sm:min-w-[38px]"
             title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
             aria-label={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
           >
@@ -311,12 +311,13 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               type="button"
               onClick={onOpenPoints}
-              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-[13px] font-semibold transition-colors min-h-[38px] whitespace-nowrap ${
+              className={`inline-flex items-center justify-center gap-1.5 p-1.5 sm:px-3 sm:py-2 rounded-lg border text-[13px] font-semibold transition-colors min-h-[34px] min-w-[34px] sm:min-h-[38px] whitespace-nowrap ${
                 activeModule === 'points'
                   ? 'bg-[#0052FF] border-[#0052FF] text-white'
                   : 'bg-slate-50 dark:bg-[#0F1623] border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-[#0052FF] dark:text-[#38BDF8]'
               }`}
               title="Open Points & Community Engagement Programme"
+              aria-label="Open Points & Community Engagement Programme"
             >
               <Award className="w-4 h-4 shrink-0" />
               <span className="hidden lg:inline">Points</span>
@@ -327,26 +328,29 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             type="button"
             onClick={onOpenAuthModal}
-            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-[13px] font-medium transition-colors min-h-[38px] whitespace-nowrap ${
+            className={`inline-flex items-center justify-center gap-1.5 p-1.5 sm:px-3 sm:py-2 rounded-lg border text-[13px] font-medium transition-colors min-h-[34px] min-w-[34px] sm:min-h-[38px] whitespace-nowrap ${
               userAccount
                 ? 'bg-emerald-50 dark:bg-[#10B981]/10 border-emerald-200 dark:border-[#10B981]/30 text-emerald-700 dark:text-[#10B981]'
                 : 'bg-slate-50 dark:bg-[#0F1623] border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-slate-700 dark:text-slate-200'
             }`}
             title="Sign in or manage your workspace account"
+            aria-label="Sign in or manage your workspace account"
           >
             <UserCircle2 className="w-4 h-4 shrink-0" />
             <span className="hidden md:inline max-w-[96px] truncate">
               {userAccount ? userAccount.name : 'Account'}
             </span>
           </button>
+        </div>
 
-          {/* Wallet */}
+        {/* Wallet */}
+        <div className="order-2 md:order-3 shrink-0">
           {wallet.isConnected && wallet.address ? (
             <div className="relative">
               <button
                 type="button"
                 onClick={() => setWalletMenuOpen((v) => !v)}
-                className="flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-50 dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] hover:border-slate-400 dark:hover:border-slate-600 text-[13px] font-medium text-slate-900 dark:text-slate-100 transition-colors min-h-[38px] whitespace-nowrap"
+                className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-lg bg-slate-50 dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] hover:border-slate-400 dark:hover:border-slate-600 text-xs sm:text-[13px] font-medium text-slate-900 dark:text-slate-100 transition-colors min-h-[34px] sm:min-h-[38px] whitespace-nowrap"
               >
                 <span className="hidden sm:inline font-mono tabular-nums text-slate-700 dark:text-slate-200">
                   {wallet.ethBalance !== null ? `${formatNumber(wallet.ethBalance, 4)} ETH` : 'ETH'}
@@ -414,9 +418,9 @@ export const Header: React.FC<HeaderProps> = ({
                   ? 'Connect Web3 wallet for read-only on-chain profiling'
                   : 'Launch Demo Wallet (or connect a Web3 wallet extension)'
               }
-              className="flex items-center gap-2 px-3.5 py-2 rounded-lg bg-[#0052FF] hover:bg-blue-600 text-[13px] font-semibold text-white transition-colors min-h-[38px] whitespace-nowrap disabled:opacity-60"
+              className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-lg bg-[#0052FF] hover:bg-blue-600 text-xs sm:text-[13px] font-semibold text-white transition-colors min-h-[34px] sm:min-h-[38px] whitespace-nowrap disabled:opacity-60"
             >
-              <Wallet className="w-4 h-4 shrink-0" />
+              <Wallet className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
               <span>{wallet.isConnecting ? 'Connecting...' : 'Connect Wallet'}</span>
             </button>
           )}

@@ -1,5 +1,7 @@
 import type {
   AnomalyEvent,
+  CoinMarketItem,
+  DefiProtocol,
   FearGreedData,
   GlobalMarketStats,
   VcRaiseItem,
@@ -10,6 +12,12 @@ import {
   type IntelligenceNode,
 } from './intelligenceGraph';
 import type { SignalEngineSnapshot } from './signalEngine';
+import {
+  PQC_CHAIN_PROFILES,
+  buildQuboAssets,
+  computeQuantumKernelMatrix,
+  solveQuboPortfolioSqa,
+} from './quantumEngine';
 import { formatPercent, formatUsd } from '../utils/format';
 
 export const SAVED_RESEARCH_KEY = 'qryntex:saved-research-v1';
@@ -72,6 +80,8 @@ export interface AssistantContext {
   globalStats: GlobalMarketStats | null;
   fearGreed: FearGreedData | null;
   vcRaises: VcRaiseItem[];
+  coins?: CoinMarketItem[];
+  protocols?: DefiProtocol[];
 }
 
 export const STARTER_PROMPTS = [
@@ -81,6 +91,7 @@ export const STARTER_PROMPTS = [
   'What significant market, protocol, or peg anomalies are active?',
   'Compare Ethereum vs Solana across TVL, activity, and evidence.',
   'Summarize the current market regime and risk signals.',
+  'Which assets form an optimal diversified risk-balanced basket right now?',
 ];
 
 export function loadSavedResearch(): SavedResearchReport[] {
@@ -393,6 +404,100 @@ export function askIntelligenceAssistant(
         'Which blockchain ecosystems are gaining the most activity?',
         'Which projects have credible recent funding information?',
         'Summarize the current market regime and risk signals.',
+      ],
+      referencedNodeIds: [],
+    };
+  }
+
+  // 2b. Multi-Factor Diversified Risk Basket & Outlier Analysis (internal engine, public institutional framing)
+  if (/\b(optimal|diversif|risk[- ]balanced|basket|portfolio|correlat|outlier|allocat|rebalanc)\b/i.test(ql)) {
+    const coins = ctx.coins ?? [];
+    const protocols = ctx.protocols ?? [];
+    const candidates = buildQuboAssets(coins, protocols, 8);
+    if (candidates.length >= 2) {
+      const k = Math.min(3, candidates.length);
+      const opt = solveQuboPortfolioSqa({
+        assets: candidates,
+        cardinalityK: k,
+        riskAversionLambda: signals.marketRegime.compositeScore < 50 ? 2.0 : 1.2,
+      });
+      const sim = computeQuantumKernelMatrix(opt.assets);
+      const picked = opt.selectedIndicesSqa.map((i) => opt.assets[i]).filter(Boolean);
+      const diffLabel =
+        opt.improvementVsGreedy > 0
+          ? `improved objective score by ${opt.improvementVsGreedy.toFixed(4)} vs naive baseline`
+          : `matched naive baseline (${opt.sqaEnergy.toFixed(4)})`;
+
+      return {
+        intentMatched: 'risk_basket_optimization',
+        directAnswer:
+          `Across ${opt.assets.length} liquid live assets, the multi-factor risk optimizer selected a ${k}-asset diversified research basket: ` +
+          `**${picked.map((a) => a.symbol).join(', ')}** (λ=${opt.riskAversionLambda}, ${diffLabel}). ` +
+          (sim.mostAnomalousSymbol
+            ? `Structural outlier detected: **${sim.mostAnomalousSymbol}** exhibits the lowest average similarity against top peers.`
+            : ''),
+        verifiedFacts: picked.map((a) => ({
+          text: `${a.symbol} (${a.name}): ${a.sourceType === 'coin' ? `Spot ${formatUsd(a.priceUsd)}` : `TVL ${formatUsd(a.priceUsd, true)}`} · Liquidity score ${Math.round(a.liquidityScore * 100)}/100 · Dispersion proxy ${a.volatilityProxy.toFixed(2)}.`,
+        })),
+        calculatedSignals: [
+          `Optimized Objective Score: ${opt.sqaEnergy.toFixed(4)} (Exact benchmark: ${opt.exactGroundEnergy.toFixed(4)}, gap ${Math.max(0, opt.optimalityGap).toFixed(4)}).`,
+          sim.mostCorrelatedPair
+            ? `Closest structural pair: ${sim.mostCorrelatedPair.a} ↔ ${sim.mostCorrelatedPair.b} (${(sim.mostCorrelatedPair.fidelity * 100).toFixed(1)}% similarity).`
+            : 'Insufficient assets for pairwise similarity ranking.',
+          `Active macro regime tilt: ${signals.marketRegime.regime} (${signals.marketRegime.compositeScore}/100) adjusted risk aversion to λ=${opt.riskAversionLambda}.`,
+        ],
+        interpretation:
+          'Lower-correlation diversification reduces single-asset dispersion during rotating or defensive regimes. Open **Scenario & Quality** to adjust basket size (k) and risk aversion (λ) interactively.',
+        missingEvidence: [
+          'Uses trailing 24h/7d public market proxies rather than long-horizon realized covariance matrices; research analysis only — never financial advice.',
+        ],
+        confidenceScore: 80,
+        dataCoverageLabel: `${opt.assets.length} live liquid asset proxies · Multi-factor optimizer`,
+        suggestedFollowUps: [
+          'What significant market, protocol, or peg anomalies are active?',
+          'Summarize the current market regime and risk signals.',
+          'Which crypto narratives show the strongest multi-signal momentum right now?',
+        ],
+        referencedNodeIds: [],
+      };
+    }
+  }
+
+  // 2c. Chain Cryptographic Architecture & Key-Exposure Readiness (clean public framing)
+  if (/\b(key exposure|signature scheme|cryptograph|wallet security|ed25519|ecdsa|schnorr|bls|upgradeability)\b/i.test(ql)) {
+    const sorted = [...PQC_CHAIN_PROFILES].sort((a, b) => b.readinessScore - a.readinessScore);
+    const avg = Math.round(sorted.reduce((s, p) => s + p.readinessScore, 0) / sorted.length);
+    const exposed = sorted.filter((p) => p.shorExposure.startsWith('Exposed'));
+    return {
+      intentMatched: 'chain_cryptography_readiness',
+      directAnswer:
+        `Across ${sorted.length} tracked blockchains, average cryptographic upgradeability & key-resilience readiness is ${avg}/100. ` +
+        `Highest modular flexibility: ${sorted[0].chain} (${sorted[0].readinessScore}/100, ${sorted[0].pqcRoadmapStatus}). ` +
+        `Networks whose address model directly exposes raw public keys: ${exposed.map((e) => e.chain).join(', ') || 'None directly flagged'}.`,
+      verifiedFacts: sorted.slice(0, 5).map((p) => ({
+        text: `${p.chain} (${p.symbol}): ${p.signatureScheme} · Hash: ${p.hashScheme} · Readiness ${p.readinessScore}/100 (${p.pqcRoadmapStatus}).`,
+        citation: {
+          label: `${p.chain} Docs`,
+          url: p.referenceUrl,
+          sourceName: p.chain,
+          status: 'Source-Reported',
+        },
+      })),
+      calculatedSignals: [
+        `Smart-account abstraction (ERC-4337/EIP-7702) and multi-scheme authenticators currently offer the most modular wallet upgrade paths.`,
+        `Addresses that hash or delay public-key reveal limit passive on-chain key exposure prior to first spend.`,
+      ],
+      interpretation:
+        'Chain security posture depends on both signature agility and wallet-level key hygiene (avoiding unnecessary address reuse and verifying official multisig/hardware standards).',
+      missingEvidence: [
+        'Protocol hard-fork timelines for next-generation validator signature schemes remain subject to governance consensus.',
+      ],
+      confidenceScore: 84,
+      dataCoverageLabel: `${sorted.length} major network cryptography profiles`,
+      suggestedFollowUps: [
+        'Compare Ethereum vs Solana across TVL, activity, and evidence.',
+        'What significant market, protocol, or peg anomalies are active?',
+        'Which assets form an optimal diversified risk-balanced basket right now?',
       ],
       referencedNodeIds: [],
     };

@@ -61,6 +61,19 @@ service cloud.firestore {
       return val is string && val in ['Explorer', 'Analyst', 'Researcher', 'Strategist', 'Vanguard'];
     }
 
+    function expectedRankTier(pts) {
+      return pts >= 150 ? 'Vanguard'
+        : pts >= 75 ? 'Strategist'
+        : pts >= 30 ? 'Researcher'
+        : pts >= 10 ? 'Analyst'
+        : 'Explorer';
+    }
+
+    function hasConsistentRankTierOnChange() {
+      return !incoming().diff(existing()).affectedKeys().hasAny(['totalPoints', 'rankTier']) ||
+        incoming().rankTier == expectedRankTier(incoming().totalPoints);
+    }
+
     // =========================================================================
     // Validation Blueprints (Phase 4 & Phase 5 Red Team Hardened)
     // =========================================================================
@@ -181,6 +194,7 @@ service cloud.firestore {
           (incoming().monthlyPeriodKey == existing().monthlyPeriodKey && incoming().monthlyPoints == existing().monthlyPoints + pts) ||
           (incoming().monthlyPeriodKey != existing().monthlyPeriodKey && incoming().monthlyPoints == pts)
         ) &&
+        incoming().rankTier == expectedRankTier(incoming().totalPoints) &&
         incoming().completedCount == existing().completedCount + 1 &&
         incoming().streakDays >= 1 &&
         incoming().streakDays <= existing().streakDays + 1 &&
@@ -257,12 +271,36 @@ service cloud.firestore {
     }
 
     function isValidEvidenceUrlLock(data, urlHash) {
-      return data.keys().hasAll(['urlHash', 'submissionCount', 'lastUid', 'updatedAt']) &&
-        data.keys().hasOnly(['urlHash', 'submissionCount', 'lastUid', 'updatedAt']) &&
+      return data.keys().hasAll(['urlHash', 'submissionCount', 'lastUid', 'lastSubmissionId', 'updatedAt']) &&
+        data.keys().hasOnly(['urlHash', 'submissionCount', 'lastUid', 'lastSubmissionId', 'updatedAt']) &&
         data.urlHash is string && data.urlHash == urlHash &&
         data.submissionCount is int && data.submissionCount >= 1 && data.submissionCount <= 1000000 &&
         isValidId(data.lastUid) &&
+        isValidId(data.lastSubmissionId) &&
         data.updatedAt is timestamp;
+    }
+
+    function matchesPairedPendingSubmission(subId, urlHash) {
+      let subAfter = getAfter(/databases/$(database)/documents/points_submissions/$(subId)).data;
+      return subAfter.uid == request.auth.uid &&
+        subAfter.evidenceUrlHash == urlHash &&
+        subAfter.taskId != 'task-daily-checkin' &&
+        subAfter.status == 'pending' &&
+        subAfter.createdAt == request.time;
+    }
+
+    function isValidEvidenceLockPairing(urlHash) {
+      return !exists(/databases/$(database)/documents/points_submissions/$(incoming().lastSubmissionId)) &&
+        existsAfter(/databases/$(database)/documents/points_submissions/$(incoming().lastSubmissionId)) &&
+        matchesPairedPendingSubmission(incoming().lastSubmissionId, urlHash);
+    }
+
+    function matchesPairedEvidenceLock(urlHash, submissionId) {
+      let lockAfter = getAfter(/databases/$(database)/documents/evidence_url_locks/$(urlHash)).data;
+      return lockAfter.urlHash == urlHash &&
+        lockAfter.lastUid == request.auth.uid &&
+        lockAfter.lastSubmissionId == submissionId &&
+        lockAfter.updatedAt == request.time;
     }
 
     function isValidAdminMember(data, adminUid) {
@@ -330,7 +368,7 @@ service cloud.firestore {
         incoming().uid == existing().uid &&
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time && (
-          isAdmin() ||
+          (isAdmin() && hasConsistentRankTierOnChange()) ||
           (
             isOwner(uid) && existing().suspended == false && (
               // Action A: Safe Display Name / Avatar edit
@@ -384,7 +422,15 @@ service cloud.firestore {
             incoming().status == 'pending' &&
             incoming().pointsAwarded == 0 &&
             incoming().reviewedBy == '' &&
-            incoming().rejectionReason == ''
+            incoming().rejectionReason == '' &&
+            (
+              incoming().evidenceUrlHash == '' ||
+              (
+                isValidId(incoming().evidenceUrlHash) &&
+                existsAfter(/databases/$(database)/documents/evidence_url_locks/$(incoming().evidenceUrlHash)) &&
+                matchesPairedEvidenceLock(incoming().evidenceUrlHash, submissionId)
+              )
+            )
           ) ||
           // Authoritative Daily Check-In (atomically paired with profile + ledger entry)
           (
@@ -444,13 +490,17 @@ service cloud.firestore {
         isValidEvidenceUrlLock(incoming(), urlHash) &&
         incoming().lastUid == request.auth.uid &&
         incoming().submissionCount == 1 &&
-        incoming().updatedAt == request.time;
+        incoming().updatedAt == request.time &&
+        isValidEvidenceLockPairing(urlHash);
       allow update: if isVerifiedUser() && isValidId(urlHash) &&
         isValidEvidenceUrlLock(incoming(), urlHash) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['submissionCount', 'lastUid', 'lastSubmissionId', 'updatedAt']) &&
         incoming().urlHash == existing().urlHash &&
         incoming().lastUid == request.auth.uid &&
+        (!('lastSubmissionId' in existing()) || incoming().lastSubmissionId != existing().lastSubmissionId) &&
         incoming().submissionCount == existing().submissionCount + 1 &&
-        incoming().updatedAt == request.time;
+        incoming().updatedAt == request.time &&
+        isValidEvidenceLockPairing(urlHash);
       allow delete: if false;
     }
 

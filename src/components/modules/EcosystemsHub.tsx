@@ -21,6 +21,7 @@ import {
 import { DataProvenanceBadge } from '../DataProvenanceBadge';
 import { EvidenceBadge } from '../EvidenceBadge';
 import { ChainTvlDominanceBar } from '../Infographics';
+import { QRYNTEX_NETWORK_CONFIG, isQryntexNetworkConfigured } from '../../services/qryntexNetwork';
 
 interface EcosystemsHubProps {
   chainTvls: ChainTvlItem[];
@@ -225,6 +226,65 @@ export const EcosystemsHub: React.FC<EcosystemsHubProps> = ({
       </div>
 
       <ChainTvlDominanceBar chainTvls={chainTvls} />
+
+      {/* QRYNTEX Network & Separate DApp Readiness (Strictly Read-Only / Honest Status) */}
+      <section className="p-5 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] space-y-3 shadow-xs">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Network className="w-4 h-4 text-[#0052FF]" />
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                {QRYNTEX_NETWORK_CONFIG.networkName}
+              </h3>
+              <span className="px-2 py-0.5 rounded bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 text-xs font-semibold text-amber-700 dark:text-amber-300">
+                {QRYNTEX_NETWORK_CONFIG.statusLabel}
+              </span>
+            </div>
+            <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
+              Modular integration adapter prepared for future Avalanche-based L1 deployment. The separate DApp and this intelligence pilot remain independent today.
+            </p>
+          </div>
+          <a
+            href={sanitizeExternalUrl(QRYNTEX_NETWORK_CONFIG.separateDappUrl)}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(e) => openExternalUrl(e, QRYNTEX_NETWORK_CONFIG.separateDappUrl)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-semibold text-slate-800 dark:text-white whitespace-nowrap shrink-0 self-start sm:self-auto"
+          >
+            <span>Open Separate DApp</span>
+            <ExternalLink className="w-3.5 h-3.5 text-[#0052FF] dark:text-[#38BDF8]" />
+          </a>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+          <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
+            <div className="text-slate-500 dark:text-slate-400">Chain ID</div>
+            <div className="font-mono font-semibold text-slate-700 dark:text-slate-300 mt-0.5">
+              {QRYNTEX_NETWORK_CONFIG.chainId ?? 'Not Published'}
+            </div>
+          </div>
+          <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
+            <div className="text-slate-500 dark:text-slate-400">RPC Status</div>
+            <div className="font-mono font-semibold text-slate-700 dark:text-slate-300 mt-0.5">
+              {isQryntexNetworkConfigured() ? 'Configured' : 'Unconfigured'}
+            </div>
+          </div>
+          <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
+            <div className="text-slate-500 dark:text-slate-400">Verified Contracts</div>
+            <div className="font-mono font-semibold text-slate-700 dark:text-slate-300 mt-0.5">
+              {QRYNTEX_NETWORK_CONFIG.contracts.length > 0
+                ? QRYNTEX_NETWORK_CONFIG.contracts.length
+                : 'None Verified'}
+            </div>
+          </div>
+          <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
+            <div className="text-slate-500 dark:text-slate-400">Pilot Dependency</div>
+            <div className="font-mono font-semibold text-emerald-600 dark:text-[#10B981] mt-0.5">
+              Optional / Decoupled
+            </div>
+          </div>
+        </div>
+      </section>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         {filtered.map((eco) => {
