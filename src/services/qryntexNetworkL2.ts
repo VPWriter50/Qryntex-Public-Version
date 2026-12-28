@@ -6,7 +6,7 @@ export const QRYNTEX_L2 = {
   name: 'Qryntex Network Testnet',
   framework: 'OP Stack',
   settlement: 'Ethereum Sepolia (planned)',
-  status: 'not-deployed' as const,
+  status: 'not-deployed' as 'not-deployed' | 'verified',
   chainId: null as number | null,
   rpcUrl: null as string | null,
   explorerUrl: null as string | null,
