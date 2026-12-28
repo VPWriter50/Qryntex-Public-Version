@@ -22,6 +22,7 @@ export type ModuleId =
   | 'binance'
   | 'projects'
   | 'ecosystems'
+  | 'network'
   | 'defi'
   | 'security'
   | 'alpha'
