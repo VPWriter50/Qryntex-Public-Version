@@ -1,0 +1,46 @@
+name: Qryntex application validation
+
+on:
+  pull_request:
+    paths:
+      - "src/**"
+      - "package.json"
+      - "vite.config.*"
+      - "tsconfig*.json"
+      - ".github/workflows/qryntex-app-validation.yml"
+  push:
+    branches:
+      - feat/qryntex-network-foundation
+    paths:
+      - "src/**"
+      - "package.json"
+      - "vite.config.*"
+      - "tsconfig*.json"
+      - ".github/workflows/qryntex-app-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    name: Type-check and build Qryntex application
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: ""
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Type-check
+        run: npm run lint
+
+      - name: Production build
+        run: npm run build

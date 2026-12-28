@@ -33,6 +33,7 @@ import { MarketPulse, type MarketSubTab } from './components/modules/MarketPulse
 import { NewsAggregator } from './components/modules/NewsAggregator';
 import { PointsProgramme } from './components/modules/PointsProgramme';
 import { ProjectsDirectory } from './components/modules/ProjectsDirectory';
+import { QryntexNetwork } from './components/modules/QryntexNetwork';
 import { SecurityScanner } from './components/modules/SecurityScanner';
 import { SwapTerminal } from './components/modules/SwapTerminal';
 import { VcDirectory } from './components/modules/VcDirectory';
@@ -971,6 +972,8 @@ export default function App() {
           {activeModule === 'tools' && (
             <DeveloperTools livePrices={livePrices} gasMatrix={gasMatrix} chainTvls={chainTvls} />
           )}
+
+          {activeModule === 'network' && <QryntexNetwork />}
 
           {activeModule === 'company' && (
             <CompanySourcesPage
