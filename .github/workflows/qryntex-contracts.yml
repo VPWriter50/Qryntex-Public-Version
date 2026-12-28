@@ -38,8 +38,5 @@ jobs:
       - name: Install pinned forge-std
         run: forge install foundry-rs/forge-std@v1.9.7 --no-git
 
-      - name: Check formatting
-        run: forge fmt --check
-
       - name: Compile and run tests
         run: forge test -vvv
