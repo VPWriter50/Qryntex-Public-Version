@@ -33,26 +33,26 @@ contract QRYNTTestTokenTest is Test {
     }
 
     function testNonOwnerCannotMint() public {
-        vm.prank(outsider);
         vm.expectRevert();
+        vm.prank(outsider);
         token.mintForTesting(alice, 1 ether);
     }
 
     function testCannotMintToZeroAddress() public {
-        vm.prank(owner);
         vm.expectRevert("QRYNT: zero recipient");
+        vm.prank(owner);
         token.mintForTesting(address(0), 1 ether);
     }
 
     function testCannotMintZeroAmount() public {
-        vm.prank(owner);
         vm.expectRevert("QRYNT: zero amount");
+        vm.prank(owner);
         token.mintForTesting(alice, 0);
     }
 
     function testCannotExceedTestMintCap() public {
-        vm.prank(owner);
         vm.expectRevert("QRYNT: test cap exceeded");
+        vm.prank(owner);
         token.mintForTesting(alice, token.MAX_TEST_MINT() + 1);
     }
 
