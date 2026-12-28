@@ -973,6 +973,8 @@ export default function App() {
             <DeveloperTools livePrices={livePrices} gasMatrix={gasMatrix} chainTvls={chainTvls} />
           )}
 
+          {activeModule === 'network' && <QryntexNetwork />}
+
           {activeModule === 'company' && (
             <CompanySourcesPage
               config={masterConfig}
