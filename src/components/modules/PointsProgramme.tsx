@@ -708,6 +708,86 @@ export const PointsProgramme: React.FC<PointsProgrammeProps> = ({
             </button>
           </div>
         </div>
+
+        {/* Contributor Rank Tier Roadmap & Community Snapshot */}
+        {(() => {
+          const currentPts = profile?.totalPoints || 0;
+          const tiers: Array<{ name: ContributorProfile['rankTier']; min: number; maxLabel: string; accent: string }> = [
+            { name: 'Explorer', min: 0, maxLabel: '0–9 pts', accent: 'text-slate-600 dark:text-slate-300' },
+            { name: 'Analyst', min: 10, maxLabel: '10–29 pts', accent: 'text-emerald-600 dark:text-[#10B981]' },
+            { name: 'Researcher', min: 30, maxLabel: '30–74 pts', accent: 'text-[#0052FF] dark:text-[#38BDF8]' },
+            { name: 'Strategist', min: 75, maxLabel: '75–149 pts', accent: 'text-[#8B5CF6] dark:text-[#A78BFA]' },
+            { name: 'Vanguard', min: 150, maxLabel: '150+ pts', accent: 'text-amber-600 dark:text-[#F59E0B]' },
+          ];
+          const activeTier = profile?.rankTier || 'Explorer';
+          const totalPoolPts = leaderboard.reduce((sum, r) => sum + (r.totalPoints || 0), 0);
+          const topScore = leaderboard.reduce((max, r) => Math.max(max, r.totalPoints || 0), 0);
+          const enabledTasks = effectiveTasks.filter((t) => t.enabled).length;
+          return (
+            <div className="mt-4 pt-4 border-t border-slate-200 dark:border-[#1E293B] space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span className="font-semibold text-slate-900 dark:text-white">
+                    Rank Tier Roadmap
+                  </span>
+                  <span className="text-slate-500 dark:text-slate-400">
+                    {tierProgress.remaining > 0
+                      ? `${tierProgress.remaining} pts to ${tierProgress.nextLabel}`
+                      : 'Top contributor rank unlocked'}
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono tabular-nums text-slate-600 dark:text-slate-300">
+                  <span>
+                    Active Tasks: <strong className="text-slate-900 dark:text-white">{enabledTasks}</strong>
+                  </span>
+                  {leaderboard.length > 0 && (
+                    <>
+                      <span>
+                        Ranked: <strong className="text-slate-900 dark:text-white">{leaderboard.length}</strong>
+                      </span>
+                      <span>
+                        Top Score: <strong className="text-slate-900 dark:text-white">{topScore}</strong>
+                      </span>
+                      <span>
+                        Pool Pts: <strong className="text-slate-900 dark:text-white">{totalPoolPts}</strong>
+                      </span>
+                    </>
+                  )}
+                </div>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                {tiers.map((tier) => {
+                  const isCurrent = activeTier === tier.name && Boolean(profile);
+                  const isUnlocked = currentPts >= tier.min && Boolean(profile);
+                  return (
+                    <div
+                      key={tier.name}
+                      className={`px-3 py-2 rounded-lg border text-xs transition-colors ${
+                        isCurrent
+                          ? 'bg-[#0052FF]/10 dark:bg-[#38BDF8]/10 border-[#0052FF]/60 dark:border-[#38BDF8]/50'
+                          : isUnlocked
+                          ? 'bg-emerald-50/60 dark:bg-[#10B981]/10 border-emerald-200 dark:border-[#10B981]/30'
+                          : 'bg-slate-50 dark:bg-[#070B12] border-slate-200 dark:border-[#1E293B]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1">
+                        <span className={`font-semibold ${tier.accent}`}>{tier.name}</span>
+                        {isCurrent && (
+                          <span className="text-[10px] font-semibold text-[#0052FF] dark:text-[#38BDF8] uppercase">
+                            You
+                          </span>
+                        )}
+                      </div>
+                      <div className="mt-0.5 font-mono tabular-nums text-[11px] text-slate-500 dark:text-slate-400">
+                        {tier.maxLabel}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })()}
       </section>
 
       {/* Primary Section Tabs */}

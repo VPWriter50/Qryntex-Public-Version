@@ -651,6 +651,73 @@ export const IntelligenceDiscoveryPanel: React.FC<IntelligenceDiscoveryPanelProp
             </select>
           </div>
 
+          {mem.discoveries.length > 0 && (() => {
+            const total = mem.discoveries.length;
+            const confirmedCount = mem.discoveries.filter((d) => d.stage === 'Confirmed Trend').length;
+            const earlyCount = mem.discoveries.filter((d) => d.stage === 'Early Observation').length;
+            const avgScore = Math.round(
+              mem.discoveries.reduce((sum, d) => sum + d.compositeScore, 0) / total
+            );
+            const confirmedPct = Math.round((confirmedCount / total) * 100);
+            const earlyPct = 100 - confirmedPct;
+            return (
+              <div className="rounded-xl border border-slate-200/80 dark:border-[#1E293B] bg-slate-50/70 dark:bg-[#0B1220] p-3 space-y-2 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-3 font-mono tabular-nums">
+                    <button
+                      type="button"
+                      onClick={() => setStageFilter('all')}
+                      className={
+                        stageFilter === 'all'
+                          ? 'font-bold text-[#0052FF] dark:text-[#38BDF8]'
+                          : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                      }
+                    >
+                      All {total}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setStageFilter('Confirmed Trend')}
+                      className={
+                        stageFilter === 'Confirmed Trend'
+                          ? 'font-bold text-emerald-600 dark:text-emerald-400'
+                          : 'text-slate-600 dark:text-slate-400 hover:text-emerald-600'
+                      }
+                    >
+                      Confirmed {confirmedCount}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setStageFilter('Early Observation')}
+                      className={
+                        stageFilter === 'Early Observation'
+                          ? 'font-bold text-amber-600 dark:text-amber-400'
+                          : 'text-slate-600 dark:text-slate-400 hover:text-amber-600'
+                      }
+                    >
+                      Early {earlyCount}
+                    </button>
+                  </div>
+                  <span className="font-mono tabular-nums text-slate-600 dark:text-slate-300">
+                    Avg Score: <strong className="text-slate-900 dark:text-white">{avgScore}/100</strong>
+                  </span>
+                </div>
+                <div className="h-1.5 w-full rounded-full overflow-hidden flex bg-slate-200 dark:bg-[#1E293B]">
+                  <div
+                    className="h-full bg-emerald-500"
+                    style={{ width: `${confirmedPct}%` }}
+                    title={`Confirmed Trends: ${confirmedPct}%`}
+                  />
+                  <div
+                    className="h-full bg-amber-500"
+                    style={{ width: `${earlyPct}%` }}
+                    title={`Early Observations: ${earlyPct}%`}
+                  />
+                </div>
+              </div>
+            );
+          })()}
+
           {discoveries.length === 0 ? (
             <div className="text-xs text-slate-500 py-10 text-center">
               Click &ldquo;Run 10-Agent Cycle&rdquo; above to scan live feeds, compute risk-balanced baskets, deduplicate entities, and classify new discoveries.

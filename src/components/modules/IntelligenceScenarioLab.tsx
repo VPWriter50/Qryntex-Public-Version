@@ -275,6 +275,43 @@ export const IntelligenceScenarioLab: React.FC<IntelligenceScenarioLabProps> = (
               </button>
             </div>
 
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mr-1">
+                Risk Profiles:
+              </span>
+              {[
+                { label: 'Defensive', k: 3, lambda: 2.2 },
+                { label: 'Balanced', k: 4, lambda: 1.2 },
+                { label: 'Growth', k: 5, lambda: 0.6 },
+              ].map((preset) => {
+                const maxK = Math.max(2, Math.min(6, basketResult.assets.length));
+                const targetK = Math.min(preset.k, maxK);
+                const active =
+                  Math.min(basketSizeK, basketResult.assets.length) === targetK &&
+                  Math.abs(riskLambda - preset.lambda) < 0.05;
+                return (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() => {
+                      setBasketSizeK(targetK);
+                      setRiskLambda(preset.lambda);
+                    }}
+                    className={`px-2.5 py-1 rounded-lg border text-xs font-medium transition-colors ${
+                      active
+                        ? 'bg-[#0052FF]/10 dark:bg-[#38BDF8]/15 border-[#0052FF] dark:border-[#38BDF8] text-[#0052FF] dark:text-[#38BDF8]'
+                        : 'bg-slate-50 dark:bg-[#0B1220] border-slate-200 dark:border-[#1E293B] text-slate-700 dark:text-slate-300 hover:border-[#0052FF]/50'
+                    }`}
+                  >
+                    {preset.label}{' '}
+                    <span className="font-mono text-[11px] opacity-80">
+                      (k={targetK}, λ={preset.lambda.toFixed(1)})
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
               <label className="space-y-1">
                 <div className="flex justify-between font-medium text-slate-700 dark:text-slate-300">
@@ -457,9 +494,34 @@ export const IntelligenceScenarioLab: React.FC<IntelligenceScenarioLabProps> = (
 
       {/* Forecast vs Outcome Calibration Ledger */}
       <section className="rounded-2xl border border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#0F1623] p-5 space-y-3">
-        <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-          Forecast vs Outcome Calibration Ledger ({mem.forecasts.length})
-        </h3>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+            Forecast vs Outcome Calibration Ledger ({mem.forecasts.length})
+          </h3>
+          {mem.forecasts.length > 0 && (() => {
+            const evaluated = mem.forecasts.filter((fc) => fc.status === 'evaluated');
+            const pendingCount = mem.forecasts.length - evaluated.length;
+            const avgErr =
+              evaluated.length > 0
+                ? evaluated.reduce((sum, fc) => sum + Math.abs(fc.errorPct || 0), 0) / evaluated.length
+                : null;
+            return (
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-mono tabular-nums text-slate-600 dark:text-slate-300">
+                <span>
+                  Evaluated: <strong className="text-emerald-600 dark:text-emerald-400">{evaluated.length}</strong>
+                </span>
+                <span>
+                  Pending: <strong className="text-amber-600 dark:text-amber-400">{pendingCount}</strong>
+                </span>
+                {avgErr !== null && (
+                  <span>
+                    Avg Err: <strong className="text-slate-900 dark:text-white">{avgErr.toFixed(1)}%</strong>
+                  </span>
+                )}
+              </div>
+            );
+          })()}
+        </div>
         {mem.forecasts.length === 0 ? (
           <p className="text-xs text-slate-500 py-4">
             No scenario hypotheses recorded yet. Click &ldquo;Record Hypothesis to Memory&rdquo; above to start tracking real accuracy over time.

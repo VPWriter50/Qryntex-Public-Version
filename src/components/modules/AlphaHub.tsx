@@ -13,6 +13,7 @@ import {
   RefreshCw,
   Rocket,
   Search,
+  Sparkles,
   Square,
   Star,
   Vote,
@@ -73,6 +74,7 @@ interface AlphaHubProps {
   onRequireWallet: () => void;
   onOpenProModal: () => void;
   onSelectProject?: (project: ProjectProfile) => void;
+  onAskIntelligence?: (question: string) => void;
 }
 
 const ALPHA_QUICK_CHAINS: ChainKey[] = [
@@ -105,6 +107,7 @@ export const AlphaHub: React.FC<AlphaHubProps> = ({
   onRequireWallet,
   onOpenProModal,
   onSelectProject,
+  onAskIntelligence,
 }) => {
   const [subTab, setSubTab] = useState<AlphaSubTab>('airdrops');
   const [chainFilter, setChainFilter] = useState<ChainKey>('all');
@@ -298,6 +301,18 @@ export const AlphaHub: React.FC<AlphaHubProps> = ({
     return { totalUsd, highImpactCount, sevenDayUsd };
   }, [filteredUnlocks]);
 
+  const campaignTaskProgress = useMemo(() => {
+    let totalTasks = 0;
+    let doneTasks = 0;
+    for (const a of airdrops) {
+      totalTasks += a.tasks.length;
+      const checked = checklists[a.id] || [];
+      doneTasks += a.tasks.filter((t) => checked.includes(t.id)).length;
+    }
+    const pct = totalTasks > 0 ? Math.round((doneTasks / totalTasks) * 100) : 0;
+    return { totalTasks, doneTasks, pct };
+  }, [airdrops, checklists]);
+
   const filteredGrants = useMemo(() => {
     return grants
       .filter((g) => {
@@ -377,6 +392,114 @@ export const AlphaHub: React.FC<AlphaHubProps> = ({
           ))}
         </div>
       </div>
+
+      {/* Alpha & Unlock Pressure Dashboard */}
+      <section className="p-4 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+              Alpha &amp; Unlock Pressure Dashboard
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Supply dilution exposure, personal campaign completion, and live Snapshot governance activity.
+            </p>
+          </div>
+          {onAskIntelligence && (
+            <button
+              type="button"
+              onClick={() =>
+                onAskIntelligence(
+                  `Evaluate upcoming token unlock dilution risk (${formatUsd(
+                    unlockSummary.sevenDayUsd
+                  )} within 7 days and ${unlockSummary.highImpactCount} high-impact cliffs ≥5% supply) and identify the strongest risk-adjusted airdrop campaigns right now.`
+                )
+              }
+              className="self-start sm:self-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0052FF]/10 hover:bg-[#0052FF]/20 border border-[#0052FF]/25 text-xs font-medium text-[#0052FF] dark:text-[#38BDF8] transition-colors whitespace-nowrap"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Ask AI Unlock Risk</span>
+            </button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+          <button
+            type="button"
+            onClick={() => setSubTab('unlocks')}
+            className="text-left p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] transition-colors"
+          >
+            <p className="text-xs text-slate-500 dark:text-slate-400">Upcoming Unlocks</p>
+            <p className="text-lg font-bold font-mono tabular-nums text-slate-900 dark:text-white mt-0.5">
+              {formatUsd(unlockSummary.totalUsd)}
+            </p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+              {filteredUnlocks.length} scheduled events
+            </p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setSubTab('unlocks');
+              setUnlockFilter('7d');
+            }}
+            className="text-left p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-amber-500 transition-colors"
+          >
+            <p className="text-xs text-slate-500 dark:text-slate-400">7-Day Exposure</p>
+            <p className="text-lg font-bold font-mono tabular-nums text-amber-600 dark:text-amber-400 mt-0.5">
+              {formatUsd(unlockSummary.sevenDayUsd)}
+            </p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">Near-term supply</p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setSubTab('unlocks');
+              setUnlockFilter('high');
+            }}
+            className="text-left p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-rose-500 transition-colors"
+          >
+            <p className="text-xs text-slate-500 dark:text-slate-400">High-Impact Cliffs</p>
+            <p className="text-lg font-bold font-mono tabular-nums text-rose-600 dark:text-[#EF4444] mt-0.5">
+              {unlockSummary.highImpactCount}
+            </p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">&ge;5% of supply</p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSubTab('grants')}
+            className="text-left p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] transition-colors"
+          >
+            <p className="text-xs text-slate-500 dark:text-slate-400">DAO Proposals</p>
+            <p className="text-lg font-bold font-mono tabular-nums text-[#0052FF] dark:text-[#38BDF8] mt-0.5">
+              {proposals.length}
+            </p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+              {grants.length} grants tracked
+            </p>
+          </button>
+
+          <div className="col-span-2 lg:col-span-1 p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] flex flex-col justify-between gap-1.5">
+            <div className="flex items-center justify-between text-xs">
+              <span className="text-slate-500 dark:text-slate-400">My Task Progress</span>
+              <span className="font-mono tabular-nums font-semibold text-emerald-600 dark:text-[#10B981]">
+                {campaignTaskProgress.pct}%
+              </span>
+            </div>
+            <div className="h-2 w-full rounded-full bg-slate-200 dark:bg-[#1E293B] overflow-hidden">
+              <div
+                className="h-full rounded-full bg-emerald-500 dark:bg-[#10B981] transition-all"
+                style={{ width: `${campaignTaskProgress.pct}%` }}
+              />
+            </div>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+              {campaignTaskProgress.doneTasks} / {campaignTaskProgress.totalTasks} steps completed
+            </p>
+          </div>
+        </div>
+      </section>
 
       {/* Multi-Chain Filter Buttons + 30+ Select */}
       <div className="flex flex-wrap items-center justify-between gap-3">

@@ -11,10 +11,10 @@ export const MODULE_SEO_META: Record<
   { title: string; description: string; shortName: string }
 > = {
   intelligence: {
-    shortName: 'QRYNTEX 2.0 Intelligence OS',
-    title: 'Qryntex — AI-Native Crypto Intelligence OS, Entity Graph & Signals',
+    shortName: 'QRYNTEX 3.0 Intelligence OS',
+    title: 'Qryntex — Crypto Intelligence OS, Live AI Q&A & Entity Graph',
     description:
-      'Unified crypto entity graph, multi-signal narrative intelligence, explainable market regime engine, and evidence-first research assistant across 54 sources.',
+      'Ask any crypto question grounded in live prices, DeFi yields, stablecoin pegs, VC rounds, entity graph links, and multi-signal alerts across 54 free sources.',
   },
   market: {
     shortName: 'Multi-Chain Market Pulse',
@@ -154,6 +154,7 @@ export interface ShareUrlParams {
   chain?: ChainKey;
   projectSlug?: string;
   address?: string;
+  q?: string;
 }
 
 export function buildShareUrl(params: ShareUrlParams): string {
@@ -172,6 +173,9 @@ export function buildShareUrl(params: ShareUrlParams): string {
   }
   if (params.address) {
     query.set('address', params.address);
+  }
+  if (params.q && params.q.trim()) {
+    query.set('q', params.q.trim().slice(0, 180));
   }
   const qs = query.toString();
   return qs ? `${base}?${qs}` : base;

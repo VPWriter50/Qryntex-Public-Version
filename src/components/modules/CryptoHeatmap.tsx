@@ -296,10 +296,17 @@ export const CryptoHeatmap: React.FC<CryptoHeatmapProps> = ({
   const summary = useMemo(() => {
     const gainers = weightedItems.filter((i) => i.pct >= 0).length;
     const losers = weightedItems.length - gainers;
+    const total = Math.max(1, weightedItems.length);
+    const avgPct =
+      weightedItems.length > 0
+        ? weightedItems.reduce((sum, i) => sum + i.pct, 0) / weightedItems.length
+        : 0;
     const sortedPct = [...weightedItems].sort((a, b) => b.pct - a.pct);
     return {
       gainers,
       losers,
+      advPct: Math.round((gainers / total) * 100),
+      avgPct,
       best: sortedPct[0] || null,
       worst: sortedPct[sortedPct.length - 1] || null,
     };
@@ -486,41 +493,68 @@ export const CryptoHeatmap: React.FC<CryptoHeatmapProps> = ({
       </div>
 
       {/* Market Breadth & Legend Bar */}
-      <div className="px-5 py-3 bg-slate-50/70 dark:bg-[#070B12] border-b border-slate-200 dark:border-[#1E293B] flex flex-wrap items-center justify-between gap-3 text-[13px]">
-        <div className="flex flex-wrap items-center gap-5 font-mono tabular-nums">
-          <span className="inline-flex items-center gap-1.5 text-emerald-600 dark:text-[#10B981] font-semibold">
-            <TrendingUp className="w-4 h-4" />
-            <span>{summary.gainers} Advancing</span>
-          </span>
-          <span className="inline-flex items-center gap-1.5 text-rose-600 dark:text-[#EF4444] font-semibold">
-            <TrendingDown className="w-4 h-4" />
-            <span>{summary.losers} Declining</span>
-          </span>
-          {summary.best && (
-            <span className="text-slate-600 dark:text-slate-300 hidden sm:inline">
-              Leader:{' '}
-              <strong className="text-emerald-600 dark:text-[#10B981]">
-                {summary.best.item.symbol} {formatPercent(summary.best.pct)}
+      <div className="px-5 py-3 bg-slate-50/70 dark:bg-[#070B12] border-b border-slate-200 dark:border-[#1E293B] space-y-2.5 text-[13px]">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-4 sm:gap-5 font-mono tabular-nums">
+            <span className="inline-flex items-center gap-1.5 text-emerald-600 dark:text-[#10B981] font-semibold">
+              <TrendingUp className="w-4 h-4" />
+              <span>
+                {summary.gainers} Adv ({summary.advPct}%)
+              </span>
+            </span>
+            <span className="inline-flex items-center gap-1.5 text-rose-600 dark:text-[#EF4444] font-semibold">
+              <TrendingDown className="w-4 h-4" />
+              <span>{summary.losers} Dec</span>
+            </span>
+            <span className="text-slate-600 dark:text-slate-300">
+              Eq-Wt Avg:{' '}
+              <strong
+                className={
+                  summary.avgPct >= 0
+                    ? 'text-emerald-600 dark:text-[#10B981]'
+                    : 'text-rose-600 dark:text-[#EF4444]'
+                }
+              >
+                {formatPercent(summary.avgPct)}
               </strong>
             </span>
-          )}
-          {summary.worst && summary.worst.pct < 0 && (
-            <span className="text-slate-600 dark:text-slate-300 hidden md:inline">
-              Laggard:{' '}
-              <strong className="text-rose-600 dark:text-[#EF4444]">
-                {summary.worst.item.symbol} {formatPercent(summary.worst.pct)}
-              </strong>
-            </span>
-          )}
+            {summary.best && (
+              <span className="text-slate-600 dark:text-slate-300 hidden sm:inline">
+                Leader:{' '}
+                <strong className="text-emerald-600 dark:text-[#10B981]">
+                  {summary.best.item.symbol} {formatPercent(summary.best.pct)}
+                </strong>
+              </span>
+            )}
+            {summary.worst && summary.worst.pct < 0 && (
+              <span className="text-slate-600 dark:text-slate-300 hidden md:inline">
+                Laggard:{' '}
+                <strong className="text-rose-600 dark:text-[#EF4444]">
+                  {summary.worst.item.symbol} {formatPercent(summary.worst.pct)}
+                </strong>
+              </span>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5 text-xs font-mono text-slate-500 dark:text-slate-400">
+            <span className="px-2 py-0.5 rounded bg-rose-600 text-white">&le;-7%</span>
+            <span className="px-2 py-0.5 rounded bg-rose-500/85 text-white">-2.5%</span>
+            <span className="px-2 py-0.5 rounded bg-rose-100 dark:bg-rose-950 text-rose-900 dark:text-rose-200">-0.1%</span>
+            <span className="px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-900 dark:text-emerald-200">+0.1%</span>
+            <span className="px-2 py-0.5 rounded bg-emerald-500/85 text-white">+2.5%</span>
+            <span className="px-2 py-0.5 rounded bg-emerald-600 text-white">&ge;+7%</span>
+          </div>
         </div>
 
-        <div className="flex items-center gap-1.5 text-xs font-mono text-slate-500 dark:text-slate-400">
-          <span className="px-2 py-0.5 rounded bg-rose-600 text-white">&le;-7%</span>
-          <span className="px-2 py-0.5 rounded bg-rose-500/85 text-white">-2.5%</span>
-          <span className="px-2 py-0.5 rounded bg-rose-100 dark:bg-rose-950 text-rose-900 dark:text-rose-200">-0.1%</span>
-          <span className="px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-900 dark:text-emerald-200">+0.1%</span>
-          <span className="px-2 py-0.5 rounded bg-emerald-500/85 text-white">+2.5%</span>
-          <span className="px-2 py-0.5 rounded bg-emerald-600 text-white">&ge;+7%</span>
+        <div className="h-1.5 w-full rounded-full overflow-hidden flex bg-slate-200 dark:bg-[#1E293B]">
+          <div
+            className="h-full bg-emerald-500 dark:bg-[#10B981] transition-all"
+            style={{ width: `${summary.advPct}%` }}
+          />
+          <div
+            className="h-full bg-rose-500 dark:bg-[#EF4444] transition-all"
+            style={{ width: `${Math.max(0, 100 - summary.advPct)}%` }}
+          />
         </div>
       </div>
 

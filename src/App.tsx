@@ -150,11 +150,14 @@ function readInitialUrlParams() {
     const chainParam = params.get('chain');
     const projectParam = params.get('project');
     const addressParam = params.get('address');
+    const qParam = params.get('q');
     const resolvedModule: ModuleId =
       modParam === 'binance'
         ? 'market'
         : isValidModuleId(modParam)
         ? modParam
+        : qParam
+        ? 'intelligence'
         : 'market';
     const initialMarketSubTab: MarketSubTab | null =
       modParam === 'binance' ? 'spot-terminal' : null;
@@ -165,6 +168,7 @@ function readInitialUrlParams() {
       chain: isValidChainKey(chainParam) ? chainParam : ('all' as ChainKey),
       project: projectParam?.trim() || null,
       address: addressParam?.trim() || null,
+      q: qParam?.trim() || null,
     };
   } catch {
     return {
@@ -173,6 +177,7 @@ function readInitialUrlParams() {
       chain: 'all' as ChainKey,
       project: null,
       address: null,
+      q: null,
     };
   }
 }
@@ -180,6 +185,7 @@ function readInitialUrlParams() {
 export default function App() {
   const [initialUrl] = useState(readInitialUrlParams);
   const [activeModule, setActiveModule] = useState<ModuleId>(initialUrl.module);
+  const [initialIntelQuestion, setInitialIntelQuestion] = useState<string | null>(initialUrl.q);
   const [marketSubTabRequest, setMarketSubTabRequest] = useState<{
     tab: MarketSubTab;
     symbol?: string;
@@ -609,6 +615,11 @@ export default function App() {
     setActiveModule('security');
   };
 
+  const handleAskIntelligence = useCallback((question: string) => {
+    setInitialIntelQuestion(question);
+    setActiveModule('intelligence');
+  }, []);
+
   const handleRequireWallet = () => {
     if (hasBrowserProvider) {
       connectBrowserWallet();
@@ -684,6 +695,15 @@ export default function App() {
     [triggeredAlerts]
   );
 
+  const stablecoinTotalUsd = useMemo(
+    () =>
+      stablecoins.reduce(
+        (sum, s) => sum + (Number.isFinite(s.circulatingUsd) ? s.circulatingUsd : 0),
+        0
+      ),
+    [stablecoins]
+  );
+
   return (
     <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#070B12] text-slate-900 dark:text-slate-100 flex transition-colors duration-150">
       <Sidebar
@@ -722,6 +742,9 @@ export default function App() {
             setShareModalOpen(true);
           }}
           onOpenPoints={() => setActiveModule('points')}
+          coins={coins}
+          stablecoinTotalUsd={stablecoinTotalUsd}
+          onAskIntelligence={handleAskIntelligence}
         />
 
         <main className="qryntex-main flex-1 px-5 py-6 md:px-8 md:py-7 max-w-[1440px] w-full mx-auto">
@@ -736,8 +759,11 @@ export default function App() {
               stablecoins={stablecoins}
               vcRaises={[...masterConfig.customRaises, ...vcRaises]}
               cryptoNews={[...masterConfig.customNews, ...cryptoNews]}
+              yields={yields}
               globalStats={globalStats}
               fearGreed={fearGreed}
+              initialQuestion={initialIntelQuestion}
+              onClearInitialQuestion={() => setInitialIntelQuestion(null)}
               onSelectModule={setActiveModule}
               onSelectProject={setSelectedProject}
               onSelectChain={handleSelectChain}
@@ -764,6 +790,8 @@ export default function App() {
               onOpenIntelligenceOs={() => setActiveModule('intelligence')}
               onOpenAlerts={() => setAlertsOpen(true)}
               unreadAlertsCount={unreadAlertsCount}
+              chainTvls={chainTvls}
+              onAskIntelligence={handleAskIntelligence}
               requestedSubTab={marketSubTabRequest}
             />
           )}
@@ -775,6 +803,7 @@ export default function App() {
               globalSelectedChain={selectedChain}
               onSelectProject={setSelectedProject}
               onOpenSubmitCorrection={() => handleOpenSubmitCorrection('')}
+              onAskIntelligence={handleAskIntelligence}
             />
           )}
 
@@ -785,6 +814,7 @@ export default function App() {
               projects={masterConfig.unifiedProjects}
               onSelectChain={handleSelectChain}
               onSelectProject={setSelectedProject}
+              onAskIntelligence={handleAskIntelligence}
             />
           )}
 
@@ -802,6 +832,7 @@ export default function App() {
               onRefresh={loadDefiFeeds}
               onOpenProModal={() => setProModalOpen(true)}
               onSelectProject={setSelectedProject}
+              onAskIntelligence={handleAskIntelligence}
             />
           )}
 
@@ -814,6 +845,7 @@ export default function App() {
               approvalRevokerUrl={masterConfig.monetization.approvalRevokerUrl}
               onOpenRoutersDirectory={() => setActiveModule('swap')}
               onOpenProModal={() => setProModalOpen(true)}
+              onAskIntelligence={handleAskIntelligence}
             />
           )}
 
@@ -829,6 +861,7 @@ export default function App() {
               onOpenBinanceModule={() => handleOpenSpotTerminal('BTCUSDT')}
               onOpenVenueTerminal={handleOpenVenueTerminal}
               onOpenSourcesPage={handleOpenDataSources}
+              onAskIntelligence={handleAskIntelligence}
             />
           )}
 
@@ -850,6 +883,7 @@ export default function App() {
               onRequireWallet={handleRequireWallet}
               onOpenProModal={() => setProModalOpen(true)}
               onSelectProject={setSelectedProject}
+              onAskIntelligence={handleAskIntelligence}
             />
           )}
 
@@ -862,6 +896,7 @@ export default function App() {
               projects={masterConfig.unifiedProjects}
               onSelectProject={setSelectedProject}
               onScanToken={handleScanTokenFromMarket}
+              onAskIntelligence={handleAskIntelligence}
             />
           )}
 
@@ -881,6 +916,7 @@ export default function App() {
               onSelectProject={setSelectedProject}
               onRefresh={() => loadMarketFeeds(selectedChain)}
               onOpenProModal={() => setProModalOpen(true)}
+              onAskIntelligence={handleAskIntelligence}
             />
           )}
 
@@ -894,6 +930,7 @@ export default function App() {
                 setVcFilterForFundraising(vcName);
                 setActiveModule('fundraising');
               }}
+              onAskIntelligence={handleAskIntelligence}
             />
           )}
 
@@ -903,6 +940,7 @@ export default function App() {
               customNews={masterConfig.customNews}
               isLoading={newsLoading}
               onRefresh={loadNewsFeeds}
+              onAskIntelligence={handleAskIntelligence}
             />
           )}
 
@@ -921,6 +959,7 @@ export default function App() {
               projects={masterConfig.unifiedProjects}
               onSelectProject={setSelectedProject}
               onNavigateToPoints={() => setActiveModule('points')}
+              onAskIntelligence={handleAskIntelligence}
             />
           )}
 
@@ -929,6 +968,7 @@ export default function App() {
               globalSelectedChain={selectedChain}
               walletAddress={wallet.address}
               events={masterConfig.events}
+              onAskIntelligence={handleAskIntelligence}
             />
           )}
 
@@ -955,6 +995,7 @@ export default function App() {
               approvalRevokerUrl={masterConfig.monetization.approvalRevokerUrl}
               onOpenProModal={() => setProModalOpen(true)}
               onScanToken={handleScanTokenFromMarket}
+              onAskIntelligence={handleAskIntelligence}
             />
           )}
 
@@ -965,11 +1006,17 @@ export default function App() {
               featuredItems={masterConfig.featuredItems}
               onOpenSponsorModal={() => setSponsorModalOpen(true)}
               onOpenSubmitCorrection={() => handleOpenSubmitCorrection('')}
+              onAskIntelligence={handleAskIntelligence}
             />
           )}
 
           {activeModule === 'tools' && (
-            <DeveloperTools livePrices={livePrices} gasMatrix={gasMatrix} chainTvls={chainTvls} />
+            <DeveloperTools
+              livePrices={livePrices}
+              gasMatrix={gasMatrix}
+              chainTvls={chainTvls}
+              onAskIntelligence={handleAskIntelligence}
+            />
           )}
 
           {activeModule === 'company' && (
@@ -1027,6 +1074,7 @@ export default function App() {
           handleOpenSubmitCorrection(name);
         }}
         onOpenAuthModal={() => setAuthModalOpen(true)}
+        onAskIntelligence={handleAskIntelligence}
       />
 
       <SubmitCorrectionModal
@@ -1098,10 +1146,20 @@ export default function App() {
         isOpen={commandPaletteOpen}
         onClose={() => setCommandPaletteOpen(false)}
         coins={coins}
+        protocols={protocols}
+        yields={yields}
+        cryptoNews={cryptoNews}
         config={masterConfig}
         onSelectModule={handleSelectModule}
         onSelectChain={handleSelectChain}
         onSelectProject={setSelectedProject}
+        onAskIntelligence={handleAskIntelligence}
+        onToggleTheme={handleToggleTheme}
+        onOpenShareKit={() => {
+          setShareModalTab('share');
+          setShareModalOpen(true);
+        }}
+        onOpenAlerts={() => setAlertsOpen(true)}
         onInspectAddress={(address, target, chainKey) => {
           if (target === 'security') {
             setScanTarget({ address, chainKey });
@@ -1119,6 +1177,7 @@ export default function App() {
         triggeredAlerts={triggeredAlerts}
         onAlertsChanged={() => setAlertsTick((t) => t + 1)}
         onOpenIntelligenceOs={() => setActiveModule('intelligence')}
+        onAskIntelligence={handleAskIntelligence}
       />
 
       <WatchlistDrawer
@@ -1126,7 +1185,9 @@ export default function App() {
         onClose={() => setWatchlistOpen(false)}
         walletAddress={wallet.address}
         config={masterConfig}
+        coins={coins}
         onSelectModule={handleSelectModule}
+        onAskIntelligence={handleAskIntelligence}
         onInspectWallet={(address, chainKey) => {
           setProfileTarget({ address, chainKey });
           setActiveModule('profiler');
@@ -1141,6 +1202,9 @@ export default function App() {
         selectedProject={selectedProject}
         globalStats={globalStats}
         fearGreed={fearGreed}
+        coins={coins}
+        protocols={protocols}
+        stablecoins={stablecoins}
         initialTab={shareModalTab}
         onSelectModule={handleSelectModule}
       />

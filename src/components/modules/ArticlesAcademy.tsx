@@ -43,6 +43,7 @@ interface ArticlesAcademyProps {
   projects?: ProjectProfile[];
   onSelectProject?: (project: ProjectProfile) => void;
   onNavigateToPoints?: () => void;
+  onAskIntelligence?: (question: string) => void;
 }
 
 type DateFilterWindow = '24h' | '7d' | '30d' | 'all';
@@ -132,6 +133,7 @@ export const ArticlesAcademy: React.FC<ArticlesAcademyProps> = ({
   projects = [],
   onSelectProject,
   onNavigateToPoints,
+  onAskIntelligence,
 }) => {
   const effectiveSources = useMemo(
     () =>
@@ -159,6 +161,29 @@ export const ArticlesAcademy: React.FC<ArticlesAcademyProps> = ({
 
   const [selectedArticle, setSelectedArticle] = useState<ArticleItem | null>(null);
   const [showSourcesModal, setShowSourcesModal] = useState(false);
+  const [readArticleIds, setReadArticleIds] = useState<string[]>(() => {
+    try {
+      const raw = window.localStorage.getItem('qryntex_read_articles_v1');
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : [];
+    } catch {
+      return [];
+    }
+  });
+
+  useEffect(() => {
+    if (!selectedArticle) return;
+    setReadArticleIds((prev) => {
+      if (prev.includes(selectedArticle.id)) return prev;
+      const next = [selectedArticle.id, ...prev].slice(0, 200);
+      try {
+        window.localStorage.setItem('qryntex_read_articles_v1', JSON.stringify(next));
+      } catch {
+        // ignore storage quota errors
+      }
+      return next;
+    });
+  }, [selectedArticle]);
 
   useEffect(() => {
     const mapped = mapChainKeyToTag(globalSelectedChain);
@@ -267,6 +292,29 @@ export const ArticlesAcademy: React.FC<ArticlesAcademyProps> = ({
     (t) => t.enabled && (t.status === 'unavailable' || t.status === 'restricted')
   ).length;
 
+  const researchAnalytics = useMemo(() => {
+    const total = items.length || 1;
+    const publisherMap = new Map<string, number>();
+    for (const item of items) {
+      publisherMap.set(item.sourceName, (publisherMap.get(item.sourceName) || 0) + 1);
+    }
+    const topPublishers = Array.from(publisherMap.entries())
+      .map(([name, count]) => ({
+        name,
+        count,
+        pct: Math.round((count / total) * 100),
+      }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 4);
+    const readInCurrent = items.filter((it) => readArticleIds.includes(it.id)).length;
+    const readPct = Math.round((readInCurrent / total) * 100);
+    const sourceHealthPct =
+      effectiveSources.length > 0
+        ? Math.round((activeFeedCount / effectiveSources.length) * 100)
+        : 0;
+    return { topPublishers, readInCurrent, readPct, sourceHealthPct };
+  }, [items, readArticleIds, activeFeedCount, effectiveSources.length]);
+
   return (
     <div className="space-y-6">
       {/* Page Header */}
@@ -331,7 +379,95 @@ export const ArticlesAcademy: React.FC<ArticlesAcademyProps> = ({
           </div>
         </div>
 
-        <div className="mt-4 pt-3.5 border-t border-slate-200 dark:border-[#1E293B] flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[13px] text-slate-500 dark:text-slate-400 tabular-nums">
+        <div className="mt-4 pt-3.5 border-t border-slate-200 dark:border-[#1E293B] space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+              Research Library &amp; Reading Progress
+            </span>
+            {onAskIntelligence && (
+              <button
+                type="button"
+                onClick={() =>
+                  onAskIntelligence(
+                    `Synthesize the key research themes across our latest crypto articles (${researchAnalytics.topPublishers
+                      .map((p) => p.name)
+                      .slice(0, 3)
+                      .join(', ')}) focusing on ${
+                      ecosystemFilter === 'All' ? 'Bitcoin, Ethereum, Solana, L2s, and RWA' : ecosystemFilter
+                    }.`
+                  )
+                }
+                className="self-start sm:self-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0052FF]/10 hover:bg-[#0052FF]/20 border border-[#0052FF]/25 text-xs font-medium text-[#0052FF] dark:text-[#38BDF8] transition-colors whitespace-nowrap"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>Ask AI Research Synthesis</span>
+              </button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+            <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] space-y-1.5">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-medium text-slate-700 dark:text-slate-300">Reading Progress</span>
+                <span className="font-mono tabular-nums font-semibold text-emerald-600 dark:text-[#10B981]">
+                  {researchAnalytics.readPct}%
+                </span>
+              </div>
+              <div className="h-2 w-full rounded-full bg-slate-200 dark:bg-[#1E293B] overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-emerald-500 dark:bg-[#10B981] transition-all"
+                  style={{ width: `${researchAnalytics.readPct}%` }}
+                />
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                {researchAnalytics.readInCurrent} of {items.length} loaded briefs opened
+              </p>
+            </div>
+
+            <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] space-y-1.5">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-medium text-slate-700 dark:text-slate-300">Active Source Health</span>
+                <span className="font-mono tabular-nums font-semibold text-[#0052FF] dark:text-[#38BDF8]">
+                  {researchAnalytics.sourceHealthPct}%
+                </span>
+              </div>
+              <div className="h-2 w-full rounded-full bg-slate-200 dark:bg-[#1E293B] overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-[#0052FF] dark:bg-[#38BDF8] transition-all"
+                  style={{ width: `${researchAnalytics.sourceHealthPct}%` }}
+                />
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                {activeFeedCount} active · {totalDuplicatesRemoved} duplicates stripped
+              </p>
+            </div>
+
+            <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] space-y-1.5">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-medium text-slate-700 dark:text-slate-300">Top Publishers</span>
+                <span className="text-[11px] text-slate-500 dark:text-slate-400">Click to filter</span>
+              </div>
+              <div className="space-y-1">
+                {researchAnalytics.topPublishers.slice(0, 3).map((pub) => (
+                  <button
+                    key={pub.name}
+                    type="button"
+                    onClick={() =>
+                      setPublisherFilter(publisherFilter === pub.name ? 'All' : pub.name)
+                    }
+                    className="w-full flex items-center justify-between gap-2 text-[11px] hover:text-[#0052FF] dark:hover:text-[#38BDF8] transition-colors"
+                  >
+                    <span className="truncate text-slate-700 dark:text-slate-300">{pub.name}</span>
+                    <span className="font-mono tabular-nums text-slate-500 dark:text-slate-400 shrink-0">
+                      {pub.count} ({pub.pct}%)
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[13px] text-slate-500 dark:text-slate-400 tabular-nums">
           <span>
             Stories indexed:{' '}
             <strong className="text-slate-900 dark:text-white font-mono">{items.length}</strong>
@@ -370,6 +506,7 @@ export const ArticlesAcademy: React.FC<ArticlesAcademyProps> = ({
               <span>Updated {formatTimeAgo(lastFetchedAt)}</span>
             </>
           )}
+          </div>
         </div>
       </section>
 

@@ -7,8 +7,10 @@ import { GoogleGenAI } from '@google/genai';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const PORT = Number(process.env.PORT || 3000);
 const IS_PROD = process.env.NODE_ENV === 'production';
+const PORT = IS_PROD
+  ? Number(process.env.PORT || 3000)
+  : Number(process.env.DEFAULT_APP_PORT || 3000);
 
 const ALLOWED_RSS_HOSTS = new Set([
   'news.google.com',
@@ -274,8 +276,8 @@ async function startServer() {
   // QRYNTEX 3.0 Internal Read-Only Intelligence API & Server-Side Gemini
   // =========================================================================
   const aiRateWindow = new Map<string, number[]>();
-  const AI_MAX_PER_HOUR = 15;
-  const MAX_AI_RATE_ENTRIES = 1000;
+  const AI_MAX_PER_HOUR = 45;
+  const MAX_AI_RATE_ENTRIES = 2000;
   let geminiClient: GoogleGenAI | null = null;
 
   function getGeminiClient(): GoogleGenAI | null {
@@ -326,7 +328,7 @@ async function startServer() {
       platform: 'QRYNTEX 3.0 Autonomous Crypto Intelligence Network',
       uptimeSec: Math.round(process.uptime()),
       aiSynthesisConfigured: Boolean(process.env.GEMINI_API_KEY?.trim()),
-      aiModel: 'gemini-helium',
+      aiModel: 'gemini-3.5-flash-lite',
       aiRateLimitPerHour: AI_MAX_PER_HOUR,
       rssAllowlistHosts: ALLOWED_RSS_HOSTS.size,
       cachedFeedsCount: rssCache.size,
@@ -343,6 +345,9 @@ async function startServer() {
         'GET /api/v1/intel/status',
         'GET /api/v1/intel/cache-feeds',
         'GET /api/v1/intel/schema',
+        'GET /api/llama?path=<allowlisted-defillama-path>',
+        'GET /api/market/pulse-live',
+        'POST /api/ai/ask',
         'POST /api/ai/investigate',
         'POST /api/ai/agent-plan',
       ],
@@ -460,8 +465,9 @@ async function startServer() {
 
       const interaction = await Promise.race([
         ai.interactions.create({
-          model: 'gemini-helium',
+          model: 'gemini-3.5-flash-lite',
           store: false,
+          generation_config: { thinking_level: 'minimal' },
           system_instruction:
             'You are the QRYNTEX 3.0 Crypto Intelligence Analyst. Answer strictly using the supplied evidenceBundle JSON. Never invent prices, URLs, funding figures, dates, or probabilities. Explicitly separate observed facts from analytical interpretation, flag missing or conflicting data, and never give guaranteed trading advice. Return concise, precise JSON matching the requested schema.',
           input: `Question: ${question}\n\nEvidence Bundle (JSON):\n${serializedEvidence}`,
@@ -517,7 +523,7 @@ async function startServer() {
       }
       res.json({
         status: 'ok',
-        model: 'gemini-helium',
+        model: 'gemini-3.5-flash-lite',
         rateLimitRemaining: rl.remaining,
         generatedAt: new Date().toISOString(),
         synthesis: parsed,
@@ -592,9 +598,9 @@ async function startServer() {
 
       const interaction = await Promise.race([
         ai.interactions.create({
-          model: 'gemini-helium',
+          model: 'gemini-3.5-flash-lite',
           store: false,
-          generation_config: { thinking_level: 'medium' },
+          generation_config: { thinking_level: 'low' },
           system_instruction:
             'You are the QRYNTEX Autonomous Research Strategist coordinating a 10-agent bounded blackboard using ONLY these exact agentOwner roles: IntelligenceCoordinator, DiscoveryAgent, MarketAgent, OnchainAgent, FundingAgent, NarrativeAgent, RiskAgent, OptimizationAgent, ResearchAgent, VerificationAgent. Produce a concise, auditable next-cycle action plan grounded STRICTLY in the supplied blackboardSnapshot JSON. Never fabricate prices, TVL, dates, URLs, or agent names. Do not mention quantum computing, qubits, annealing, or internal solver implementations in public output — refer only to diversified risk optimization, structural outlier monitoring, and chain cryptographic resilience. Clearly separate verified observations from hypotheses and flag data gaps.',
           input: `Mission objective: ${mission}\n\nBlackboard Snapshot (JSON):\n${serializedSnapshot}`,
@@ -661,8 +667,8 @@ async function startServer() {
 
       res.json({
         status: 'ok',
-        model: 'gemini-helium',
-        thinkingLevel: 'medium',
+        model: 'gemini-3.5-flash-lite',
+        thinkingLevel: 'low',
         mission,
         rateLimitRemaining: rl.remaining,
         generatedAt: new Date().toISOString(),
@@ -692,6 +698,284 @@ async function startServer() {
           ? 'AI service denied access. Check server configuration.'
           : 'Autonomous planner is temporarily unavailable.';
       res.status(status).json({ status: 'error', message: safeMessage });
+    }
+  });
+
+  // Universal Live-Data Q&A endpoint for Intelligence OS (answers ANY crypto/Web3 question grounded in live telemetry)
+  app.post('/api/ai/ask', async (req, res) => {
+    const clientIp = req.ip || req.socket.remoteAddress || 'local';
+    const rl = checkAiRateLimit(clientIp);
+    if (!rl.allowed) {
+      res.status(429).json({
+        status: 'error',
+        code: 'RATE_LIMITED',
+        message: `Rate limit reached (${AI_MAX_PER_HOUR} live AI answers per hour). Try deterministic lookup or retry shortly.`,
+      });
+      return;
+    }
+
+    const question = typeof req.body?.question === 'string' ? req.body.question.trim() : '';
+    const liveContext = req.body?.liveContext;
+    if (!question || question.length > 600) {
+      res.status(400).json({
+        status: 'error',
+        message: 'Provide a valid question between 1 and 600 characters.',
+      });
+      return;
+    }
+
+    const ai = getGeminiClient();
+    if (!ai) {
+      res.status(503).json({
+        status: 'error',
+        code: 'AI_KEY_UNCONFIGURED',
+        message: 'Live AI Q&A is not configured on this server. Using local deterministic retrieval.',
+      });
+      return;
+    }
+
+    const serializedContext = JSON.stringify(liveContext ?? {}).slice(0, 18000);
+    const AI_TIMEOUT_MS = 25000;
+
+    try {
+      const timeoutPromise = new Promise<never>((_, reject) => {
+        const timer = setTimeout(() => reject(new Error('AI_REQUEST_TIMEOUT')), AI_TIMEOUT_MS);
+        timer.unref?.();
+      });
+
+      const interaction = await Promise.race([
+        ai.interactions.create({
+          model: 'gemini-3.5-flash-lite',
+          store: false,
+          generation_config: { thinking_level: 'minimal' },
+          system_instruction:
+            'You are QRYNTEX Intelligence OS — an institutional, evidence-first crypto & Web3 research assistant. Answer ANY user question directly, clearly, and accurately. When citing live prices, TVL, yields, volumes, peg deviations, funding rounds, narratives, or news, use ONLY values present in the supplied liveContext JSON — never fabricate numbers, dates, URLs, or guarantees. For general crypto/DeFi/blockchain/education questions not tied to a single number in liveContext, explain the concept accurately and tie it back to relevant live QRYNTEX telemetry when available. Explicitly separate verified live facts from analytical interpretation, note any missing live data honestly, and never provide personalized financial advice or return guarantees. Never mention quantum computing, qubits, QUBO, annealing, or internal solver implementation details in public answers.',
+          input: `User Question: ${question}\n\nLive QRYNTEX Telemetry Snapshot (JSON):\n${serializedContext}`,
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: {
+              type: 'object',
+              properties: {
+                directAnswer: { type: 'string' },
+                verifiedFacts: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      text: { type: 'string' },
+                      sourceName: { type: 'string' },
+                      url: { type: 'string' },
+                    },
+                    required: ['text'],
+                  },
+                },
+                calculatedSignals: {
+                  type: 'array',
+                  items: { type: 'string' },
+                },
+                interpretation: { type: 'string' },
+                missingEvidence: {
+                  type: 'array',
+                  items: { type: 'string' },
+                },
+                confidenceScore: { type: 'integer' },
+                suggestedFollowUps: {
+                  type: 'array',
+                  items: { type: 'string' },
+                },
+              },
+              required: [
+                'directAnswer',
+                'verifiedFacts',
+                'calculatedSignals',
+                'interpretation',
+                'missingEvidence',
+                'confidenceScore',
+                'suggestedFollowUps',
+              ],
+            },
+          },
+        }),
+        timeoutPromise,
+      ]);
+
+      const rawText = interaction.output_text?.trim();
+      if (!rawText) {
+        res.status(502).json({ status: 'error', message: 'Live AI returned an empty answer.' });
+        return;
+      }
+
+      let parsed: Record<string, unknown>;
+      try {
+        parsed = JSON.parse(rawText) as Record<string, unknown>;
+      } catch {
+        res.status(502).json({ status: 'error', message: 'Live AI returned malformed output.' });
+        return;
+      }
+
+      res.json({
+        status: 'ok',
+        model: 'gemini-3.5-flash-lite',
+        rateLimitRemaining: rl.remaining,
+        generatedAt: new Date().toISOString(),
+        answer: parsed,
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      const status = /AI_REQUEST_TIMEOUT/i.test(msg)
+        ? 504
+        : /429|RESOURCE_EXHAUSTED/i.test(msg)
+        ? 429
+        : /503|UNAVAILABLE|high demand/i.test(msg)
+        ? 503
+        : /403|PERMISSION_DENIED/i.test(msg)
+        ? 403
+        : 502;
+      const safeMessage =
+        status === 504
+          ? 'Live AI answer timed out. Please retry shortly.'
+          : status === 429
+          ? 'Live AI rate limit reached. Please retry shortly.'
+          : 'Live AI is temporarily unavailable.';
+      res.status(status).json({ status: 'error', message: safeMessage });
+    }
+  });
+
+  // Strict allowlisted read-only DefiLlama proxy with in-memory caching for surge traffic
+  const llamaCache = new Map<string, { cachedAtMs: number; payload: unknown }>();
+  const LLAMA_CACHE_TTL_MS = 3 * 60 * 1000;
+  const MAX_LLAMA_CACHE_ENTRIES = 16;
+  const ALLOWED_LLAMA_TARGETS: Record<string, string> = {
+    'v2/chains': 'https://api.llama.fi/v2/chains',
+    protocols: 'https://api.llama.fi/protocols',
+    'overview/dexs': 'https://api.llama.fi/overview/dexs?excludeTotalDataChart=true&excludeTotalDataChartBreakdown=true',
+    'overview/fees': 'https://api.llama.fi/overview/fees?excludeTotalDataChart=true&excludeTotalDataChartBreakdown=true',
+    stablecoins: 'https://stablecoins.llama.fi/stablecoins?includePrices=true',
+  };
+
+  app.get('/api/llama', async (req, res) => {
+    const rawPath = typeof req.query.path === 'string' ? req.query.path.trim().replace(/^\/+/, '') : '';
+    const targetUrl = ALLOWED_LLAMA_TARGETS[rawPath];
+    if (!targetUrl) {
+      res.status(403).json({ status: 'error', message: 'DefiLlama path not in allowlist.' });
+      return;
+    }
+
+    const cached = llamaCache.get(rawPath);
+    if (cached && Date.now() - cached.cachedAtMs < LLAMA_CACHE_TTL_MS) {
+      res.setHeader('X-Qryntex-Cache', 'HIT');
+      res.setHeader('Cache-Control', 'public, max-age=120, s-maxage=180');
+      res.json(cached.payload);
+      return;
+    }
+
+    try {
+      const upstream = await fetch(targetUrl, {
+        headers: {
+          Accept: 'application/json',
+          'User-Agent': 'QRYNTEX-DataProxy/1.1',
+        },
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!upstream.ok) {
+        if (cached) {
+          res.setHeader('X-Qryntex-Cache', 'STALE');
+          res.json(cached.payload);
+          return;
+        }
+        res.status(upstream.status).json({ status: 'error', httpStatus: upstream.status });
+        return;
+      }
+      const payload = (await upstream.json()) as unknown;
+      setBoundedMapEntry(llamaCache, rawPath, { cachedAtMs: Date.now(), payload }, MAX_LLAMA_CACHE_ENTRIES);
+      res.setHeader('X-Qryntex-Cache', 'MISS');
+      res.setHeader('Cache-Control', 'public, max-age=120, s-maxage=180');
+      res.json(payload);
+    } catch {
+      if (cached) {
+        res.setHeader('X-Qryntex-Cache', 'STALE');
+        res.json(cached.payload);
+        return;
+      }
+      res.status(502).json({ status: 'error', message: 'DefiLlama upstream request failed.' });
+    }
+  });
+
+  // High-throughput server-cached live market snapshot (zero keys, scales to 10K+ visitors)
+  let pulseCache: { cachedAtMs: number; payload: Record<string, unknown> } | null = null;
+  const PULSE_CACHE_TTL_MS = 90 * 1000;
+
+  app.get('/api/market/pulse-live', async (_req, res) => {
+    if (pulseCache && Date.now() - pulseCache.cachedAtMs < PULSE_CACHE_TTL_MS) {
+      res.setHeader('X-Qryntex-Cache', 'HIT');
+      res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=90');
+      res.json(pulseCache.payload);
+      return;
+    }
+
+    try {
+      const [fngRes, binanceRes, chainsRes] = await Promise.all([
+        fetch('https://api.alternative.me/fng/?limit=1', { signal: AbortSignal.timeout(6000) })
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null),
+        fetch(
+          'https://api.binance.com/api/v3/ticker/24hr?symbols=' +
+            encodeURIComponent(JSON.stringify(['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'XRPUSDT'])),
+          { signal: AbortSignal.timeout(6000) }
+        )
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null),
+        fetch('https://api.llama.fi/v2/chains', { signal: AbortSignal.timeout(7000) })
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null),
+      ]);
+
+      const fngItem = (fngRes as { data?: Array<{ value: string; value_classification: string }> } | null)?.data?.[0];
+      const tickers = Array.isArray(binanceRes)
+        ? binanceRes.map((t: Record<string, unknown>) => ({
+            symbol: String(t.symbol || '').replace(/USDT$/, ''),
+            priceUsd: Number(t.lastPrice || 0),
+            change24hPct: Number(t.priceChangePercent || 0),
+            quoteVolume24hUsd: Number(t.quoteVolume || 0),
+          }))
+        : [];
+      const topChains = Array.isArray(chainsRes)
+        ? (chainsRes as Array<{ name?: string; tvl?: number }>)
+            .filter((c) => typeof c.tvl === 'number' && c.tvl > 0)
+            .sort((a, b) => (b.tvl || 0) - (a.tvl || 0))
+            .slice(0, 10)
+            .map((c) => ({ name: String(c.name || ''), tvlUsd: Math.round(Number(c.tvl || 0)) }))
+        : [];
+      const totalDefiTvlUsd = topChains.reduce((s, c) => s + c.tvlUsd, 0);
+
+      const payload: Record<string, unknown> = {
+        ok: true,
+        fetchedAt: new Date().toISOString(),
+        sources: {
+          fearGreed: Boolean(fngItem),
+          spotTickers: tickers.length > 0,
+          chainTvls: topChains.length > 0,
+        },
+        fearGreed: fngItem
+          ? { value: Number(fngItem.value), classification: fngItem.value_classification }
+          : null,
+        spotTickers: tickers,
+        topChains,
+        top10ChainTvlUsd: totalDefiTvlUsd,
+      };
+
+      pulseCache = { cachedAtMs: Date.now(), payload };
+      res.setHeader('X-Qryntex-Cache', 'MISS');
+      res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=90');
+      res.json(payload);
+    } catch {
+      if (pulseCache) {
+        res.setHeader('X-Qryntex-Cache', 'STALE');
+        res.json(pulseCache.payload);
+        return;
+      }
+      res.status(502).json({ ok: false, message: 'Live market pulse temporarily unavailable.' });
     }
   });
 

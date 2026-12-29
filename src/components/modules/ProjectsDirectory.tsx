@@ -4,6 +4,7 @@ import {
   FileEdit,
   FolderKanban,
   Search,
+  Sparkles,
   Star,
 } from 'lucide-react';
 import { CHAIN_CONFIGS } from '../../data/chains';
@@ -20,6 +21,7 @@ interface ProjectsDirectoryProps {
   globalSelectedChain: ChainKey;
   onSelectProject: (project: ProjectProfile) => void;
   onOpenSubmitCorrection: () => void;
+  onAskIntelligence?: (question: string) => void;
 }
 
 export const ProjectsDirectory: React.FC<ProjectsDirectoryProps> = ({
@@ -28,6 +30,7 @@ export const ProjectsDirectory: React.FC<ProjectsDirectoryProps> = ({
   globalSelectedChain,
   onSelectProject,
   onOpenSubmitCorrection,
+  onAskIntelligence,
 }) => {
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('All');
@@ -102,6 +105,40 @@ export const ProjectsDirectory: React.FC<ProjectsDirectoryProps> = ({
     [projects, coinLookup]
   );
 
+  const directoryAnalytics = useMemo(() => {
+    const total = projects.length || 1;
+    const verifiedCount = projects.filter(
+      (p) => normalizeEvidenceStatus(p.primaryEvidenceStatus) === 'Verified'
+    ).length;
+    const featuredCount = projects.filter((p) => Boolean(p.isFeatured)).length;
+    const categoryCounts = new Map<string, number>();
+    for (const p of projects) {
+      const cat = p.category.split('/')[0].trim() || 'Other';
+      categoryCounts.set(cat, (categoryCounts.get(cat) || 0) + 1);
+    }
+    const topCategories = Array.from(categoryCounts.entries())
+      .map(([name, count]) => ({
+        name,
+        count,
+        pct: (count / total) * 100,
+      }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 5);
+    const uniqueChains = new Set<string>();
+    for (const p of projects) {
+      for (const ch of p.chains) {
+        if (ch.trim()) uniqueChains.add(ch.trim());
+      }
+    }
+    return {
+      verifiedCount,
+      verifiedPct: Math.round((verifiedCount / total) * 100),
+      featuredCount,
+      uniqueChainCount: uniqueChains.size,
+      topCategories,
+    };
+  }, [projects]);
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -135,6 +172,120 @@ export const ProjectsDirectory: React.FC<ProjectsDirectoryProps> = ({
           <span>Submit Project / Correction</span>
         </button>
       </div>
+
+      {/* Registry Intelligence Strip */}
+      <section className="p-4 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+              Registry Intelligence &amp; Coverage
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Live price cross-matching and evidence verification across {directoryAnalytics.uniqueChainCount} indexed networks.
+            </p>
+          </div>
+          {onAskIntelligence && (
+            <button
+              type="button"
+              onClick={() =>
+                onAskIntelligence(
+                  `Compare the top ${directoryAnalytics.topCategories
+                    .slice(0, 3)
+                    .map((c) => c.name)
+                    .join(', ')} Web3 projects by live fundamentals, security posture, and ecosystem traction.`
+                )
+              }
+              className="self-start sm:self-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0052FF]/10 hover:bg-[#0052FF]/20 border border-[#0052FF]/25 text-xs font-medium text-[#0052FF] dark:text-[#38BDF8] transition-colors whitespace-nowrap"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Ask AI Compare Top Projects</span>
+            </button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
+            <p className="text-xs text-slate-500 dark:text-slate-400">Total Profiles</p>
+            <p className="text-lg font-bold font-mono tabular-nums text-slate-900 dark:text-white mt-0.5">
+              {projects.length}
+            </p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+              {directoryAnalytics.featuredCount} featured leaders
+            </p>
+          </div>
+          <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
+            <p className="text-xs text-slate-500 dark:text-slate-400">Live-Priced Matches</p>
+            <p className="text-lg font-bold font-mono tabular-nums text-emerald-600 dark:text-[#10B981] mt-0.5">
+              {matchedLiveCount}
+            </p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+              {projects.length > 0 ? Math.round((matchedLiveCount / projects.length) * 100) : 0}% real-time quotes
+            </p>
+          </div>
+          <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
+            <p className="text-xs text-slate-500 dark:text-slate-400">Verified Evidence</p>
+            <p className="text-lg font-bold font-mono tabular-nums text-[#0052FF] dark:text-[#38BDF8] mt-0.5">
+              {directoryAnalytics.verifiedPct}%
+            </p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+              {directoryAnalytics.verifiedCount} of {projects.length} profiles
+            </p>
+          </div>
+          <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
+            <p className="text-xs text-slate-500 dark:text-slate-400">Active View</p>
+            <p className="text-lg font-bold font-mono tabular-nums text-slate-900 dark:text-white mt-0.5">
+              {filtered.length}
+            </p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+              Matching current filters
+            </p>
+          </div>
+        </div>
+
+        {directoryAnalytics.topCategories.length > 0 && (
+          <div className="pt-1 space-y-2">
+            <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+              <span className="font-medium text-slate-700 dark:text-slate-300">Category Coverage</span>
+              <span className="tabular-nums">Click to filter</span>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-2.5">
+              {directoryAnalytics.topCategories.map((cat) => {
+                const isSelected = categoryFilter === cat.name;
+                return (
+                  <button
+                    key={cat.name}
+                    type="button"
+                    onClick={() => {
+                      setCategoryFilter(isSelected ? 'All' : cat.name);
+                      setPage(1);
+                    }}
+                    className={`text-left p-2.5 rounded-lg border transition-colors ${
+                      isSelected
+                        ? 'bg-[#0052FF]/10 border-[#0052FF] dark:border-[#38BDF8]'
+                        : 'bg-slate-50 dark:bg-[#070B12] border-slate-200 dark:border-[#1E293B] hover:border-slate-300 dark:hover:border-slate-600'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-medium text-slate-800 dark:text-slate-200 truncate">
+                        {cat.name}
+                      </span>
+                      <span className="font-mono tabular-nums text-slate-500 dark:text-slate-400 shrink-0">
+                        {cat.count}
+                      </span>
+                    </div>
+                    <div className="mt-1.5 h-1.5 w-full rounded-full bg-slate-200 dark:bg-[#1E293B] overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-[#0052FF] dark:bg-[#38BDF8]"
+                        style={{ width: `${Math.max(6, Math.round(cat.pct))}%` }}
+                      />
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </section>
 
       {/* Filters */}
       <div className="p-4 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] flex flex-col md:flex-row md:items-center justify-between gap-3">

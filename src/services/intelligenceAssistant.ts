@@ -1,9 +1,15 @@
 import type {
   AnomalyEvent,
+  ChainTvlItem,
   CoinMarketItem,
+  CryptoNewsItem,
   DefiProtocol,
+  DefiYieldPool,
+  DexOverviewItem,
   FearGreedData,
   GlobalMarketStats,
+  RwaAssetItem,
+  StablecoinAsset,
   VcRaiseItem,
 } from '../types';
 import {
@@ -82,17 +88,142 @@ export interface AssistantContext {
   vcRaises: VcRaiseItem[];
   coins?: CoinMarketItem[];
   protocols?: DefiProtocol[];
+  stablecoins?: StablecoinAsset[];
+  chainTvls?: ChainTvlItem[];
+  dexOverview?: DexOverviewItem[];
+  cryptoNews?: CryptoNewsItem[];
+  yields?: DefiYieldPool[];
+  rwaAssets?: RwaAssetItem[];
 }
 
 export const STARTER_PROMPTS = [
   'Which crypto narratives show the strongest multi-signal momentum right now?',
-  'Which blockchain ecosystems are gaining the most activity?',
-  'Which projects have credible recent funding information?',
-  'What significant market, protocol, or peg anomalies are active?',
+  'Which DeFi pools offer the highest risk-adjusted yields today?',
+  'Check stablecoin pegs, supply leaders, and any active drift.',
+  'What are today’s top gainers, losers, and BTC/ETH/SOL prices?',
+  'Which DEXs lead 24h trading volume right now?',
   'Compare Ethereum vs Solana across TVL, activity, and evidence.',
-  'Summarize the current market regime and risk signals.',
   'Which assets form an optimal diversified risk-balanced basket right now?',
+  'Summarize today’s breaking crypto news and active anomalies.',
 ];
+
+export function buildLiveAssistantContextSnapshot(ctx: AssistantContext): Record<string, unknown> {
+  const coins = (ctx.coins ?? []).slice(0, 15).map((c) => ({
+    symbol: c.symbol.toUpperCase(),
+    name: c.name,
+    priceUsd: c.current_price,
+    change24hPct: Number((c.price_change_percentage_24h ?? 0).toFixed(2)),
+    marketCapUsd: c.market_cap,
+    volume24hUsd: c.total_volume,
+  }));
+  const protocols = (ctx.protocols ?? []).slice(0, 15).map((p) => ({
+    name: p.name,
+    category: p.category,
+    tvlUsd: Math.round(p.tvl),
+    change7dPct: p.change_7d != null ? Number(p.change_7d.toFixed(2)) : null,
+    chains: (p.chains || []).slice(0, 5),
+  }));
+  const chains = (ctx.chainTvls ?? []).slice(0, 12).map((ch) => ({
+    name: ch.name,
+    tvlUsd: Math.round(ch.tvl),
+  }));
+  const stablecoins = (ctx.stablecoins ?? []).slice(0, 10).map((s) => ({
+    symbol: s.symbol,
+    name: s.name,
+    priceUsd: s.price,
+    supplyUsd: Math.round(s.circulatingUsd || 0),
+    pegDeviationPct:
+      s.price !== null && s.price !== undefined
+        ? Number((Math.abs(s.price - 1) * 100).toFixed(3))
+        : null,
+  }));
+  const dexs = (ctx.dexOverview ?? []).slice(0, 10).map((d) => ({
+    name: d.displayName || d.name,
+    total24hUsd: d.total24h,
+    change1dPct: d.change_1d,
+    chains: (d.chains || []).slice(0, 4),
+  }));
+  const yields = [...(ctx.yields ?? [])]
+    .filter((y) => (y.tvlUsd || 0) >= 5_000_000 && (y.apy || 0) > 0 && (y.apy || 0) < 250)
+    .sort((a, b) => (b.apy || 0) - (a.apy || 0))
+    .slice(0, 10)
+    .map((y) => ({
+      project: y.project,
+      chain: y.chain,
+      symbol: y.symbol,
+      apyPct: Number((y.apy || 0).toFixed(2)),
+      tvlUsd: Math.round(y.tvlUsd || 0),
+      stablecoin: Boolean(y.stablecoin),
+    }));
+  const raises = (ctx.vcRaises ?? [])
+    .filter((r) => (r.amount || 0) > 0)
+    .slice(0, 8)
+    .map((r) => ({
+      name: r.name,
+      round: r.round,
+      amountMillionUsd: r.amount,
+      leadInvestors: r.leadInvestors,
+      category: r.category,
+      sourceUrl: r.sourceUrl,
+    }));
+  const news = (ctx.cryptoNews ?? []).slice(0, 8).map((n) => ({
+    title: n.title,
+    source: n.source,
+    url: n.url,
+  }));
+  const rwa = (ctx.rwaAssets ?? []).slice(0, 8).map((a) => ({
+    name: a.name,
+    ticker: a.tokenTicker,
+    issuer: a.issuer,
+    assetClass: a.assetClass,
+    chains: a.chains,
+    tvlUsd: a.tvlUsd,
+    apyLabel: a.apyLabel,
+  }));
+
+  return {
+    asOf: new Date().toISOString(),
+    marketRegime: {
+      label: ctx.signals.marketRegime.regime,
+      compositeScore: ctx.signals.marketRegime.compositeScore,
+      summary: ctx.signals.marketRegime.summary,
+    },
+    globalStats: ctx.globalStats
+      ? {
+          totalMarketCapUsd: ctx.globalStats.totalMarketCapUsd,
+          totalVolume24hUsd: ctx.globalStats.totalVolume24hUsd,
+          btcDominancePct: ctx.globalStats.btcDominance,
+          marketCapChange24hPct: ctx.globalStats.marketCapChange24h,
+        }
+      : null,
+    fearGreed: ctx.fearGreed
+      ? { value: ctx.fearGreed.value, classification: ctx.fearGreed.classification }
+      : null,
+    topCoins: coins,
+    topProtocols: protocols,
+    topChains: chains,
+    stablecoins,
+    topDexs: dexs,
+    topYieldPools: yields,
+    topNarratives: ctx.signals.narratives.slice(0, 6).map((n) => ({
+      name: n.name,
+      score: n.score,
+      stage: n.stage,
+      independentSourceCount: n.independentSourceCount,
+    })),
+    activeAnomalies: ctx.anomalies.slice(0, 6).map((a) => ({
+      severity: a.severity,
+      entity: a.entity,
+      summary: a.summary,
+      sourceName: a.sourceName,
+      sourceUrl: a.sourceUrl,
+    })),
+    recentRaises: raises,
+    latestNews: news,
+    rwaAssets: rwa,
+    graphStats: ctx.graph.stats,
+  };
+}
 
 export function loadSavedResearch(): SavedResearchReport[] {
   if (typeof window === 'undefined' || !window.localStorage) return [];
@@ -601,6 +732,263 @@ export function askIntelligenceAssistant(
     };
   }
 
+  // 2d. Live DeFi Yields & APY opportunities
+  if (/\b(yield|yields|apy|apr|farm|farming|staking|lending|lend|borrow|earn)\b/i.test(ql)) {
+    const pools = [...(ctx.yields ?? [])]
+      .filter((y) => (y.tvlUsd || 0) >= 1_000_000 && (y.apy || 0) > 0 && (y.apy || 0) < 300)
+      .sort((a, b) => (b.tvlUsd || 0) - (a.tvlUsd || 0))
+      .slice(0, 6);
+    if (pools.length > 0) {
+      const bestApy = [...pools].sort((a, b) => (b.apy || 0) - (a.apy || 0))[0];
+      const stablePools = pools.filter((p) => p.stablecoin);
+      return {
+        intentMatched: 'yield_opportunities',
+        directAnswer:
+          `Tracking ${ctx.yields?.length || 0} live DeFi yield pools. Among top liquid pools (>= $1M TVL), highest APY is **${bestApy.project} ${bestApy.symbol}** on ${bestApy.chain} at **${bestApy.apy.toFixed(2)}% APY** (${formatUsd(bestApy.tvlUsd, true)} TVL).`,
+        verifiedFacts: pools.map((y) => ({
+          text: `${y.project} — ${y.symbol} (${y.chain}): ${y.apy.toFixed(2)}% APY · ${formatUsd(y.tvlUsd, true)} TVL${y.stablecoin ? ' · Stablecoin' : ''}.`,
+          citation: {
+            label: 'DefiLlama Yields',
+            url: 'https://defillama.com/yields',
+            sourceName: 'DefiLlama',
+            status: 'Source-Reported',
+          },
+        })),
+        calculatedSignals: [
+          `Liquid stablecoin pools in top cohort: ${stablePools.length}/${pools.length}.`,
+          `Average APY across featured high-TVL pools: ${(pools.reduce((s, p) => s + p.apy, 0) / pools.length).toFixed(2)}%.`,
+        ],
+        interpretation:
+          'High TVL pools typically carry deeper liquidity and lower exit slippage than ultra-high APY incentive farms. Always inspect smart-contract audits and impermanent loss before allocating.',
+        missingEvidence: [
+          'Reward-token emission decay and protocol governance changes can alter net realized APY rapidly.',
+        ],
+        confidenceScore: 86,
+        dataCoverageLabel: `${ctx.yields?.length || 0} live yield pools indexed`,
+        suggestedFollowUps: [
+          'Check stablecoin pegs, supply leaders, and any active drift.',
+          'Which DEXs lead 24h trading volume right now?',
+          'Which assets form an optimal diversified risk-balanced basket right now?',
+        ],
+        referencedNodeIds: [],
+      };
+    }
+  }
+
+  // 2e. Stablecoin Pegs & Supply Leaders
+  if (/\b(stablecoin|stablecoins|usdt|usdc|dai|usde|pyusd|peg|depeg|tether|circle)\b/i.test(ql)) {
+    const stables = [...(ctx.stablecoins ?? [])]
+      .sort((a, b) => (b.circulatingUsd || 0) - (a.circulatingUsd || 0))
+      .slice(0, 6);
+    if (stables.length > 0) {
+      const totalSupply = (ctx.stablecoins ?? []).reduce((s, x) => s + (x.circulatingUsd || 0), 0);
+      const drifting = (ctx.stablecoins ?? []).filter(
+        (s) => s.price !== null && s.price !== undefined && Math.abs(s.price - 1) >= 0.004
+      );
+      return {
+        intentMatched: 'stablecoin_peg_supply',
+        directAnswer:
+          `Tracked stablecoin supply stands at **${formatUsd(totalSupply, true)}** across ${ctx.stablecoins?.length || 0} assets led by ${stables[0].symbol} (${formatUsd(stables[0].circulatingUsd, true)}). ` +
+          (drifting.length > 0
+            ? `Active peg drift (>=0.4%): ${drifting.slice(0, 3).map((d) => `${d.symbol} at $${(d.price ?? 1).toFixed(4)}`).join(', ')}.`
+            : 'All major tracked stablecoins are currently holding tightly near their $1.00 peg.'),
+        verifiedFacts: stables.map((s) => ({
+          text: `${s.name} (${s.symbol}): ${formatUsd(s.circulatingUsd, true)} supply · Price $${(s.price ?? 1).toFixed(4)} (${(Math.abs((s.price ?? 1) - 1) * 100).toFixed(2)}% off $1).`,
+          citation: {
+            label: 'DefiLlama Stablecoins',
+            url: 'https://defillama.com/stablecoins',
+            sourceName: 'DefiLlama',
+            status: 'Source-Reported',
+          },
+        })),
+        calculatedSignals: [
+          `Top-2 dominance (${stables.slice(0, 2).map((s) => s.symbol).join(' + ')}): ${totalSupply > 0 ? (((stables[0].circulatingUsd + (stables[1]?.circulatingUsd || 0)) / totalSupply) * 100).toFixed(1) : '0'}%.`,
+          `Drifting assets (>=0.4% from $1.00): ${drifting.length}.`,
+        ],
+        interpretation:
+          'Stablecoin supply expansion typically reflects fresh on-chain dry powder and liquidity velocity, while sustained secondary-market peg discounts warrant checking redemption queues and reserve attestations.',
+        missingEvidence: [
+          'Real-time bank reserve attestations update monthly or quarterly per issuer disclosures.',
+        ],
+        confidenceScore: 88,
+        dataCoverageLabel: `${ctx.stablecoins?.length || 0} live stablecoins monitored`,
+        suggestedFollowUps: [
+          'Which DeFi pools offer the highest risk-adjusted yields today?',
+          'What significant market, protocol, or peg anomalies are active?',
+          'Summarize the current market regime and risk signals.',
+        ],
+        referencedNodeIds: [],
+      };
+    }
+  }
+
+  // 2f. DEX 24h Volume Leaderboard
+  if (/\b(dex|dexs|dexes|swap volume|trading volume|uniswap|raydium|jupiter|hyperliquid|pancake)\b/i.test(ql)) {
+    const dexs = [...(ctx.dexOverview ?? [])]
+      .filter((d) => (d.total24h || 0) > 0)
+      .sort((a, b) => (b.total24h || 0) - (a.total24h || 0))
+      .slice(0, 6);
+    if (dexs.length > 0) {
+      const total24h = dexs.reduce((s, d) => s + (d.total24h || 0), 0);
+      return {
+        intentMatched: 'dex_volume_leaderboard',
+        directAnswer:
+          `Leading decentralized venues over 24h are **${dexs.slice(0, 3).map((d) => `${d.displayName || d.name} (${formatUsd(d.total24h || 0, true)})`).join(', ')}**. Combined 24h turnover among top-6 DEXs: **${formatUsd(total24h, true)}**.`,
+        verifiedFacts: dexs.map((d) => ({
+          text: `${d.displayName || d.name}: ${formatUsd(d.total24h || 0, true)} (24h)${d.chains?.length ? ` · ${d.chains.slice(0, 3).join(', ')}` : ''}${d.change_1d !== null && d.change_1d !== undefined ? ` · ${formatPercent(d.change_1d)} 1d Δ` : ''}.`,
+          citation: {
+            label: 'DefiLlama DEXs',
+            url: d.url || 'https://defillama.com/dexs',
+            sourceName: 'DefiLlama',
+            status: 'Source-Reported',
+          },
+        })),
+        calculatedSignals: [
+          `Leader share inside top-6: ${total24h > 0 ? (((dexs[0].total24h || 0) / total24h) * 100).toFixed(1) : '0'}% (${dexs[0].displayName || dexs[0].name}).`,
+        ],
+        interpretation:
+          'DEX turnover concentration reveals where active retail and MEV/arbitrage order flow is settling. Compare volume alongside TVL efficiency inside DeFi, Yields & RWA.',
+        missingEvidence: [
+          'Wash-trading filters rely on DefiLlama venue attribution and may lag newly launched perps venues.',
+        ],
+        confidenceScore: 87,
+        dataCoverageLabel: `${ctx.dexOverview?.length || 0} live DEX venues tracked`,
+        suggestedFollowUps: [
+          'Which blockchain ecosystems are gaining the most activity?',
+          'Which DeFi pools offer the highest risk-adjusted yields today?',
+          'What are today’s top gainers, losers, and BTC/ETH/SOL prices?',
+        ],
+        referencedNodeIds: [],
+      };
+    }
+  }
+
+  // 2g. Token Prices, Top Gainers & Losers
+  if (/\b(gainer|gainers|loser|losers|pump|dump|top coin|best performing|worst performing|price of|how much is|prices|btc price|eth price|sol price|spot)\b/i.test(ql)) {
+    const coins = (ctx.coins ?? []).filter((c) => typeof c.current_price === 'number' && c.current_price > 0);
+    if (coins.length > 0) {
+      const majSymbols = ['btc', 'eth', 'sol', 'bnb', 'xrp'];
+      const majors = majSymbols
+        .map((s) => coins.find((c) => c.symbol.toLowerCase() === s))
+        .filter((c): c is CoinMarketItem => Boolean(c));
+      const sorted = [...coins].sort(
+        (a, b) => (b.price_change_percentage_24h || 0) - (a.price_change_percentage_24h || 0)
+      );
+      const gainers = sorted.slice(0, 3);
+      const losers = sorted.slice(-3).reverse();
+      return {
+        intentMatched: 'token_movers_and_prices',
+        directAnswer:
+          `Live spot majors: ${majors.slice(0, 4).map((m) => `**${m.symbol.toUpperCase()} ${formatUsd(m.current_price)}** (${formatPercent(m.price_change_percentage_24h || 0)})`).join(' · ')}. ` +
+          `24h top gainer: **${gainers[0].symbol.toUpperCase()}** (${formatPercent(gainers[0].price_change_percentage_24h || 0)}). Weakest mover: **${losers[0].symbol.toUpperCase()}** (${formatPercent(losers[0].price_change_percentage_24h || 0)}).`,
+        verifiedFacts: [
+          ...majors.map((m) => ({
+            text: `${m.name} (${m.symbol.toUpperCase()}): ${formatUsd(m.current_price)} · 24h ${formatPercent(m.price_change_percentage_24h || 0)} · Mcap ${formatUsd(m.market_cap, true)} · Vol ${formatUsd(m.total_volume, true)}.`,
+            citation: {
+              label: 'CoinGecko / Spot Feeds',
+              url: `https://www.coingecko.com/en/coins/${m.id}`,
+              sourceName: 'CoinGecko',
+              status: 'Source-Reported' as const,
+            },
+          })),
+        ],
+        calculatedSignals: [
+          `Top 3 Gainers (24h): ${gainers.map((g) => `${g.symbol.toUpperCase()} ${formatPercent(g.price_change_percentage_24h || 0)}`).join(', ')}.`,
+          `Top 3 Laggards (24h): ${losers.map((l) => `${l.symbol.toUpperCase()} ${formatPercent(l.price_change_percentage_24h || 0)}`).join(', ')}.`,
+          `Positive 24h breadth in tracked list: ${Math.round((coins.filter((c) => (c.price_change_percentage_24h || 0) >= 0).length / coins.length) * 100)}%.`,
+        ],
+        interpretation:
+          'Breadth across top spot assets helps separate isolated token catalysts from broad macro risk-on or risk-off rotation.',
+        missingEvidence: [
+          'Intraday tick-level order book spreads live inside Market & Pulse → Spot Terminal.',
+        ],
+        confidenceScore: 89,
+        dataCoverageLabel: `${coins.length} live spot assets tracked`,
+        suggestedFollowUps: [
+          'Which assets form an optimal diversified risk-balanced basket right now?',
+          'Summarize the current market regime and risk signals.',
+          'Which DEXs lead 24h trading volume right now?',
+        ],
+        referencedNodeIds: [],
+      };
+    }
+  }
+
+  // 2h. Latest Crypto News Headlines
+  if (/\b(news|headline|headlines|breaking|happening|story|stories|today in crypto)\b/i.test(ql)) {
+    const items = (ctx.cryptoNews ?? []).slice(0, 6);
+    if (items.length > 0) {
+      return {
+        intentMatched: 'latest_crypto_news',
+        directAnswer:
+          `Latest aggregated headlines across ${new Set(items.map((i) => i.source)).size} live wire source(s): leading with **"${items[0].title}"** (${items[0].source}).`,
+        verifiedFacts: items.map((n) => ({
+          text: `${n.title} (${n.source})`,
+          citation: {
+            label: n.source,
+            url: n.url,
+            sourceName: n.source,
+            status: 'Source-Reported',
+          },
+        })),
+        calculatedSignals: [
+          `Active market regime alongside wire flow: ${signals.marketRegime.regime} (${signals.marketRegime.compositeScore}/100).`,
+          `Active anomaly count: ${anomalies.length}.`,
+        ],
+        interpretation:
+          'Always cross-check breaking headlines across at least two independent publications or primary protocol announcements before acting.',
+        missingEvidence: [
+          'Social-only rumors from unverified accounts are excluded from QRYNTEX RSS intelligence wires.',
+        ],
+        confidenceScore: 85,
+        dataCoverageLabel: `${ctx.cryptoNews?.length || 0} live news items indexed`,
+        suggestedFollowUps: [
+          'Which crypto narratives show the strongest multi-signal momentum right now?',
+          'What significant market, protocol, or peg anomalies are active?',
+          'Which projects have credible recent funding information?',
+        ],
+        referencedNodeIds: [],
+      };
+    }
+  }
+
+  // 2i. Real-World Assets (RWA) & Tokenized Treasuries
+  if (/\b(rwa|real[- ]world|treasury|treasuries|tokenized stock|ondo|buidl|blackrock|tbill|t-bill)\b/i.test(ql)) {
+    const assets = (ctx.rwaAssets ?? []).slice(0, 6);
+    if (assets.length > 0) {
+      return {
+        intentMatched: 'rwa_tokenized_assets',
+        directAnswer:
+          `Tracking **${ctx.rwaAssets?.length || 0} tokenized Real-World Assets (RWA)** across Treasuries, private credit, commodities, and equities — including ${assets.slice(0, 3).map((a) => `${a.name} (${a.issuer})`).join(', ')}.`,
+        verifiedFacts: assets.map((a) => ({
+          text: `${a.name} (${a.tokenTicker}) — ${a.assetClass} issued by ${a.issuer} on ${a.chains.slice(0, 3).join(', ')} · ${formatUsd(a.tvlUsd, true)} TVL (${a.apyLabel}).`,
+          citation: {
+            label: a.issuer,
+            url: a.sourceUrl || 'https://defillama.com/protocols/rwa',
+            sourceName: a.issuer,
+            status: 'Source-Reported',
+          },
+        })),
+        calculatedSignals: [
+          `Open DeFi, Yields & RWA → RWA view for live issuer metrics, chain breakdown, and custody provenance.`,
+        ],
+        interpretation:
+          'Tokenized Treasuries and RWA vehicles remain heavily sensitive to jurisdictional KYC/accreditation rules, redemption windows, and off-chain custodian audits.',
+        missingEvidence: [
+          'On-chain secondary liquidity depth varies sharply by venue and investor whitelist status.',
+        ],
+        confidenceScore: 83,
+        dataCoverageLabel: `${ctx.rwaAssets?.length || 0} curated RWA profiles`,
+        suggestedFollowUps: [
+          'Check stablecoin pegs, supply leaders, and any active drift.',
+          'Which DeFi pools offer the highest risk-adjusted yields today?',
+          'Summarize the current market regime and risk signals.',
+        ],
+        referencedNodeIds: [],
+      };
+    }
+  }
+
   // 5. Anomalies, risks & significant changes
   if (/\b(anomal|alert|risk|depeg|spread|dispersion|change|changes|significant|exploit|hack|security|issue)\b/i.test(ql)) {
     const topAlerts = signals.alerts.slice(0, 6);
@@ -653,7 +1041,10 @@ export function askIntelligenceAssistant(
   }
 
   // 6. Market Regime / Macro overview
-  if (/\b(regime|market|macro|sentiment|fear|greed|overview|summary|dominance|today|now)\b/i.test(ql)) {
+  if (
+    !/\b(explain|how does|what is|why is|define|difference between|tutorial|guide)\b/i.test(ql) &&
+    /\b(regime|market|macro|sentiment|fear|greed|overview|summary|dominance)\b/i.test(ql)
+  ) {
     const r = signals.marketRegime;
     return {
       intentMatched: 'market_regime',
@@ -752,15 +1143,15 @@ export function askIntelligenceAssistant(
   // 8. Honest fallback when no strong match exists
   return {
     intentMatched: 'no_match_fallback',
-    directAnswer: `No exact entity matched "${q}" inside the ${graph.stats.totalNodes} indexed nodes right now. Try asking about a specific chain (Ethereum, Solana, Base), protocol (Aave, Uniswap, Lido), narrative, ecosystem momentum, funding rounds, or active anomalies.`,
+    directAnswer: `No exact local rule matched "${q}" inside the ${graph.stats.totalNodes} indexed nodes. Switching to live AI analysis over real QRYNTEX telemetry...`,
     verifiedFacts: [],
     calculatedSignals: [
       `Active Intelligence Graph: ${graph.stats.totalNodes} entities, ${graph.stats.totalEdges} relationships, ${graph.stats.duplicatesMerged} duplicates merged.`,
       `Avg Graph Confidence: ${graph.stats.avgConfidence}/100.`,
     ],
     interpretation:
-      'To prevent hallucinations, the QRYNTEX Intelligence Assistant refuses to fabricate figures when no matching evidence exists in the live dataset.',
-    missingEvidence: [`No live or curated record matched query term: "${q}".`],
+      'Use live AI Q&A to answer open-ended, multi-source, or educational crypto questions grounded strictly in live QRYNTEX data.',
+    missingEvidence: [`No direct local keyword match for: "${q}".`],
     confidenceScore: 30,
     dataCoverageLabel: `${graph.stats.totalNodes} indexed entities searched`,
     suggestedFollowUps: STARTER_PROMPTS.slice(0, 3),

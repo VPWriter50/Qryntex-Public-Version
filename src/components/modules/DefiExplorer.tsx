@@ -57,6 +57,7 @@ interface DefiExplorerProps {
   onRefresh: () => void;
   onOpenProModal: () => void;
   onSelectProject?: (project: ProjectProfile) => void;
+  onAskIntelligence?: (question: string) => void;
 }
 
 type DefiTab = 'protocols' | 'yields' | 'fees' | 'rwa' | 'chains' | 'integrations';
@@ -90,9 +91,52 @@ export const DefiExplorer: React.FC<DefiExplorerProps> = ({
   onRefresh,
   onOpenProModal,
   onSelectProject,
+  onAskIntelligence,
 }) => {
   const [activeTab, setActiveTab] = useState<DefiTab>('protocols');
   const [aiBrief, setAiBrief] = useState<AiResearchBrief | null>(null);
+
+  const defiAnalytics = useMemo(() => {
+    const catMap = new Map<string, { tvl: number; count: number }>();
+    let totalProtocolTvl = 0;
+    for (const p of protocols) {
+      if (!Number.isFinite(p.tvl) || p.tvl <= 0) continue;
+      const cat = p.category || 'Other';
+      const curr = catMap.get(cat) || { tvl: 0, count: 0 };
+      curr.tvl += p.tvl;
+      curr.count += 1;
+      catMap.set(cat, curr);
+      totalProtocolTvl += p.tvl;
+    }
+    const categories = Array.from(catMap.entries())
+      .map(([name, stats]) => ({
+        name,
+        tvl: stats.tvl,
+        count: stats.count,
+        sharePct: totalProtocolTvl > 0 ? (stats.tvl / totalProtocolTvl) * 100 : 0,
+      }))
+      .sort((a, b) => b.tvl - a.tvl)
+      .slice(0, 6);
+    const maxCatTvl = Math.max(1, ...categories.map((c) => c.tvl));
+
+    const liquidPools = yields
+      .filter((y) => Number.isFinite(y.tvlUsd) && y.tvlUsd >= 1_000_000 && Number.isFinite(y.apy) && y.apy > 0 && y.apy < 500)
+      .sort((a, b) => b.apy - a.apy);
+    const topPool = liquidPools[0] || null;
+    const topStablePool = liquidPools.find((y) => y.stablecoin) || null;
+    const cohort = liquidPools.slice(0, 20);
+    const avgCohortApy =
+      cohort.length > 0 ? cohort.reduce((s, y) => s + y.apy, 0) / cohort.length : 0;
+
+    return {
+      categories,
+      maxCatTvl,
+      topPool,
+      topStablePool,
+      avgCohortApy,
+      liquidCount: liquidPools.length,
+    };
+  }, [protocols, yields]);
   const [protocolSearch, setProtocolSearch] = useState('');
   const [protocolSort, setProtocolSort] = useState<'tvl' | 'change_1d' | 'change_7d'>('tvl');
   const [protocolPage, setProtocolPage] = useState(1);
@@ -557,6 +601,145 @@ export const DefiExplorer: React.FC<DefiExplorerProps> = ({
           </div>
         </button>
       </section>
+
+      {/* Protocol Category TVL Breakdown & Liquid Yield Highlights */}
+      {(defiAnalytics.categories.length > 0 || defiAnalytics.topPool) && (
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          {defiAnalytics.categories.length > 0 && (
+            <div className="lg:col-span-7 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] p-4 shadow-sm dark:shadow-none space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+                    <BarChart3 className="w-4 h-4 text-[#0052FF] dark:text-[#38BDF8]" />
+                    <span>TVL Concentration by DeFi Category</span>
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    Top 6 categories across {protocols.length} indexed protocols
+                  </p>
+                </div>
+                {onAskIntelligence && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onAskIntelligence(
+                        `Analyze DeFi sector TVL rotation using current leading categories: ${defiAnalytics.categories
+                          .map((c) => `${c.name} (${formatUsd(c.tvl, true)}, ${c.sharePct.toFixed(1)}%)`)
+                          .join(', ')}. Where is institutional liquidity concentrating?`
+                      )
+                    }
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#0052FF] dark:text-[#38BDF8] hover:underline whitespace-nowrap"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>Ask AI</span>
+                  </button>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-2.5">
+                {defiAnalytics.categories.map((cat) => {
+                  const widthPct = Math.max(4, (cat.tvl / defiAnalytics.maxCatTvl) * 100);
+                  return (
+                    <div key={cat.name} className="space-y-1">
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="font-medium text-slate-800 dark:text-slate-200 truncate">
+                          {cat.name}{' '}
+                          <span className="text-slate-400 font-normal">({cat.count})</span>
+                        </span>
+                        <span className="font-mono tabular-nums text-slate-900 dark:text-white shrink-0">
+                          {formatUsd(cat.tvl, true)}{' '}
+                          <span className="text-slate-500 dark:text-slate-400">
+                            {cat.sharePct.toFixed(1)}%
+                          </span>
+                        </span>
+                      </div>
+                      <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-[#070B12] overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-[#0052FF] dark:bg-[#38BDF8] transition-all"
+                          style={{ width: `${widthPct}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          <div className="lg:col-span-5 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] p-4 shadow-sm dark:shadow-none flex flex-col justify-between gap-3">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                  Liquid Yield Intelligence
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  Filtered to pools with &ge; $1M TVL &amp; &lt;500% APY
+                </p>
+              </div>
+              {onAskIntelligence && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onAskIntelligence(
+                      'Compare the best risk-adjusted DeFi yield opportunities above $1M TVL today, including stablecoin pools and smart contract risks.'
+                    )
+                  }
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-semibold text-[#0052FF] dark:text-[#38BDF8] whitespace-nowrap shrink-0"
+                >
+                  <Sparkles className="w-3 h-3" />
+                  <span>Ask AI About Yields</span>
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
+                <div className="text-[11px] text-slate-500 dark:text-slate-400">Top Liquid APY</div>
+                <div className="font-mono text-base font-bold tabular-nums text-emerald-600 dark:text-[#10B981] mt-0.5">
+                  {defiAnalytics.topPool ? `${defiAnalytics.topPool.apy.toFixed(1)}%` : '—'}
+                </div>
+                <div className="text-[11px] text-slate-600 dark:text-slate-400 truncate mt-0.5">
+                  {defiAnalytics.topPool
+                    ? `${defiAnalytics.topPool.project} · ${defiAnalytics.topPool.chain}`
+                    : 'Loading pools'}
+                </div>
+              </div>
+              <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
+                <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Top Stablecoin APY
+                </div>
+                <div className="font-mono text-base font-bold tabular-nums text-[#0052FF] dark:text-[#38BDF8] mt-0.5">
+                  {defiAnalytics.topStablePool
+                    ? `${defiAnalytics.topStablePool.apy.toFixed(1)}%`
+                    : '—'}
+                </div>
+                <div className="text-[11px] text-slate-600 dark:text-slate-400 truncate mt-0.5">
+                  {defiAnalytics.topStablePool
+                    ? `${defiAnalytics.topStablePool.project} · ${defiAnalytics.topStablePool.symbol}`
+                    : `${defiAnalytics.liquidCount} liquid pools`}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 pt-1 border-t border-slate-100 dark:border-[#1E293B]">
+              <span>
+                Top-20 cohort avg:{' '}
+                <strong className="font-mono tabular-nums text-slate-900 dark:text-white">
+                  {defiAnalytics.avgCohortApy > 0
+                    ? `${defiAnalytics.avgCohortApy.toFixed(1)}%`
+                    : '—'}
+                </strong>
+              </span>
+              <button
+                type="button"
+                onClick={() => setActiveTab('yields')}
+                className="font-semibold text-[#0052FF] dark:text-[#38BDF8] hover:underline"
+              >
+                Explore all yields
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Inline Chain Quick-Filter Strip (DefiLlama tabs only) */}
       {activeTab !== 'integrations' && (
@@ -1449,16 +1632,34 @@ export const DefiExplorer: React.FC<DefiExplorerProps> = ({
                 <span className="text-xs text-slate-500 dark:text-slate-400">
                   Chains: {inspectedProtocol.chains.slice(0, 8).join(', ')}
                 </span>
-                <a
-                  href={sanitizeExternalUrl(inspectedProtocol.url)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={(e) => openExternalUrl(e, inspectedProtocol.url)}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0052FF] dark:text-[#38BDF8] hover:underline"
-                >
-                  <span>Visit Protocol</span>
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </a>
+                <div className="flex items-center gap-3">
+                  {onAskIntelligence && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const target = inspectedProtocol;
+                        setInspectedProtocol(null);
+                        onAskIntelligence(
+                          `Analyze DeFi protocol ${target.name} (${target.category}): TVL ${formatUsd(target.tvl, true)}, 1d change ${(target.change_1d ?? 0).toFixed(2)}%, 7d change ${(target.change_7d ?? 0).toFixed(2)}%, deployed on ${target.chains.slice(0, 6).join(', ')}. Cover moat, yields, and risks.`
+                        );
+                      }}
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0052FF] dark:text-[#38BDF8] hover:underline"
+                    >
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>Ask AI About {inspectedProtocol.name}</span>
+                    </button>
+                  )}
+                  <a
+                    href={sanitizeExternalUrl(inspectedProtocol.url)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(e) => openExternalUrl(e, inspectedProtocol.url)}
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0052FF] dark:text-[#38BDF8] hover:underline"
+                  >
+                    <span>Visit Protocol</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                </div>
               </div>
             </div>
           </div>

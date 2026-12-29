@@ -30,6 +30,7 @@ import { CHAIN_CONFIGS } from '../../data/chains';
 import type {
   BitcoinMempoolStats,
   ChainKey,
+  ChainTvlItem,
   CoinMarketItem,
   DexPairItem,
   FearGreedData,
@@ -62,6 +63,7 @@ import { AiBriefPanel } from '../AiBriefPanel';
 import { DataProvenanceBadge } from '../DataProvenanceBadge';
 import { EvidenceBadge } from '../EvidenceBadge';
 import { FearGreedGaugeSvg, SparklineSvg } from '../Infographics';
+import { MarketRichAnalytics } from '../MarketRichAnalytics';
 import { MultiExchangeMatrix } from '../MultiExchangeMatrix';
 import { PaginationBar } from '../PaginationBar';
 import { BinanceMarkets } from './BinanceMarkets';
@@ -98,6 +100,8 @@ interface MarketPulseProps {
   onOpenIntelligenceOs?: () => void;
   onOpenAlerts?: () => void;
   unreadAlertsCount?: number;
+  chainTvls?: ChainTvlItem[];
+  onAskIntelligence?: (question: string) => void;
   requestedSubTab?: { tab: MarketSubTab; symbol?: string; seq: number } | null;
 }
 
@@ -161,6 +165,8 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
   onOpenIntelligenceOs,
   onOpenAlerts,
   unreadAlertsCount = 0,
+  chainTvls = [],
+  onAskIntelligence,
   requestedSubTab,
 }) => {
   const [subTab, setSubTab] = useState<MarketSubTab>(requestedSubTab?.tab || 'markets');
@@ -1173,6 +1179,15 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
             onOpenBinanceModule={handleOpenSpotTerminal}
             onOpenVenueTerminal={handleOpenVenueTerminal}
             onOpenSourcesPage={onOpenSourcesPage}
+            onAskIntelligence={onAskIntelligence}
+          />
+
+          <MarketRichAnalytics
+            coins={coins}
+            chainTvls={chainTvls}
+            stablecoins={stablecoins}
+            onAskIntelligence={onAskIntelligence}
+            onSelectSpotSymbol={(symbol) => handleOpenSpotTerminal(symbol)}
           />
 
           <CryptoHeatmap

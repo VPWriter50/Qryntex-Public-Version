@@ -4,6 +4,7 @@ import {
   CheckCheck,
   ExternalLink,
   Plus,
+  Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
@@ -26,6 +27,7 @@ interface IntelligenceAlertsDrawerProps {
   triggeredAlerts: TriggeredAlert[];
   onAlertsChanged: () => void;
   onOpenIntelligenceOs: () => void;
+  onAskIntelligence?: (question: string) => void;
 }
 
 export const IntelligenceAlertsDrawer: React.FC<IntelligenceAlertsDrawerProps> = ({
@@ -34,8 +36,10 @@ export const IntelligenceAlertsDrawer: React.FC<IntelligenceAlertsDrawerProps> =
   triggeredAlerts,
   onAlertsChanged,
   onOpenIntelligenceOs,
+  onAskIntelligence,
 }) => {
   const [tab, setTab] = useState<'inbox' | 'rules'>('inbox');
+  const [severityFilter, setSeverityFilter] = useState<'all' | 'critical' | 'warning' | 'info'>('all');
   const [rules, setRules] = useState<SmartAlertRule[]>(() => getAlertRules());
   const [newName, setNewName] = useState('');
   const [newMetric, setNewMetric] = useState<AlertRuleMetric>('protocol_tvl_7d_abs_pct');
@@ -45,6 +49,13 @@ export const IntelligenceAlertsDrawer: React.FC<IntelligenceAlertsDrawerProps> =
   if (!open) return null;
 
   const unreadCount = triggeredAlerts.filter((a) => !a.read).length;
+  const criticalCount = triggeredAlerts.filter((a) => a.severity === 'critical').length;
+  const warningCount = triggeredAlerts.filter((a) => a.severity === 'warning').length;
+  const infoCount = triggeredAlerts.filter((a) => a.severity === 'info').length;
+  const visibleAlerts =
+    severityFilter === 'all'
+      ? triggeredAlerts
+      : triggeredAlerts.filter((a) => a.severity === severityFilter);
 
   const handleMarkAll = () => {
     markAllAlertsRead(triggeredAlerts.map((a) => a.id));
@@ -130,30 +141,77 @@ export const IntelligenceAlertsDrawer: React.FC<IntelligenceAlertsDrawerProps> =
         <div className="flex-1 overflow-y-auto p-4 space-y-3">
           {tab === 'inbox' ? (
             <>
-              {triggeredAlerts.length > 0 && unreadCount > 0 && (
-                <button
-                  type="button"
-                  onClick={handleMarkAll}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0052FF] dark:text-[#38BDF8] hover:underline"
-                >
-                  <CheckCheck className="w-3.5 h-3.5" />
-                  <span>Mark all read</span>
-                </button>
+              {triggeredAlerts.length > 0 && (
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-1 p-0.5 rounded-lg bg-slate-100 dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B]">
+                      {(
+                        [
+                          { id: 'all', label: `All (${triggeredAlerts.length})` },
+                          { id: 'critical', label: `Critical (${criticalCount})` },
+                          { id: 'warning', label: `Warning (${warningCount})` },
+                          { id: 'info', label: `Info (${infoCount})` },
+                        ] as const
+                      ).map((f) => (
+                        <button
+                          key={f.id}
+                          type="button"
+                          onClick={() => setSeverityFilter(f.id)}
+                          className={`px-2 py-1 rounded text-[11px] font-medium transition-colors ${
+                            severityFilter === f.id
+                              ? 'bg-[#0052FF] text-white'
+                              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                          }`}
+                        >
+                          {f.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    {unreadCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleMarkAll}
+                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0052FF] dark:text-[#38BDF8] hover:underline"
+                      >
+                        <CheckCheck className="w-3.5 h-3.5" />
+                        <span>Mark read</span>
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="h-1.5 w-full rounded-full overflow-hidden flex bg-slate-200 dark:bg-[#1E293B]">
+                    <div
+                      className="h-full bg-rose-500 dark:bg-[#EF4444]"
+                      style={{ width: `${(criticalCount / triggeredAlerts.length) * 100}%` }}
+                    />
+                    <div
+                      className="h-full bg-amber-500 dark:bg-amber-400"
+                      style={{ width: `${(warningCount / triggeredAlerts.length) * 100}%` }}
+                    />
+                    <div
+                      className="h-full bg-[#0052FF] dark:bg-[#38BDF8]"
+                      style={{ width: `${(infoCount / triggeredAlerts.length) * 100}%` }}
+                    />
+                  </div>
+                </div>
               )}
 
-              {triggeredAlerts.length === 0 ? (
+              {visibleAlerts.length === 0 ? (
                 <div className="text-xs text-slate-500 py-10 text-center">
-                  No active rules triggered in the current live telemetry snapshot.
+                  {triggeredAlerts.length === 0
+                    ? 'No active rules triggered in the current live telemetry snapshot.'
+                    : `No ${severityFilter} alerts in the current snapshot.`}
                 </div>
               ) : (
-                triggeredAlerts.map((al) => (
+                visibleAlerts.map((al) => (
                   <div
                     key={al.id}
                     onClick={() => {
                       markAlertRead(al.id);
                       onAlertsChanged();
                     }}
-                    className={`rounded-xl border p-3.5 space-y-1 cursor-pointer transition-colors ${
+                    className={`rounded-xl border p-3.5 space-y-1.5 cursor-pointer transition-colors ${
                       al.read
                         ? 'border-slate-200/70 dark:border-[#1E293B] bg-slate-50/50 dark:bg-[#0F1623]/50 opacity-80'
                         : al.severity === 'critical'
@@ -173,19 +231,39 @@ export const IntelligenceAlertsDrawer: React.FC<IntelligenceAlertsDrawerProps> =
                       {al.summary}
                     </p>
                     <div className="flex items-center justify-between gap-2 pt-1 text-[10px] text-slate-500">
-                      <span>{al.ruleName}</span>
-                      {al.sourceUrl && (
-                        <a
-                          href={al.sourceUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          onClick={(e) => e.stopPropagation()}
-                          className="inline-flex items-center gap-0.5 text-[#0052FF] dark:text-[#38BDF8] hover:underline"
-                        >
-                          <span>Source</span>
-                          <ExternalLink className="w-2.5 h-2.5" />
-                        </a>
-                      )}
+                      <span className="truncate">{al.ruleName}</span>
+                      <div className="flex items-center gap-2.5 shrink-0">
+                        {onAskIntelligence && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              markAlertRead(al.id);
+                              onAlertsChanged();
+                              onClose();
+                              onAskIntelligence(
+                                `Investigate this triggered ${al.severity} alert for ${al.entity} (${al.metricLabel}): ${al.summary}. Explain likely drivers, risks, and what to watch next.`
+                              );
+                            }}
+                            className="inline-flex items-center gap-0.5 font-semibold text-[#0052FF] dark:text-[#38BDF8] hover:underline"
+                          >
+                            <Sparkles className="w-2.5 h-2.5" />
+                            <span>Ask AI</span>
+                          </button>
+                        )}
+                        {al.sourceUrl && (
+                          <a
+                            href={al.sourceUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            className="inline-flex items-center gap-0.5 text-[#0052FF] dark:text-[#38BDF8] hover:underline"
+                          >
+                            <span>Source</span>
+                            <ExternalLink className="w-2.5 h-2.5" />
+                          </a>
+                        )}
+                      </div>
                     </div>
                   </div>
                 ))

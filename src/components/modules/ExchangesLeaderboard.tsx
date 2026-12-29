@@ -7,6 +7,7 @@ import {
   RefreshCw,
   Search,
   ShieldCheck,
+  Sparkles,
 } from 'lucide-react';
 import {
   fetchDerivativesExchanges,
@@ -35,6 +36,7 @@ interface ExchangesLeaderboardProps {
   onOpenBinanceModule?: () => void;
   onOpenVenueTerminal?: (venueId: SpotVenueId, asset?: string) => void;
   onOpenSourcesPage?: () => void;
+  onAskIntelligence?: (question: string) => void;
 }
 
 const PAGE_SIZE = 20;
@@ -50,6 +52,7 @@ export const ExchangesLeaderboard: React.FC<ExchangesLeaderboardProps> = ({
   onOpenBinanceModule,
   onOpenVenueTerminal,
   onOpenSourcesPage,
+  onAskIntelligence,
 }) => {
   const [venueMode, setVenueMode] = useState<'cex' | 'dex' | 'derivatives'>('cex');
   const [derivatives, setDerivatives] = useState<DerivativesExchangeItem[]>([]);
@@ -121,6 +124,74 @@ export const ExchangesLeaderboard: React.FC<ExchangesLeaderboardProps> = ({
 
   const effectiveBtcPrice = btcPriceUsd > 0 ? btcPriceUsd : 96400;
   const safeOnRampUrl = sanitizeExternalUrl(fiatOnRampUrl);
+
+  const volumeAnalytics = useMemo(() => {
+    const totalCexUsd = cexExchanges.reduce(
+      (sum, ex) => sum + Math.max(0, Number(ex.trade_volume_24h_btc) || 0) * effectiveBtcPrice,
+      0
+    );
+    const totalDexUsd = dexOverview.reduce(
+      (sum, d) => sum + Math.max(0, Number(d.total24h) || 0),
+      0
+    );
+    const combinedUsd = totalCexUsd + totalDexUsd;
+    const cexSharePct = combinedUsd > 0 ? (totalCexUsd / combinedUsd) * 100 : 0;
+    const dexSharePct = combinedUsd > 0 ? (totalDexUsd / combinedUsd) * 100 : 0;
+
+    let leaders: { label: string; volUsd: number; sharePct: number }[] = [];
+    if (venueMode === 'cex') {
+      const sorted = [...cexExchanges]
+        .map((ex) => ({
+          label: ex.name,
+          volUsd: Math.max(0, Number(ex.trade_volume_24h_btc) || 0) * effectiveBtcPrice,
+        }))
+        .sort((a, b) => b.volUsd - a.volUsd)
+        .slice(0, 5);
+      leaders = sorted.map((x) => ({
+        ...x,
+        sharePct: totalCexUsd > 0 ? (x.volUsd / totalCexUsd) * 100 : 0,
+      }));
+    } else if (venueMode === 'dex') {
+      const sorted = [...dexOverview]
+        .map((d) => ({
+          label: d.displayName || d.name,
+          volUsd: Math.max(0, Number(d.total24h) || 0),
+        }))
+        .sort((a, b) => b.volUsd - a.volUsd)
+        .slice(0, 5);
+      leaders = sorted.map((x) => ({
+        ...x,
+        sharePct: totalDexUsd > 0 ? (x.volUsd / totalDexUsd) * 100 : 0,
+      }));
+    } else {
+      const totalDeriv = derivatives.reduce(
+        (sum, d) => sum + Math.max(0, Number(d.trade_volume_24h_btc) || 0) * effectiveBtcPrice,
+        0
+      );
+      const sorted = [...derivatives]
+        .map((d) => ({
+          label: d.name,
+          volUsd: Math.max(0, Number(d.trade_volume_24h_btc) || 0) * effectiveBtcPrice,
+        }))
+        .sort((a, b) => b.volUsd - a.volUsd)
+        .slice(0, 5);
+      leaders = sorted.map((x) => ({
+        ...x,
+        sharePct: totalDeriv > 0 ? (x.volUsd / totalDeriv) * 100 : 0,
+      }));
+    }
+
+    const maxLeaderUsd = Math.max(1, ...leaders.map((l) => l.volUsd));
+    return {
+      totalCexUsd,
+      totalDexUsd,
+      combinedUsd,
+      cexSharePct,
+      dexSharePct,
+      leaders,
+      maxLeaderUsd,
+    };
+  }, [cexExchanges, dexOverview, derivatives, effectiveBtcPrice, venueMode]);
 
   return (
     <div className="space-y-6">
@@ -221,6 +292,113 @@ export const ExchangesLeaderboard: React.FC<ExchangesLeaderboardProps> = ({
           />
         </div>
       </div>
+
+      {/* CEX vs DEX 24h Volume Share & Top-5 Dominance */}
+      {volumeAnalytics.combinedUsd > 0 && (
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div className="lg:col-span-6 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] p-4 shadow-sm dark:shadow-none flex flex-col justify-between gap-3">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                  CEX vs DEX 24h Spot Volume Split
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Indexed 24h aggregate {formatUsd(volumeAnalytics.combinedUsd, true)}
+                </p>
+              </div>
+              {onAskIntelligence && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onAskIntelligence(
+                      `Compare current CEX vs DEX liquidity: CEX ${formatUsd(volumeAnalytics.totalCexUsd, true)} (${volumeAnalytics.cexSharePct.toFixed(1)}%) vs DEX ${formatUsd(volumeAnalytics.totalDexUsd, true)} (${volumeAnalytics.dexSharePct.toFixed(1)}%). What drives on-chain market share shifts?`
+                    )
+                  }
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#0052FF] dark:text-[#38BDF8] hover:underline whitespace-nowrap"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Ask AI</span>
+                </button>
+              )}
+            </div>
+
+            <div className="h-3.5 w-full rounded-full overflow-hidden flex bg-slate-100 dark:bg-[#070B12]">
+              <div
+                style={{ width: `${volumeAnalytics.cexSharePct}%` }}
+                className="h-full bg-[#0052FF]"
+                title={`Spot CEX: ${volumeAnalytics.cexSharePct.toFixed(1)}%`}
+              />
+              <div
+                style={{ width: `${volumeAnalytics.dexSharePct}%` }}
+                className="h-full bg-[#10B981]"
+                title={`DEX Protocols: ${volumeAnalytics.dexSharePct.toFixed(1)}%`}
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 text-xs font-mono tabular-nums">
+              <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
+                <div className="text-slate-500 dark:text-slate-400 font-sans">Spot CEXs ({cexExchanges.length})</div>
+                <div className="text-sm font-bold text-slate-900 dark:text-white mt-0.5">
+                  {formatUsd(volumeAnalytics.totalCexUsd, true)}{' '}
+                  <span className="text-[#0052FF] dark:text-[#38BDF8]">
+                    {volumeAnalytics.cexSharePct.toFixed(1)}%
+                  </span>
+                </div>
+              </div>
+              <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
+                <div className="text-slate-500 dark:text-slate-400 font-sans">DEX Protocols ({dexOverview.length})</div>
+                <div className="text-sm font-bold text-slate-900 dark:text-white mt-0.5">
+                  {formatUsd(volumeAnalytics.totalDexUsd, true)}{' '}
+                  <span className="text-emerald-600 dark:text-[#10B981]">
+                    {volumeAnalytics.dexSharePct.toFixed(1)}%
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="lg:col-span-6 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] p-4 shadow-sm dark:shadow-none space-y-2.5">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+              Top 5{' '}
+              {venueMode === 'cex'
+                ? 'Spot CEX'
+                : venueMode === 'dex'
+                  ? 'DEX Protocol'
+                  : 'Derivatives Venue'}{' '}
+              Share (24h)
+            </h3>
+            <div className="space-y-2">
+              {volumeAnalytics.leaders.length === 0 ? (
+                <div className="text-xs text-slate-500 dark:text-slate-400 py-4">
+                  Loading venue volume rankings...
+                </div>
+              ) : (
+                volumeAnalytics.leaders.map((item) => (
+                  <div key={item.label} className="space-y-1">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-medium text-slate-800 dark:text-slate-200 truncate">
+                        {item.label}
+                      </span>
+                      <span className="font-mono tabular-nums text-slate-900 dark:text-white shrink-0">
+                        {formatUsd(item.volUsd, true)}{' '}
+                        <span className="text-slate-500 dark:text-slate-400">
+                          {item.sharePct.toFixed(1)}%
+                        </span>
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-[#070B12] overflow-hidden">
+                      <div
+                        className={`h-full rounded-full ${venueMode === 'dex' ? 'bg-[#10B981]' : 'bg-[#0052FF] dark:bg-[#38BDF8]'}`}
+                        style={{ width: `${Math.max(4, (item.volUsd / volumeAnalytics.maxLeaderUsd) * 100)}%` }}
+                      />
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Live Public API Exchange Portals Strip */}
       <div className="p-4 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] flex flex-col lg:flex-row lg:items-center justify-between gap-3 shadow-sm dark:shadow-none">

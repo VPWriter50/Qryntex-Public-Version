@@ -54,6 +54,7 @@ interface SecurityScannerProps {
   approvalRevokerUrl: string;
   onOpenRoutersDirectory: () => void;
   onOpenProModal: () => void;
+  onAskIntelligence?: (question: string) => void;
 }
 
 function toSecurityChain(chain: ChainKey | SpecificChainKey | undefined): SecurityChainKey {
@@ -71,6 +72,7 @@ export const SecurityScanner: React.FC<SecurityScannerProps> = ({
   approvalRevokerUrl,
   onOpenRoutersDirectory,
   onOpenProModal,
+  onAskIntelligence,
 }) => {
   const defaultChain: SecurityChainKey = toSecurityChain(
     initialTarget?.chainKey || (globalSelectedChain !== 'all' ? globalSelectedChain : 'ethereum')
@@ -105,8 +107,16 @@ export const SecurityScanner: React.FC<SecurityScannerProps> = ({
     const slice = filteredHacks.slice(0, 15);
     const totalUsd = slice.reduce((acc, h) => acc + (typeof h.amount === 'number' ? h.amount : 0), 0);
     const bridgeCount = slice.filter((h) => h.bridgeHack).length;
-    return { count: slice.length, totalUsd, bridgeCount };
-  }, [filteredHacks]);
+    const allTotalUsd = hacksFeed.reduce((acc, h) => acc + (typeof h.amount === 'number' ? h.amount : 0), 0);
+    const allBridgeCount = hacksFeed.filter((h) => h.bridgeHack).length;
+    const topVectorMap = new Map<string, number>();
+    for (const h of hacksFeed) {
+      const vec = (h.classification || h.technique || 'Exploit').trim();
+      if (vec) topVectorMap.set(vec, (topVectorMap.get(vec) || 0) + 1);
+    }
+    const topVector = Array.from(topVectorMap.entries()).sort((a, b) => b[1] - a[1])[0]?.[0] || 'Smart Contract';
+    return { count: slice.length, totalUsd, bridgeCount, allTotalUsd, allBridgeCount, topVector };
+  }, [filteredHacks, hacksFeed]);
 
   useEffect(() => {
     let mounted = true;
@@ -202,6 +212,71 @@ export const SecurityScanner: React.FC<SecurityScannerProps> = ({
           Inspect smart contracts, honeypots, buy/sell taxes, and Solana mint/freeze authorities across 12 blockchains via GoPlus &amp; DexScreener.
         </p>
       </div>
+
+      {/* Security Intelligence & Risk Playbook */}
+      <section className="p-4 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+              Security Intelligence &amp; Threat Snapshot
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Live DeFi exploit tracking, multi-chain scanner coverage, and rapid blue-chip contract benchmarks.
+            </p>
+          </div>
+          {onAskIntelligence && (
+            <button
+              type="button"
+              onClick={() =>
+                onAskIntelligence(
+                  report
+                    ? `Perform a security due diligence review for token ${report.tokenSymbol || report.tokenName || addressInput} on ${CHAIN_CONFIGS[scannerChain].shortName} (risk score ${report.riskScore}/100, honeypot: ${report.isHoneypot ? 'Yes' : 'No'}, cannot sell all: ${report.cannotSellAll ? 'Yes' : 'No'}). Highlight key approval, liquidity, and contract authority risks to verify before interacting.`
+                    : `Outline the highest-priority smart contract exploit vectors (most frequent recent vector: ${hacksStats.topVector}) and give a concise pre-trade token security checklist.`
+                )
+              }
+              className="self-start sm:self-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0052FF]/10 hover:bg-[#0052FF]/20 border border-[#0052FF]/25 text-xs font-medium text-[#0052FF] dark:text-[#38BDF8] transition-colors whitespace-nowrap"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Ask AI Security Audit</span>
+            </button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
+            <p className="text-xs text-slate-500 dark:text-slate-400">Chains Covered</p>
+            <p className="text-lg font-bold font-mono tabular-nums text-slate-900 dark:text-white mt-0.5">
+              {SECURITY_SCANNER_CHAINS.length}
+            </p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">EVM + Solana SPL</p>
+          </div>
+          <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
+            <p className="text-xs text-slate-500 dark:text-slate-400">Indexed Exploit Losses</p>
+            <p className="text-lg font-bold font-mono tabular-nums text-rose-600 dark:text-[#EF4444] mt-0.5">
+              {hacksStats.allTotalUsd > 0 ? formatUsd(hacksStats.allTotalUsd, true) : 'Loading'}
+            </p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+              {hacksFeed.length} tracked incidents
+            </p>
+          </div>
+          <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
+            <p className="text-xs text-slate-500 dark:text-slate-400">Bridge Exploit Share</p>
+            <p className="text-lg font-bold font-mono tabular-nums text-amber-600 dark:text-amber-400 mt-0.5">
+              {hacksFeed.length > 0 ? `${Math.round((hacksStats.allBridgeCount / hacksFeed.length) * 100)}%` : '0%'}
+            </p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+              {hacksStats.allBridgeCount} cross-chain events
+            </p>
+          </div>
+          <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
+            <p className="text-xs text-slate-500 dark:text-slate-400">Top Attack Vector</p>
+            <p className="text-sm font-bold text-slate-900 dark:text-white mt-1 truncate">
+              {hacksStats.topVector}
+            </p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">From live feed</p>
+          </div>
+        </div>
+      </section>
 
       {/* Chain Selector + Search Bar */}
       <section className="p-5 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] space-y-4 shadow-sm dark:shadow-none">

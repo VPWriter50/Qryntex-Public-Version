@@ -7,6 +7,7 @@ import {
   ExternalLink,
   RefreshCw,
   ShoppingBag,
+  Sparkles,
 } from 'lucide-react';
 import {
   fetchMultiExchangeAssetMatrix,
@@ -23,6 +24,7 @@ interface MultiExchangeMatrixProps {
   onOpenBinanceModule?: (symbol?: string) => void;
   onOpenVenueTerminal?: (venueId: SpotVenueId, asset: string) => void;
   onOpenSourcesPage?: () => void;
+  onAskIntelligence?: (question: string) => void;
 }
 
 function formatVenuePrice(val: number | null): string {
@@ -36,6 +38,7 @@ export const MultiExchangeMatrix: React.FC<MultiExchangeMatrixProps> = ({
   onOpenBinanceModule,
   onOpenVenueTerminal,
   onOpenSourcesPage,
+  onAskIntelligence,
 }) => {
   const [selectedAsset, setSelectedAsset] = useState<MultiExchangeAsset>('BTC');
   const [matrix, setMatrix] = useState<MultiExchangeAssetMatrix | null>(null);
@@ -116,6 +119,25 @@ export const MultiExchangeMatrix: React.FC<MultiExchangeMatrixProps> = ({
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             <span>Sync Venues</span>
           </button>
+
+          {onAskIntelligence && (
+            <button
+              type="button"
+              onClick={() =>
+                onAskIntelligence(
+                  `Analyze the current cross-exchange spot spread and liquidity dispersion for ${selectedAsset}${
+                    matrix?.dispersionBps !== null && matrix?.dispersionBps !== undefined
+                      ? ` (${matrix.dispersionBps.toFixed(1)} bps across ${matrix.liveVenueCount} live venues)`
+                      : ''
+                  }. Explain execution slippage, USD vs USDT basis, and venue selection trade-offs.`
+                )
+              }
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#0052FF]/10 hover:bg-[#0052FF]/20 border border-[#0052FF]/25 text-xs font-medium text-[#0052FF] dark:text-[#38BDF8] whitespace-nowrap transition-colors"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Ask AI Spread Check</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -260,53 +282,74 @@ export const MultiExchangeMatrix: React.FC<MultiExchangeMatrixProps> = ({
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-200 dark:divide-[#1E293B] text-[13px] md:text-sm">
-            {(matrix?.quotes || []).map((q) => {
-              const safeUrl = sanitizeExternalUrl(q.officialUrl);
-              const isUp = (q.change24hPct ?? 0) >= 0;
-              const isTerminalVenue =
-                q.venueId === 'binance' ||
-                q.venueId === 'coinbase' ||
-                q.venueId === 'kraken' ||
-                q.venueId === 'bybit';
-              return (
-                <tr
-                  key={`${q.venueId}-${q.asset}`}
-                  className="hover:bg-slate-50 dark:hover:bg-[#1E293B]/40 transition-colors h-14"
-                >
-                  <td className="py-3 px-5 font-semibold text-slate-900 dark:text-white">
-                    <a
-                      href={safeUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={(e) => openExternalUrl(e, safeUrl)}
-                      className="inline-flex items-center gap-1.5 hover:text-[#0052FF] dark:hover:text-[#38BDF8] hover:underline"
-                    >
-                      <span>{q.venueName}</span>
-                      <ExternalLink className="w-3.5 h-3.5 opacity-60" />
-                    </a>
-                  </td>
-                  <td className="py-3 px-4 font-mono text-slate-600 dark:text-slate-300">
-                    <div>{q.pairSymbol}</div>
-                    <div className="text-[11px] text-slate-400">
-                      Quote: {q.quoteAsset}
-                    </div>
-                  </td>
-                  <td className="py-3 px-4 text-right font-mono tabular-nums font-bold text-slate-900 dark:text-white">
-                    {q.lastPrice !== null ? (
+            {(() => {
+              const livePricesArr = (matrix?.quotes || [])
+                .map((x) => x.lastPrice)
+                .filter((p): p is number => p !== null && Number.isFinite(p) && p > 0);
+              const minP = livePricesArr.length >= 2 ? Math.min(...livePricesArr) : null;
+              const maxP = livePricesArr.length >= 2 ? Math.max(...livePricesArr) : null;
+              return (matrix?.quotes || []).map((q) => {
+                const safeUrl = sanitizeExternalUrl(q.officialUrl);
+                const isUp = (q.change24hPct ?? 0) >= 0;
+                const isLowest = minP !== null && q.lastPrice !== null && Math.abs(q.lastPrice - minP) < 1e-9;
+                const isHighest = maxP !== null && q.lastPrice !== null && maxP !== minP && Math.abs(q.lastPrice - maxP) < 1e-9;
+                const isTerminalVenue =
+                  q.venueId === 'binance' ||
+                  q.venueId === 'coinbase' ||
+                  q.venueId === 'kraken' ||
+                  q.venueId === 'bybit';
+                return (
+                  <tr
+                    key={`${q.venueId}-${q.asset}`}
+                    className="hover:bg-slate-50 dark:hover:bg-[#1E293B]/40 transition-colors h-14"
+                  >
+                    <td className="py-3 px-5 font-semibold text-slate-900 dark:text-white">
                       <a
                         href={safeUrl}
                         target="_blank"
                         rel="noopener noreferrer"
                         onClick={(e) => openExternalUrl(e, safeUrl)}
-                        className="hover:text-[#0052FF] dark:hover:text-[#38BDF8] hover:underline"
-                        title={`Open ${q.pairSymbol} on ${q.venueName}`}
+                        className="inline-flex items-center gap-1.5 hover:text-[#0052FF] dark:hover:text-[#38BDF8] hover:underline"
                       >
-                        {formatVenuePrice(q.lastPrice)}
+                        <span>{q.venueName}</span>
+                        <ExternalLink className="w-3.5 h-3.5 opacity-60" />
                       </a>
-                    ) : (
-                      <span className="text-slate-400 font-normal">Unavailable</span>
-                    )}
-                  </td>
+                    </td>
+                    <td className="py-3 px-4 font-mono text-slate-600 dark:text-slate-300">
+                      <div>{q.pairSymbol}</div>
+                      <div className="text-[11px] text-slate-400">
+                        Quote: {q.quoteAsset}
+                      </div>
+                    </td>
+                    <td className="py-3 px-4 text-right font-mono tabular-nums font-bold text-slate-900 dark:text-white">
+                      {q.lastPrice !== null ? (
+                        <div>
+                          <a
+                            href={safeUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) => openExternalUrl(e, safeUrl)}
+                            className="hover:text-[#0052FF] dark:hover:text-[#38BDF8] hover:underline"
+                            title={`Open ${q.pairSymbol} on ${q.venueName}`}
+                          >
+                            {formatVenuePrice(q.lastPrice)}
+                          </a>
+                          {(isLowest || isHighest) && (
+                            <div
+                              className={`text-[10px] font-semibold ${
+                                isLowest
+                                  ? 'text-emerald-600 dark:text-[#10B981]'
+                                  : 'text-amber-600 dark:text-amber-400'
+                              }`}
+                            >
+                              {isLowest ? 'Lowest Quote' : 'Highest Quote'}
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="text-slate-400 font-normal">Unavailable</span>
+                      )}
+                    </td>
                   <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-600 dark:text-slate-300 hidden md:table-cell">
                     {q.bidPrice && q.askPrice
                       ? `${formatVenuePrice(q.bidPrice)} / ${formatVenuePrice(q.askPrice)}`
@@ -384,7 +427,8 @@ export const MultiExchangeMatrix: React.FC<MultiExchangeMatrixProps> = ({
                   </td>
                 </tr>
               );
-            })}
+              });
+            })()}
 
             {!matrix && (
               <tr>

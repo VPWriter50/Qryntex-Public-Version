@@ -6,6 +6,7 @@ import {
   Landmark,
   RefreshCw,
   Search,
+  Sparkles,
   Star,
   X,
 } from 'lucide-react';
@@ -31,6 +32,7 @@ interface FundraisingHubProps {
   onSelectProject?: (project: ProjectProfile) => void;
   onRefresh: () => void;
   onOpenProModal: () => void;
+  onAskIntelligence?: (question: string) => void;
 }
 
 const PAGE_SIZE = 20;
@@ -50,6 +52,7 @@ export const FundraisingHub: React.FC<FundraisingHubProps> = ({
   onSelectProject,
   onRefresh,
   onOpenProModal,
+  onAskIntelligence,
 }) => {
   const [stageFilter, setStageFilter] = useState<(typeof STAGE_OPTIONS)[number]>('All');
   const [categoryFilter, setCategoryFilter] = useState<(typeof CATEGORY_OPTIONS)[number]>('All');
@@ -126,6 +129,53 @@ export const FundraisingHub: React.FC<FundraisingHubProps> = ({
       ),
     [mergedRaises]
   );
+
+  const dealAnalytics = useMemo(() => {
+    const disclosed = mergedRaises
+      .filter((r) => typeof r.amount === 'number' && r.amount > 0)
+      .map((r) => r.amount as number)
+      .sort((a, b) => a - b);
+    const medianM =
+      disclosed.length === 0
+        ? 0
+        : disclosed.length % 2 === 1
+          ? disclosed[Math.floor(disclosed.length / 2)]
+          : (disclosed[disclosed.length / 2 - 1] + disclosed[disclosed.length / 2]) / 2;
+
+    const leadCounts = new Map<string, number>();
+    const stageCounts = new Map<string, number>();
+    for (const r of mergedRaises) {
+      for (const lead of r.leadInvestors || []) {
+        const clean = lead.trim();
+        if (!clean || /undisclosed|unknown/i.test(clean)) continue;
+        leadCounts.set(clean, (leadCounts.get(clean) || 0) + 1);
+      }
+      const roundLower = (r.round || '').toLowerCase();
+      const bucket = roundLower.includes('pre-seed')
+        ? 'Pre-Seed'
+        : roundLower.includes('seed')
+          ? 'Seed'
+          : roundLower.includes('series a')
+            ? 'Series A'
+            : roundLower.includes('series b') || roundLower.includes('series c')
+              ? 'Series B+'
+              : roundLower.includes('strategic')
+                ? 'Strategic'
+                : 'Other';
+      stageCounts.set(bucket, (stageCounts.get(bucket) || 0) + 1);
+    }
+
+    const topLead = Array.from(leadCounts.entries()).sort((a, b) => b[1] - a[1])[0] || null;
+    const stages = Array.from(stageCounts.entries())
+      .map(([stage, count]) => ({
+        stage,
+        count,
+        pct: mergedRaises.length > 0 ? (count / mergedRaises.length) * 100 : 0,
+      }))
+      .sort((a, b) => b.count - a.count);
+
+    return { disclosedCount: disclosed.length, medianM, topLead, stages };
+  }, [mergedRaises]);
 
   const handleExportCsv = () => {
     if (!isPro) {
@@ -208,6 +258,85 @@ export const FundraisingHub: React.FC<FundraisingHubProps> = ({
           </button>
         </div>
       </div>
+
+      {/* Live Deal Flow Analytics & Stage Mix */}
+      {mergedRaises.length > 0 && (
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div className="lg:col-span-7 grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <div className="rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] p-4 shadow-sm dark:shadow-none">
+              <div className="text-xs text-slate-500 dark:text-slate-400">Disclosed Capital</div>
+              <div className="mt-1 font-mono text-xl font-bold tabular-nums text-emerald-600 dark:text-[#10B981]">
+                {totalCapitalM >= 1000
+                  ? `$${(totalCapitalM / 1000).toFixed(2)}B`
+                  : `$${totalCapitalM.toFixed(1)}M`}
+              </div>
+              <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                {dealAnalytics.disclosedCount} disclosed of {mergedRaises.length}
+              </div>
+            </div>
+            <div className="rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] p-4 shadow-sm dark:shadow-none">
+              <div className="text-xs text-slate-500 dark:text-slate-400">Median Round</div>
+              <div className="mt-1 font-mono text-xl font-bold tabular-nums text-slate-900 dark:text-white">
+                {dealAnalytics.medianM > 0 ? `$${dealAnalytics.medianM.toFixed(1)}M` : '—'}
+              </div>
+              <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                Disclosed rounds only
+              </div>
+            </div>
+            <div className="col-span-2 sm:col-span-1 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] p-4 shadow-sm dark:shadow-none flex flex-col justify-between">
+              <div>
+                <div className="text-xs text-slate-500 dark:text-slate-400">Most Active Lead</div>
+                <div className="mt-1 text-sm font-bold text-slate-900 dark:text-white truncate">
+                  {dealAnalytics.topLead ? dealAnalytics.topLead[0] : '—'}
+                </div>
+                <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+                  {dealAnalytics.topLead ? `${dealAnalytics.topLead[1]} rounds` : 'Insufficient data'}
+                </div>
+              </div>
+              {onAskIntelligence && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onAskIntelligence(
+                      `Analyze current crypto VC fundraising trends: ${mergedRaises.length} tracked rounds totaling $${totalCapitalM.toFixed(1)}M disclosed (median $${dealAnalytics.medianM.toFixed(1)}M). Stage breakdown: ${dealAnalytics.stages.map((s) => `${s.stage} ${s.count}`).join(', ')}. Which narratives attract capital?`
+                    )
+                  }
+                  className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-[#0052FF] dark:text-[#38BDF8] hover:underline whitespace-nowrap"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Ask AI Trends</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="lg:col-span-5 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] p-4 shadow-sm dark:shadow-none space-y-2.5">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+              Stage Distribution
+            </h3>
+            <div className="space-y-2">
+              {dealAnalytics.stages.map((st) => (
+                <div key={st.stage} className="space-y-1">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-medium text-slate-800 dark:text-slate-200">
+                      {st.stage}
+                    </span>
+                    <span className="font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                      {st.count} ({st.pct.toFixed(0)}%)
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-[#070B12] overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-[#10B981]"
+                      style={{ width: `${Math.max(4, st.pct)}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Sector Allocation Infographic */}
       <FundingSectorBars raises={mergedRaises} />

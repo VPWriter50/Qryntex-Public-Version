@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Bookmark,
   Calendar,
@@ -7,14 +7,16 @@ import {
   Copy,
   Download,
   ExternalLink,
+  PieChart,
+  Plus,
   Rocket,
   Sparkles,
   Trash2,
   Wallet,
   X,
 } from 'lucide-react';
-import type { MasterConfig, ModuleId, SpecificChainKey } from '../types';
-import { formatUsd, shortenAddress } from '../utils/format';
+import type { CoinMarketItem, MasterConfig, ModuleId, SpecificChainKey } from '../types';
+import { formatPercent, formatUsd, shortenAddress } from '../utils/format';
 import { copyTextToClipboard } from '../utils/share';
 import {
   loadAirdropChecklists,
@@ -31,13 +33,46 @@ import {
   type WatchlistedWallet,
 } from '../utils/storage';
 
+interface PortfolioHolding {
+  coinId: string;
+  units: number;
+}
+
+const PORTFOLIO_STORAGE_KEY = 'qryntex_portfolio_holdings_v1';
+const ALLOC_COLORS = ['#0052FF', '#10B981', '#38BDF8', '#F59E0B', '#8B5CF6', '#EC4899'];
+
+function loadPortfolioHoldings(): PortfolioHolding[] {
+  try {
+    const raw = window.localStorage.getItem(PORTFOLIO_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (x): x is PortfolioHolding =>
+        x && typeof x.coinId === 'string' && typeof x.units === 'number' && Number.isFinite(x.units) && x.units > 0
+    );
+  } catch {
+    return [];
+  }
+}
+
+function savePortfolioHoldings(items: PortfolioHolding[]): void {
+  try {
+    window.localStorage.setItem(PORTFOLIO_STORAGE_KEY, JSON.stringify(items));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
 interface WatchlistDrawerProps {
   isOpen: boolean;
   onClose: () => void;
   walletAddress: string | null;
   config: MasterConfig;
+  coins?: CoinMarketItem[];
   onSelectModule: (mod: ModuleId) => void;
   onInspectWallet: (address: string, chainKey: SpecificChainKey) => void;
+  onAskIntelligence?: (question: string) => void;
 }
 
 export const WatchlistDrawer: React.FC<WatchlistDrawerProps> = ({
@@ -45,8 +80,10 @@ export const WatchlistDrawer: React.FC<WatchlistDrawerProps> = ({
   onClose,
   walletAddress,
   config,
+  coins = [],
   onSelectModule,
   onInspectWallet,
+  onAskIntelligence,
 }) => {
   const [wallets, setWallets] = useState<WatchlistedWallet[]>([]);
   const [salesIds, setSalesIds] = useState<string[]>([]);
@@ -54,6 +91,9 @@ export const WatchlistDrawer: React.FC<WatchlistDrawerProps> = ({
   const [grantIds, setGrantIds] = useState<string[]>([]);
   const [eventIds, setEventIds] = useState<string[]>([]);
   const [airdropChecklists, setAirdropChecklists] = useState<Record<string, string[]>>({});
+  const [holdings, setHoldings] = useState<PortfolioHolding[]>([]);
+  const [selectedCoinId, setSelectedCoinId] = useState<string>('');
+  const [unitsInput, setUnitsInput] = useState<string>('');
   const [copiedSummary, setCopiedSummary] = useState(false);
 
   useEffect(() => {
@@ -64,7 +104,71 @@ export const WatchlistDrawer: React.FC<WatchlistDrawerProps> = ({
     setGrantIds(loadBookmarkedGrants(walletAddress));
     setEventIds(loadBookmarkedEvents(walletAddress));
     setAirdropChecklists(loadAirdropChecklists(walletAddress));
+    setHoldings(loadPortfolioHoldings());
   }, [isOpen, walletAddress]);
+
+  const effectiveCoinId = selectedCoinId || coins[0]?.id || '';
+
+  const portfolioStats = useMemo(() => {
+    const rows = holdings
+      .map((h) => {
+        const coin = coins.find((c) => c.id === h.coinId);
+        if (!coin) return null;
+        const value = h.units * coin.current_price;
+        const chgPct = Number(coin.price_change_percentage_24h) || 0;
+        const prevValue = chgPct > -100 ? value / (1 + chgPct / 100) : value;
+        const pnlUsd = value - prevValue;
+        return {
+          ...h,
+          coin,
+          value,
+          chgPct,
+          pnlUsd,
+        };
+      })
+      .filter((r): r is NonNullable<typeof r> => r !== null)
+      .sort((a, b) => b.value - a.value);
+
+    const totalValue = rows.reduce((s, r) => s + r.value, 0);
+    const totalPnlUsd = rows.reduce((s, r) => s + r.pnlUsd, 0);
+    const totalPrev = totalValue - totalPnlUsd;
+    const totalPnlPct = totalPrev > 0 ? (totalPnlUsd / totalPrev) * 100 : 0;
+
+    const byPerf = [...rows].sort((a, b) => b.chgPct - a.chgPct);
+    const best = byPerf[0] || null;
+    const worst = byPerf.length > 1 ? byPerf[byPerf.length - 1] : null;
+
+    return { rows, totalValue, totalPnlUsd, totalPnlPct, best, worst };
+  }, [holdings, coins]);
+
+  const handleAddHolding = (e: React.FormEvent) => {
+    e.preventDefault();
+    const parsedUnits = parseFloat(unitsInput);
+    if (!effectiveCoinId || !Number.isFinite(parsedUnits) || parsedUnits <= 0) return;
+    const existing = holdings.find((h) => h.coinId === effectiveCoinId);
+    const next = existing
+      ? holdings.map((h) =>
+          h.coinId === effectiveCoinId ? { ...h, units: h.units + parsedUnits } : h
+        )
+      : [...holdings, { coinId: effectiveCoinId, units: parsedUnits }];
+    setHoldings(next);
+    savePortfolioHoldings(next);
+    setUnitsInput('');
+  };
+
+  const handleUpdateUnits = (coinId: string, raw: string) => {
+    const val = parseFloat(raw);
+    if (!Number.isFinite(val) || val <= 0) return;
+    const next = holdings.map((h) => (h.coinId === coinId ? { ...h, units: val } : h));
+    setHoldings(next);
+    savePortfolioHoldings(next);
+  };
+
+  const handleRemoveHolding = (coinId: string) => {
+    const next = holdings.filter((h) => h.coinId !== coinId);
+    setHoldings(next);
+    savePortfolioHoldings(next);
+  };
 
   if (!isOpen) return null;
 
@@ -77,6 +181,7 @@ export const WatchlistDrawer: React.FC<WatchlistDrawerProps> = ({
   );
 
   const totalCount =
+    holdings.length +
     wallets.length +
     watchedSales.length +
     watchedUnlocks.length +
@@ -152,13 +257,219 @@ export const WatchlistDrawer: React.FC<WatchlistDrawerProps> = ({
         </div>
 
         <div className="flex-1 overflow-y-auto p-5 space-y-5 text-xs">
+          {/* Local Portfolio Value & 24h P&L Tracker */}
+          {coins.length > 0 && (
+            <section className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 font-semibold text-slate-900 dark:text-white">
+                  <PieChart className="w-3.5 h-3.5 text-[#0052FF] dark:text-[#38BDF8]" />
+                  <span>Local Portfolio Tracker</span>
+                </div>
+                <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Browser-local · Live prices
+                </span>
+              </div>
+
+              {portfolioStats.rows.length > 0 && (
+                <div className="space-y-2.5">
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="p-2.5 rounded-lg bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B]">
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400">Total Value</div>
+                      <div className="font-mono text-sm font-bold tabular-nums text-slate-900 dark:text-white mt-0.5">
+                        {formatUsd(portfolioStats.totalValue)}
+                      </div>
+                    </div>
+                    <div className="p-2.5 rounded-lg bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B]">
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400">24h P&amp;L</div>
+                      <div
+                        className={`font-mono text-sm font-bold tabular-nums mt-0.5 ${
+                          portfolioStats.totalPnlUsd >= 0
+                            ? 'text-emerald-600 dark:text-[#10B981]'
+                            : 'text-rose-600 dark:text-[#EF4444]'
+                        }`}
+                      >
+                        {portfolioStats.totalPnlUsd >= 0 ? '+' : ''}
+                        {formatUsd(portfolioStats.totalPnlUsd)} ({formatPercent(portfolioStats.totalPnlPct)})
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Allocation bar */}
+                  {portfolioStats.totalValue > 0 && (
+                    <div className="h-2 w-full rounded-full overflow-hidden flex bg-slate-200 dark:bg-[#1E293B]">
+                      {portfolioStats.rows.map((r, idx) => {
+                        const pct = (r.value / portfolioStats.totalValue) * 100;
+                        return (
+                          <div
+                            key={r.coinId}
+                            style={{
+                              width: `${Math.max(pct, 2)}%`,
+                              backgroundColor: ALLOC_COLORS[idx % ALLOC_COLORS.length],
+                            }}
+                            title={`${r.coin.symbol.toUpperCase()}: ${pct.toFixed(1)}%`}
+                            className="h-full"
+                          />
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {/* Holdings rows */}
+                  <div className="space-y-1.5">
+                    {portfolioStats.rows.map((r, idx) => {
+                      const allocPct =
+                        portfolioStats.totalValue > 0
+                          ? (r.value / portfolioStats.totalValue) * 100
+                          : 0;
+                      return (
+                        <div
+                          key={r.coinId}
+                          className="p-2 rounded-lg bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] flex items-center justify-between gap-2"
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span
+                              className="w-2 h-2 rounded-sm shrink-0"
+                              style={{ backgroundColor: ALLOC_COLORS[idx % ALLOC_COLORS.length] }}
+                            />
+                            <div className="min-w-0">
+                              <div className="font-semibold text-slate-900 dark:text-white truncate">
+                                {r.coin.symbol.toUpperCase()}{' '}
+                                <span className="font-mono font-normal text-slate-500 dark:text-slate-400">
+                                  {allocPct.toFixed(1)}%
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-1 mt-0.5">
+                                <input
+                                  type="number"
+                                  step="any"
+                                  min="0"
+                                  value={r.units}
+                                  onChange={(e) => handleUpdateUnits(r.coinId, e.target.value)}
+                                  aria-label={`Units of ${r.coin.name}`}
+                                  className="w-20 px-1.5 py-0.5 rounded bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] font-mono text-[11px] tabular-nums text-slate-900 dark:text-white"
+                                />
+                                <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                                  units
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <div className="text-right font-mono tabular-nums">
+                              <div className="font-semibold text-slate-900 dark:text-white">
+                                {formatUsd(r.value)}
+                              </div>
+                              <div
+                                className={`text-[11px] ${
+                                  r.chgPct >= 0
+                                    ? 'text-emerald-600 dark:text-[#10B981]'
+                                    : 'text-rose-600 dark:text-[#EF4444]'
+                                }`}
+                              >
+                                {formatPercent(r.chgPct)}
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveHolding(r.coinId)}
+                              aria-label={`Remove ${r.coin.name}`}
+                              className="p-1 text-slate-400 hover:text-red-600 dark:hover:text-[#EF4444]"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {portfolioStats.best && (
+                    <div className="flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-400">
+                      <span>
+                        Best:{' '}
+                        <strong className="text-emerald-600 dark:text-[#10B981] font-mono">
+                          {portfolioStats.best.coin.symbol.toUpperCase()} {formatPercent(portfolioStats.best.chgPct)}
+                        </strong>
+                      </span>
+                      {portfolioStats.worst && (
+                        <span>
+                          Lagging:{' '}
+                          <strong className="text-rose-600 dark:text-[#EF4444] font-mono">
+                            {portfolioStats.worst.coin.symbol.toUpperCase()} {formatPercent(portfolioStats.worst.chgPct)}
+                          </strong>
+                        </span>
+                      )}
+                    </div>
+                  )}
+
+                  {onAskIntelligence && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const summary = portfolioStats.rows
+                          .map((r) => {
+                            const pct =
+                              portfolioStats.totalValue > 0
+                                ? ((r.value / portfolioStats.totalValue) * 100).toFixed(1)
+                                : '0.0';
+                            return `${r.units} ${r.coin.symbol.toUpperCase()} (${pct}%, ${formatUsd(r.value)})`;
+                          })
+                          .join(', ');
+                        onAskIntelligence(
+                          `Analyze my crypto portfolio allocation and risks: ${summary}. Total value ${formatUsd(portfolioStats.totalValue)}, 24h P&L ${formatPercent(portfolioStats.totalPnlPct)}. Highlight concentration risk, correlation, and rebalancing considerations.`
+                        );
+                        onClose();
+                      }}
+                      className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-[#0052FF] hover:bg-blue-600 text-xs font-semibold text-white transition-colors"
+                    >
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>Analyze Portfolio in AI OS</span>
+                    </button>
+                  )}
+                </div>
+              )}
+
+              <form onSubmit={handleAddHolding} className="flex items-center gap-1.5">
+                <select
+                  value={effectiveCoinId}
+                  onChange={(e) => setSelectedCoinId(e.target.value)}
+                  aria-label="Select asset to track"
+                  className="flex-1 min-w-0 px-2 py-1.5 rounded-lg bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] text-xs text-slate-900 dark:text-white"
+                >
+                  {coins.slice(0, 60).map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.symbol.toUpperCase()} — {c.name}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="number"
+                  step="any"
+                  min="0"
+                  placeholder="Units"
+                  value={unitsInput}
+                  onChange={(e) => setUnitsInput(e.target.value)}
+                  aria-label="Units held"
+                  className="w-20 px-2 py-1.5 rounded-lg bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] font-mono text-xs tabular-nums text-slate-900 dark:text-white"
+                />
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#0052FF] hover:bg-blue-600 text-xs font-semibold text-white shrink-0"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add</span>
+                </button>
+              </form>
+            </section>
+          )}
+
           {totalCount === 0 && (
             <div className="p-6 rounded-xl bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] text-center space-y-2">
               <p className="text-slate-800 dark:text-slate-300 font-medium">
                 No saved items in your local watchlist yet.
               </p>
               <p className="text-slate-500">
-                Bookmark wallets in Wallet Profiler, watch IDOs/Unlocks, save Grants &amp; Events, or check campaign tasks—everything persists automatically in browser localStorage.
+                Add holdings above to track live P&amp;L, bookmark wallets in Wallet Profiler, watch IDOs/Unlocks, save Grants &amp; Events, or check campaign tasks—everything persists automatically in browser localStorage.
               </p>
             </div>
           )}

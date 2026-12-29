@@ -6,6 +6,7 @@ import {
   MapPin,
   RefreshCw,
   Search,
+  Sparkles,
   Star,
 } from 'lucide-react';
 import { CHAIN_CONFIGS, HEADER_CHAIN_LIST } from '../../data/chains';
@@ -19,12 +20,14 @@ interface EventsCalendarProps {
   globalSelectedChain: ChainKey;
   walletAddress: string | null;
   events: Web3EventItem[];
+  onAskIntelligence?: (question: string) => void;
 }
 
 export const EventsCalendar: React.FC<EventsCalendarProps> = ({
   globalSelectedChain,
   walletAddress,
   events,
+  onAskIntelligence,
 }) => {
   const [typeFilter, setTypeFilter] = useState<'All' | 'Conference' | 'Hackathon' | 'Meetup'>('All');
   const [chainFilter, setChainFilter] = useState<ChainKey>('all');
@@ -130,6 +133,29 @@ export const EventsCalendar: React.FC<EventsCalendarProps> = ({
       .sort((a, b) => Number(Boolean(b.isFeatured)) - Number(Boolean(a.isFeatured)));
   }, [mergedEvents, typeFilter, chainFilter, sourceFilter, searchQuery, bookmarkedOnly, bookmarkedEvents]);
 
+  const eventAnalytics = useMemo(() => {
+    const total = mergedEvents.length || 1;
+    const conferences = mergedEvents.filter((e) => e.eventType === 'Conference').length;
+    const hackathons = mergedEvents.filter((e) => e.eventType === 'Hackathon').length;
+    const meetups = mergedEvents.filter((e) => e.eventType === 'Meetup').length;
+    const liveFeedCount = mergedEvents.filter((e) => e.id.startsWith('live-evt-')).length;
+    const curatedCount = mergedEvents.length - liveFeedCount;
+    const livePct = Math.round((liveFeedCount / total) * 100);
+    return {
+      conferences,
+      hackathons,
+      meetups,
+      liveFeedCount,
+      curatedCount,
+      livePct,
+      typeBars: [
+        { label: 'Conference' as const, count: conferences, pct: Math.round((conferences / total) * 100), color: 'bg-[#0052FF] dark:bg-[#38BDF8]' },
+        { label: 'Hackathon' as const, count: hackathons, pct: Math.round((hackathons / total) * 100), color: 'bg-emerald-500 dark:bg-[#10B981]' },
+        { label: 'Meetup' as const, count: meetups, pct: Math.round((meetups / total) * 100), color: 'bg-amber-500 dark:bg-amber-400' },
+      ],
+    };
+  }, [mergedEvents]);
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -174,6 +200,123 @@ export const EventsCalendar: React.FC<EventsCalendarProps> = ({
           </button>
         </div>
       </div>
+
+      {/* Event Ecosystem Breakdown */}
+      <section className="p-4 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+              Event Ecosystem Breakdown
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Format distribution across {mergedEvents.length} indexed summits, developer hackathons, and ecosystem catalysts.
+            </p>
+          </div>
+          {onAskIntelligence && (
+            <button
+              type="button"
+              onClick={() =>
+                onAskIntelligence(
+                  `Summarize the highest-impact upcoming crypto conferences, hackathons, and token catalyst events from our calendar and highlight key market themes to watch.`
+                )
+              }
+              className="self-start sm:self-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0052FF]/10 hover:bg-[#0052FF]/20 border border-[#0052FF]/25 text-xs font-medium text-[#0052FF] dark:text-[#38BDF8] transition-colors whitespace-nowrap"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Ask AI Event Briefing</span>
+            </button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] space-y-2">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-medium text-slate-700 dark:text-slate-300">Event Format Mix</span>
+              <span className="text-[11px] text-slate-500 dark:text-slate-400">Click to filter</span>
+            </div>
+            <div className="space-y-2">
+              {eventAnalytics.typeBars.map((bar) => {
+                const isSelected = typeFilter === bar.label;
+                return (
+                  <button
+                    key={bar.label}
+                    type="button"
+                    onClick={() => setTypeFilter(isSelected ? 'All' : bar.label)}
+                    className="w-full text-left"
+                  >
+                    <div className="flex items-center justify-between text-[11px] mb-0.5">
+                      <span
+                        className={
+                          isSelected
+                            ? 'font-semibold text-[#0052FF] dark:text-[#38BDF8]'
+                            : 'text-slate-700 dark:text-slate-300'
+                        }
+                      >
+                        {bar.label}s
+                      </span>
+                      <span className="font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                        {bar.count} ({bar.pct}%)
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full rounded-full bg-slate-200 dark:bg-[#1E293B] overflow-hidden">
+                      <div
+                        className={`h-full rounded-full ${bar.color}`}
+                        style={{ width: `${Math.max(bar.count > 0 ? 5 : 0, bar.pct)}%` }}
+                      />
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] space-y-2.5 flex flex-col justify-center">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-medium text-slate-700 dark:text-slate-300">
+                Live Feed vs Curated Summits
+              </span>
+              <span className="font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                {eventAnalytics.liveFeedCount} / {eventAnalytics.curatedCount}
+              </span>
+            </div>
+            <div className="h-2.5 w-full rounded-full bg-slate-200 dark:bg-[#1E293B] overflow-hidden flex">
+              <div
+                className="h-full bg-teal-500 dark:bg-[#14B8A6]"
+                style={{ width: `${eventAnalytics.livePct}%` }}
+              />
+              <div
+                className="h-full bg-[#0052FF] dark:bg-[#38BDF8]"
+                style={{ width: `${Math.max(0, 100 - eventAnalytics.livePct)}%` }}
+              />
+            </div>
+            <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+              <span className="text-teal-600 dark:text-[#14B8A6] font-medium">
+                Live Catalysts: {eventAnalytics.livePct}%
+              </span>
+              <span className="text-[#0052FF] dark:text-[#38BDF8] font-medium">
+                Curated: {Math.max(0, 100 - eventAnalytics.livePct)}%
+              </span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] flex flex-col justify-center">
+              <p className="text-xs text-slate-500 dark:text-slate-400">Bookmarked</p>
+              <p className="text-lg font-bold font-mono tabular-nums text-[#0052FF] dark:text-[#38BDF8] mt-0.5">
+                {bookmarkedEvents.length}
+              </p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">Saved locally</p>
+            </div>
+            <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] flex flex-col justify-center">
+              <p className="text-xs text-slate-500 dark:text-slate-400">Matching View</p>
+              <p className="text-lg font-bold font-mono tabular-nums text-slate-900 dark:text-white mt-0.5">
+                {filteredEvents.length}
+              </p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">Active filters</p>
+            </div>
+          </div>
+        </div>
+      </section>
 
       {/* Filters */}
       <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">

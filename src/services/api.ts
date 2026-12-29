@@ -124,6 +124,22 @@ async function waitForCoinGeckoSlot(): Promise<void> {
   release();
 }
 
+function rewriteDefiLlamaUrl(url: string): string {
+  if (typeof window === 'undefined') return url;
+  if (url === 'https://api.llama.fi/v2/chains') return '/api/llama?path=v2/chains';
+  if (url === 'https://api.llama.fi/protocols') return '/api/llama?path=protocols';
+  if (url.startsWith('https://api.llama.fi/overview/dexs?excludeTotalDataChart=true')) {
+    return '/api/llama?path=overview/dexs';
+  }
+  if (url.startsWith('https://api.llama.fi/overview/fees?excludeTotalDataChart=true')) {
+    return '/api/llama?path=overview/fees';
+  }
+  if (url === 'https://stablecoins.llama.fi/stablecoins?includePrices=true') {
+    return '/api/llama?path=stablecoins';
+  }
+  return url;
+}
+
 async function fetchJsonWithTimeout<T>(
   url: string,
   options: RequestInit = {},
@@ -131,7 +147,7 @@ async function fetchJsonWithTimeout<T>(
   retries = 1
 ): Promise<T> {
   const isCoinGecko = url.includes('api.coingecko.com') || url.startsWith('/api/cg');
-  const effectiveUrl = rewriteCoinGeckoUrl(url);
+  const effectiveUrl = rewriteDefiLlamaUrl(rewriteCoinGeckoUrl(url));
   let lastErr: unknown;
 
   if (isCoinGecko && Date.now() < cgCooldownUntilMs) {
@@ -860,7 +876,7 @@ const KNOWN_VC_FIRM_PATTERNS: Array<{ pattern: RegExp; label: string }> = [
   { pattern: /\bkraken ventures\b/i, label: 'Kraken Ventures' },
 ];
 
-function extractVcInvestorsFromText(text: string, fallbackSourceLabel: string): string[] {
+function extractVcInvestorsFromText(text: string): string[] {
   const matched: string[] = [];
   for (const entry of KNOWN_VC_FIRM_PATTERNS) {
     if (entry.pattern.test(text) && !matched.includes(entry.label)) {
@@ -868,28 +884,33 @@ function extractVcInvestorsFromText(text: string, fallbackSourceLabel: string): 
     }
     if (matched.length >= 3) break;
   }
-  return matched.length > 0 ? matched : [fallbackSourceLabel];
+  return matched.length > 0 ? matched : ['Undisclosed'];
 }
+
+const VC_ROUND_POSITIVE_RE =
+  /\b(raises|raised|secures|secured|closes|closed|completes|lands|bags|nabs|announces)\b[^.!?]{0,75}\b(seed|pre-seed|series\s+[a-f]|strategic|funding|round|investment|venture|capital|financing|\$\d+(?:\.\d+)?\s*[mbk])/i;
+const VC_ROUND_EXCLUDE_RE =
+  /\b(survey|surveyed|poll|freeze|freezes|padel|hack|hacked|exploit|exploited|scam|lawsuit|sues|sued|fine|fined|arrest|arrested|sentence|jail|prison|etf outflow|etf inflow|liquidation|liquidated|price prediction|opinion|editorial|how to|guide|tutorial|why\s|could\s|might\s|eye\s|eyes\s|bankrupt|insolvency)\b/i;
 
 export async function fetchVcRaises(): Promise<{
   data: VcRaiseItem[];
   isLive: boolean;
 }> {
-  const crFeedUrl = 'https://cryptorank.io/news/feed';
+  const decryptFeedUrl = 'https://decrypt.co/feed';
   const ctInvestFeedUrl = 'https://cointelegraph.com/rss/tag/investments';
   const theBlockFeedUrl = 'https://www.theblock.co/rss.xml';
   const dlNewsFeedUrl = 'https://www.dlnews.com/arc/outboundfeeds/rss/';
 
   try {
-    const [crItems, ctItems, tbItems, dlItems, llamaChainsPing] = await Promise.all([
-      fetchRssViaProxyOrFallback(crFeedUrl, 5500).catch(() => []),
+    const [decryptItems, ctItems, tbItems, dlItems, llamaChainsPing] = await Promise.all([
+      fetchRssViaProxyOrFallback(decryptFeedUrl, 5500).catch(() => []),
       fetchRssViaProxyOrFallback(ctInvestFeedUrl, 5500).catch(() => []),
       fetchRssViaProxyOrFallback(theBlockFeedUrl, 5500).catch(() => []),
       fetchRssViaProxyOrFallback(dlNewsFeedUrl, 5500).catch(() => []),
       fetchJsonWithTimeout<unknown[]>(
-        'https://api.llama.fi/v2/chains',
+        typeof window !== 'undefined' ? '/api/llama?path=v2/chains' : 'https://api.llama.fi/v2/chains',
         {},
-        4500
+        5000
       ).catch(() => null),
     ]);
 
@@ -898,10 +919,10 @@ export async function fetchVcRaises(): Promise<{
       refLabel: string;
       fallbackUrl: string;
     }> = [
-      ...crItems.map((item) => ({
+      ...decryptItems.map((item) => ({
         item,
-        refLabel: 'CryptoRank RSS',
-        fallbackUrl: 'https://cryptorank.io',
+        refLabel: 'Decrypt',
+        fallbackUrl: 'https://decrypt.co',
       })),
       ...ctItems.map((item) => ({
         item,
@@ -927,22 +948,26 @@ export async function fetchVcRaises(): Promise<{
       const title = stripHtml(it.title || '');
       const desc = stripHtml(it.description || '');
       const combinedText = `${title} ${desc}`;
-      if (
-        !title ||
-        !/(raise|raises|raised|secures|closes|funding|seed|series|million|billion|venture|round|debt|backed by|led by)/i.test(
+      if (!title || VC_ROUND_EXCLUDE_RE.test(title)) {
+        continue;
+      }
+      const isGenuineRound =
+        VC_ROUND_POSITIVE_RE.test(title) ||
+        (/\b(seed round|pre-seed round|series\s+[a-f]\s+round|funding round|strategic round)\b/i.test(
           combinedText
-        )
-      ) {
+        ) &&
+          parseAmountFromHeadline(combinedText) !== null);
+      if (!isGenuineRound) {
         continue;
       }
       const amount = parseAmountFromHeadline(combinedText);
 
       const projectName = title
-        .split(/raises|secures|closes|lands|completes|seeks|targets|receives|\$/i)[0]
+        .split(/\b(?:raises|raised|secures|secured|closes|closed|lands|completes|bags|nabs|seeks|targets|receives)\b|\$/i)[0]
         .replace(/[:\-–|]+$/g, '')
         .trim()
         .slice(0, 56);
-      if (!projectName || projectName.length < 2) continue;
+      if (!projectName || projectName.length < 2 || projectName.split(/\s+/).length > 6) continue;
       const cleanKey = projectName.toLowerCase();
       if (seenProjectKeys.has(cleanKey)) continue;
       seenProjectKeys.add(cleanKey);
@@ -969,12 +994,12 @@ export async function fetchVcRaises(): Promise<{
         valuation: 'Undisclosed',
         round: detectStageFromHeadline(combinedText),
         category: detectCategoryFromHeadline(combinedText),
-        leadInvestors: extractVcInvestorsFromText(combinedText, entry.refLabel),
+        leadInvestors: extractVcInvestorsFromText(combinedText),
         chains,
         dataReference: entry.refLabel,
         sourceUrl: it.link || entry.fallbackUrl,
         source: it.link || entry.fallbackUrl,
-        evidenceStatus: 'Verified',
+        evidenceStatus: amount !== null ? 'Verified' : 'Estimated',
         lastChecked: new Date().toISOString().slice(0, 10),
       });
     }
@@ -1040,8 +1065,10 @@ export async function fetchDefiProtocols(): Promise<{
   isLive: boolean;
 }> {
   const endpointUrl = 'https://api.llama.fi/protocols';
+  const fetchUrl =
+    typeof window !== 'undefined' ? '/api/llama?path=protocols' : endpointUrl;
   try {
-    const res = await fetchJsonWithTimeout<DefiProtocol[]>(endpointUrl, {}, 10000);
+    const res = await fetchJsonWithTimeout<DefiProtocol[]>(fetchUrl, {}, 10000);
     if (!Array.isArray(res) || res.length === 0) throw new Error('Empty protocols');
     const top = res
       .filter((p) => typeof p.tvl === 'number' && p.tvl > 500_000 && p.category !== 'CEX')

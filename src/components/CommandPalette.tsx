@@ -1,13 +1,18 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
+  Bell,
   FolderKanban,
   Globe,
+  Layers,
   Network,
+  Newspaper,
   Rocket,
   Search,
+  Share2,
   ShieldCheck,
   Sparkles,
+  SunMoon,
   UserCheck,
   X,
 } from 'lucide-react';
@@ -16,6 +21,9 @@ import { DEFAULT_ECOSYSTEM_PROFILES } from '../data/projectsData';
 import type {
   ChainKey,
   CoinMarketItem,
+  CryptoNewsItem,
+  DefiProtocol,
+  DefiYieldPool,
   MasterConfig,
   ModuleId,
   ProjectProfile,
@@ -30,11 +38,18 @@ interface CommandPaletteProps {
   isOpen: boolean;
   onClose: () => void;
   coins: CoinMarketItem[];
+  protocols?: DefiProtocol[];
+  yields?: DefiYieldPool[];
+  cryptoNews?: CryptoNewsItem[];
   config: MasterConfig;
   onSelectModule: (module: ModuleId) => void;
   onSelectChain: (chain: ChainKey) => void;
   onSelectProject: (project: ProjectProfile) => void;
   onInspectAddress: (address: string, target: 'security' | 'profiler', chainKey: SpecificChainKey) => void;
+  onAskIntelligence?: (question: string) => void;
+  onToggleTheme?: () => void;
+  onOpenShareKit?: () => void;
+  onOpenAlerts?: () => void;
 }
 
 interface SearchHit {
@@ -49,11 +64,18 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   isOpen,
   onClose,
   coins,
+  protocols = [],
+  yields = [],
+  cryptoNews = [],
   config,
   onSelectModule,
   onSelectChain,
   onSelectProject,
   onInspectAddress,
+  onAskIntelligence,
+  onToggleTheme,
+  onOpenShareKit,
+  onOpenAlerts,
 }) => {
   const [query, setQuery] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
@@ -72,6 +94,76 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
   const hits = useMemo<SearchHit[]>(() => {
     const items: SearchHit[] = [];
+
+    // Instant AI Q&A trigger when user types a phrase or question
+    if (onAskIntelligence && trimmed.length >= 3 && !isEvmAddress && !isSolAddress) {
+      items.push({
+        id: 'ai-ask-query',
+        title: `Ask Qryntex AI: "${trimmed}"`,
+        subtitle: 'Run live-data analysis in Intelligence OS',
+        group: 'AI Intelligence',
+        action: () => {
+          onAskIntelligence(trimmed);
+          onClose();
+        },
+      });
+    }
+
+    // Quick Terminal Actions
+    if (!qLower || 'theme dark light mode toggle'.includes(qLower) || qLower.includes('theme') || qLower.includes('dark') || qLower.includes('light')) {
+      if (onToggleTheme) {
+        items.push({
+          id: 'act-theme',
+          title: 'Toggle Dark / Light Theme',
+          subtitle: 'Switch terminal color appearance',
+          group: 'Quick Actions',
+          action: () => {
+            onToggleTheme();
+            onClose();
+          },
+        });
+      }
+    }
+    if (!qLower || 'share launch kit thread social'.includes(qLower) || qLower.includes('share')) {
+      if (onOpenShareKit) {
+        items.push({
+          id: 'act-share',
+          title: 'Open Share & Launch Kit',
+          subtitle: 'Copy live market thread starter or deep link',
+          group: 'Quick Actions',
+          action: () => {
+            onOpenShareKit();
+            onClose();
+          },
+        });
+      }
+    }
+    if (!qLower || 'alerts notifications watch'.includes(qLower) || qLower.includes('alert')) {
+      if (onOpenAlerts) {
+        items.push({
+          id: 'act-alerts',
+          title: 'Open Smart Alerts',
+          subtitle: 'Manage price, gas, and risk alerts',
+          group: 'Quick Actions',
+          action: () => {
+            onOpenAlerts();
+            onClose();
+          },
+        });
+      }
+    }
+    if (!qLower || 'security scanner honeypot contract audit'.includes(qLower) || qLower.includes('scan')) {
+      items.push({
+        id: 'act-security',
+        title: 'Jump to Token Security Scanner',
+        subtitle: 'Audit EVM & Solana contracts for risks',
+        group: 'Quick Actions',
+        action: () => {
+          onSelectModule('security');
+          onClose();
+        },
+      });
+    }
 
     // Unified Projects
     for (const proj of config.unifiedProjects || []) {
@@ -168,6 +260,72 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             onClose();
           },
         });
+      }
+    }
+
+    // Live DeFi Protocols
+    if (qLower) {
+      for (const p of protocols.slice(0, 200)) {
+        if (
+          p.name.toLowerCase().includes(qLower) ||
+          (p.symbol && p.symbol.toLowerCase().includes(qLower)) ||
+          p.category.toLowerCase().includes(qLower)
+        ) {
+          items.push({
+            id: `defi-${p.id}`,
+            title: `${p.name}${p.symbol && p.symbol !== '-' ? ` (${p.symbol})` : ''}`,
+            subtitle: `${p.category} · TVL ${formatUsd(p.tvl, true)} · ${p.chains.length} chains`,
+            group: 'DeFi Protocols',
+            action: () => {
+              onSelectModule('defi');
+              onClose();
+            },
+          });
+        }
+      }
+
+      // Live Yield Pools
+      for (const y of yields.slice(0, 200)) {
+        if (
+          y.project.toLowerCase().includes(qLower) ||
+          y.symbol.toLowerCase().includes(qLower) ||
+          y.chain.toLowerCase().includes(qLower)
+        ) {
+          items.push({
+            id: `yield-${y.project}-${y.symbol}-${y.chain}`,
+            title: `${y.project} · ${y.symbol}`,
+            subtitle: `${y.chain} · ${y.apy.toFixed(2)}% APY · ${formatUsd(y.tvlUsd, true)} TVL`,
+            group: 'Yield Pools',
+            action: () => {
+              onSelectModule('defi');
+              onClose();
+            },
+          });
+        }
+      }
+
+      // Live News Headlines
+      for (const news of cryptoNews.slice(0, 80)) {
+        if (
+          news.title.toLowerCase().includes(qLower) ||
+          news.source.toLowerCase().includes(qLower)
+        ) {
+          const safeUrl = sanitizeExternalUrl(news.url);
+          items.push({
+            id: `news-${news.title.slice(0, 32)}-${news.source}`,
+            title: news.title,
+            subtitle: `${news.source} · Live News`,
+            group: 'Live News',
+            action: (e) => {
+              if (safeUrl) {
+                openExternalUrl(e, safeUrl);
+              } else {
+                onSelectModule('news');
+              }
+              onClose();
+            },
+          });
+        }
       }
     }
 
@@ -331,8 +489,26 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       }
     }
 
-    return items.slice(0, 28);
-  }, [qLower, coins, config, onSelectModule, onSelectChain, onSelectProject, onClose]);
+    return items.slice(0, 32);
+  }, [
+    qLower,
+    trimmed,
+    isEvmAddress,
+    isSolAddress,
+    coins,
+    protocols,
+    yields,
+    cryptoNews,
+    config,
+    onSelectModule,
+    onSelectChain,
+    onSelectProject,
+    onAskIntelligence,
+    onToggleTheme,
+    onOpenShareKit,
+    onOpenAlerts,
+    onClose,
+  ]);
 
   if (!isOpen) return null;
 
@@ -415,7 +591,21 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] flex items-center justify-center shrink-0">
-                    {hit.group === 'Unified Projects' ? (
+                    {hit.group === 'AI Intelligence' ? (
+                      <Sparkles className="w-3.5 h-3.5 text-[#0052FF] dark:text-[#38BDF8]" />
+                    ) : hit.group === 'Quick Actions' && hit.id === 'act-theme' ? (
+                      <SunMoon className="w-3.5 h-3.5 text-[#F59E0B]" />
+                    ) : hit.group === 'Quick Actions' && hit.id === 'act-share' ? (
+                      <Share2 className="w-3.5 h-3.5 text-[#10B981]" />
+                    ) : hit.group === 'Quick Actions' && hit.id === 'act-alerts' ? (
+                      <Bell className="w-3.5 h-3.5 text-[#F59E0B]" />
+                    ) : hit.group === 'Quick Actions' && hit.id === 'act-security' ? (
+                      <ShieldCheck className="w-3.5 h-3.5 text-[#10B981]" />
+                    ) : hit.group === 'DeFi Protocols' || hit.group === 'Yield Pools' ? (
+                      <Layers className="w-3.5 h-3.5 text-[#0052FF] dark:text-[#38BDF8]" />
+                    ) : hit.group === 'Live News' ? (
+                      <Newspaper className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300" />
+                    ) : hit.group === 'Unified Projects' ? (
                       <FolderKanban className="w-3.5 h-3.5 text-[#0052FF]" />
                     ) : hit.group === 'Ecosystems' ? (
                       <Network className="w-3.5 h-3.5 text-[#10B981]" />

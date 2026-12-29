@@ -16,6 +16,7 @@ import {
   Search,
   Server,
   ShieldCheck,
+  Sparkles,
   TrendingUp,
   Wallet,
   Wrench,
@@ -42,6 +43,7 @@ interface DeveloperToolsProps {
   livePrices: Record<string, number>;
   gasMatrix?: GasMatrixEntry[];
   chainTvls?: ChainTvlItem[];
+  onAskIntelligence?: (question: string) => void;
 }
 
 type WorkspaceSection = 'wallets' | 'blockchains' | 'calculators';
@@ -58,6 +60,7 @@ export const DeveloperTools: React.FC<DeveloperToolsProps> = ({
   livePrices,
   gasMatrix = [],
   chainTvls = [],
+  onAskIntelligence,
 }) => {
   const [workspace, setWorkspace] = useState<WorkspaceSection>('wallets');
   const [activeTab, setActiveTab] = useState<ToolTab>('tokenomics');
@@ -161,6 +164,24 @@ export const DeveloperTools: React.FC<DeveloperToolsProps> = ({
         return b.tvlUsd - a.tvlUsd || a.name.localeCompare(b.name);
       });
   }, [enrichedChains, chainSearch, chainCategory, chainSort]);
+
+  const infraOverview = useMemo(() => {
+    const openSourceWallets = WALLETS_DIRECTORY.filter((w) => w.openSource === 'Open Source').length;
+    const goPlusChains = enrichedChains.filter((c) => c.goPlusSupported).length;
+    const liveGasEntries = [...gasMatrix]
+      .filter((g) => Number.isFinite(g.transferUsd) && g.transferUsd >= 0)
+      .sort((a, b) => a.transferUsd - b.transferUsd)
+      .slice(0, 5);
+    const maxTransferUsd = liveGasEntries.reduce((m, g) => Math.max(m, g.transferUsd), 0.0001);
+    return {
+      openSourceWallets,
+      openSourcePct: Math.round((openSourceWallets / (WALLETS_DIRECTORY.length || 1)) * 100),
+      goPlusChains,
+      goPlusPct: Math.round((goPlusChains / (enrichedChains.length || 1)) * 100),
+      liveGasEntries,
+      maxTransferUsd,
+    };
+  }, [enrichedChains, gasMatrix]);
 
   const handleCopyRpc = (key: string, rpcUrl: string) => {
     navigator.clipboard.writeText(rpcUrl);
@@ -506,6 +527,101 @@ export const DeveloperTools: React.FC<DeveloperToolsProps> = ({
               </button>
             );
           })}
+        </div>
+      </section>
+
+      {/* Live Network Cost & Infrastructure Overview */}
+      <section className="p-4 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+              Infrastructure Coverage &amp; Live Gas Efficiency
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Open-source wallet transparency, GoPlus scanner network reach, and lowest live transfer fees.
+            </p>
+          </div>
+          {onAskIntelligence && (
+            <button
+              type="button"
+              onClick={() =>
+                onAskIntelligence(
+                  `Compare L1 and L2 execution architectures (Ethereum, Base, Arbitrum, Optimism, Solana, Polygon) for deploying a DeFi app today, focusing on transfer fees, RPC reliability, security tooling, and liquidity depth.`
+                )
+              }
+              className="self-start sm:self-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0052FF]/10 hover:bg-[#0052FF]/20 border border-[#0052FF]/25 text-xs font-medium text-[#0052FF] dark:text-[#38BDF8] transition-colors whitespace-nowrap"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Ask AI Architecture Help</span>
+            </button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] space-y-2">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-medium text-slate-700 dark:text-slate-300">Open-Source Wallets</span>
+              <span className="font-mono tabular-nums font-semibold text-emerald-600 dark:text-[#10B981]">
+                {infraOverview.openSourcePct}%
+              </span>
+            </div>
+            <div className="h-2 w-full rounded-full bg-slate-200 dark:bg-[#1E293B] overflow-hidden">
+              <div
+                className="h-full rounded-full bg-emerald-500 dark:bg-[#10B981]"
+                style={{ width: `${infraOverview.openSourcePct}%` }}
+              />
+            </div>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+              {infraOverview.openSourceWallets} of {WALLETS_DIRECTORY.length} verified wallets
+            </p>
+          </div>
+
+          <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] space-y-2">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-medium text-slate-700 dark:text-slate-300">GoPlus Security Coverage</span>
+              <span className="font-mono tabular-nums font-semibold text-[#0052FF] dark:text-[#38BDF8]">
+                {infraOverview.goPlusPct}%
+              </span>
+            </div>
+            <div className="h-2 w-full rounded-full bg-slate-200 dark:bg-[#1E293B] overflow-hidden">
+              <div
+                className="h-full rounded-full bg-[#0052FF] dark:bg-[#38BDF8]"
+                style={{ width: `${infraOverview.goPlusPct}%` }}
+              />
+            </div>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+              {infraOverview.goPlusChains} of {enrichedChains.length} indexed networks
+            </p>
+          </div>
+
+          <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] space-y-1.5">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-medium text-slate-700 dark:text-slate-300">Cheapest Live Gas</span>
+              <span className="text-[11px] text-slate-500 dark:text-slate-400">Transfer USD</span>
+            </div>
+            {infraOverview.liveGasEntries.length > 0 ? (
+              <div className="space-y-1">
+                {infraOverview.liveGasEntries.slice(0, 4).map((g) => (
+                  <div key={g.chainKey} className="flex items-center gap-2 text-[11px]">
+                    <span className="w-16 truncate text-slate-700 dark:text-slate-300">{g.name}</span>
+                    <div className="flex-1 h-1.5 rounded-full bg-slate-200 dark:bg-[#1E293B] overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-teal-500 dark:bg-[#14B8A6]"
+                        style={{
+                          width: `${Math.max(4, Math.round((g.transferUsd / infraOverview.maxTransferUsd) * 100))}%`,
+                        }}
+                      />
+                    </div>
+                    <span className="font-mono tabular-nums text-slate-500 dark:text-slate-400 shrink-0">
+                      ${g.transferUsd < 0.01 ? g.transferUsd.toFixed(4) : g.transferUsd.toFixed(3)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">Syncing live gas feed...</p>
+            )}
+          </div>
         </div>
       </section>
 

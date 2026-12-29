@@ -12,8 +12,17 @@ import {
   X,
 } from 'lucide-react';
 import { CHAIN_CONFIGS } from '../data/chains';
-import type { ChainKey, FearGreedData, GlobalMarketStats, ModuleId, ProjectProfile } from '../types';
-import { formatUsd } from '../utils/format';
+import type {
+  ChainKey,
+  CoinMarketItem,
+  DefiProtocol,
+  FearGreedData,
+  GlobalMarketStats,
+  ModuleId,
+  ProjectProfile,
+  StablecoinAsset,
+} from '../types';
+import { formatPercent, formatUsd } from '../utils/format';
 import { openExternalUrl } from '../utils/links';
 import {
   buildShareUrl,
@@ -30,6 +39,9 @@ interface ShareModalProps {
   selectedProject: ProjectProfile | null;
   globalStats: GlobalMarketStats;
   fearGreed: FearGreedData;
+  coins?: CoinMarketItem[];
+  protocols?: DefiProtocol[];
+  stablecoins?: StablecoinAsset[];
   initialTab?: 'share' | 'launch';
   onSelectModule?: (mod: ModuleId) => void;
 }
@@ -72,6 +84,9 @@ export const ShareModal: React.FC<ShareModalProps> = ({
   selectedProject,
   globalStats,
   fearGreed,
+  coins = [],
+  protocols = [],
+  stablecoins = [],
   initialTab = 'share',
   onSelectModule,
 }) => {
@@ -151,21 +166,48 @@ export const ShareModal: React.FC<ShareModalProps> = ({
       : moduleMeta.title
   );
 
+  const intelUrl = buildShareUrl({ module: 'intelligence' });
+  const btc = coins.find((c) => c.symbol.toLowerCase() === 'btc');
+  const eth = coins.find((c) => c.symbol.toLowerCase() === 'eth');
+  const sol = coins.find((c) => c.symbol.toLowerCase() === 'sol');
+  const topProtocol = protocols[0];
+  const stableSupply = stablecoins.reduce((s, x) => s + (x.circulatingUsd || 0), 0);
+  const liveSnapshotLine = [
+    btc ? `BTC ${formatUsd(btc.current_price)} (${formatPercent(btc.price_change_percentage_24h || 0)})` : '',
+    eth ? `ETH ${formatUsd(eth.current_price)} (${formatPercent(eth.price_change_percentage_24h || 0)})` : '',
+    sol ? `SOL ${formatUsd(sol.current_price)} (${formatPercent(sol.price_change_percentage_24h || 0)})` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
   const launchTemplates = [
     {
+      id: 'x-daily-pulse',
+      platform: 'X (Twitter) Live Market Thread Starter (Auto-Filled)',
+      content: `Crypto Market Pulse — Live from Qryntex ($0 free terminal)\n\n${
+        liveSnapshotLine || `Global Cap: ${formatUsd(globalStats.totalMarketCapUsd, true)}`
+      }\n• Fear & Greed: ${fearGreed.value}/100 (${fearGreed.classification})\n${
+        stableSupply > 0 ? `• Tracked Stablecoins: ${formatUsd(stableSupply, true)}\n` : ''
+      }${
+        topProtocol ? `• Top DeFi Protocol: ${topProtocol.name} (${formatUsd(topProtocol.tvl, true)} TVL)\n` : ''
+      }\nAsk our live AI terminal any crypto question free (no login): ${intelUrl}`,
+    },
+    {
       id: 'x-launch',
-      platform: 'X (Twitter) Thread Starter',
-      content: `We just expanded Qryntex — a 100% free, zero-login multi-chain crypto intelligence terminal.\n\n• Live 6-exchange Spot comparator (Binance, Coinbase, Kraken, OKX, Crypto.com, Bybit)\n• Real-time Binance WS order book & OHLCV charts\n• EVM + Solana contract rug scanner & live DeFi exploit feed\n• DeFi yields, derivatives OI & VC funding rounds\n\nTry it live (no login needed): ${rootUrl}\nBinance Spot Terminal: ${binanceUrl}`,
+      platform: 'X (Twitter) Product Feature Thread',
+      content: `Built a 100% free, zero-login multi-chain crypto intelligence terminal — Qryntex.\n\n• Ask any crypto question grounded in live prices, yields, stablecoins & news\n• 6-exchange Spot comparator (Binance, Coinbase, Kraken, OKX, Crypto.com, Bybit)\n• EVM + Solana contract rug scanner & live exploit feed\n• DeFi TVL, yields, DEX volumes & verified VC rounds\n\nTry it live: ${intelUrl}\nSpot Terminal: ${binanceUrl}`,
     },
     {
       id: 'tg-discord',
       platform: 'Telegram / Discord Community Post',
-      content: `Free Web3 & CEX market terminal worth bookmarking: Qryntex\n\n- Live 6-exchange Spot price/spread matrix + Binance order book: ${binanceUrl}\n- Contract honeypot scanner (12 chains + Solana) & Exploit feed: ${scannerUrl}\n- Active airdrops, unlocks & grants tracker: ${alphaUrl}\n- Verified VC fundraising rounds & derivatives venues: ${fundraisingUrl}\n\nZero signup, zero paid gate, 100% client-side.`,
+      content: `Free Web3 & CEX intelligence terminal worth bookmarking: Qryntex\n\n- Live AI Crypto Q&A & Entity Graph: ${intelUrl}\n- 6-exchange Spot spread matrix + Binance order book: ${binanceUrl}\n- Contract honeypot scanner (12 chains + Solana) & Exploit feed: ${scannerUrl}\n- Active airdrops, unlocks & grants tracker: ${alphaUrl}\n- Verified VC fundraising rounds: ${fundraisingUrl}\n\nZero signup, zero paid gate.`,
     },
     {
       id: 'reddit-post',
       platform: 'Reddit (r/defi · r/CryptoCurrency · r/ethfinance) Discussion',
-      content: `Built a free client-side crypto terminal (Qryntex) comparing live Spot markets across 6 exchanges plus on-chain risk\n\nEverything runs directly in the browser using read-only public APIs (Binance, Coinbase, Kraken, OKX, Crypto.com, Bybit, CoinGecko, DefiLlama, GoPlus, DexScreener) with zero backend tracking or paywalls. Every price quote and scorecard clicks through to the official venue or primary source.\n\nLive terminal: ${rootUrl}`,
+      content: `Sharing a free crypto intelligence terminal (Qryntex) comparing live markets across 6 exchanges, DeFi yields, stablecoin pegs & on-chain risk\n\nPulls from 54 public read-only sources (Binance, Coinbase, Kraken, OKX, Crypto.com, Bybit, CoinGecko, DefiLlama, GoPlus, DexScreener) with direct primary source links and zero paywalls.${
+        liveSnapshotLine ? `\n\nToday's live snapshot: ${liveSnapshotLine} · Fear & Greed ${fearGreed.value} (${fearGreed.classification}).` : ''
+      }\n\nExplore free: ${intelUrl}`,
     },
   ];
 

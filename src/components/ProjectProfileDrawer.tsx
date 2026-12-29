@@ -35,6 +35,7 @@ interface ProjectProfileDrawerProps {
   walletAddress: string | null;
   onOpenSubmitCorrection: (projectName: string) => void;
   onOpenAuthModal: () => void;
+  onAskIntelligence?: (question: string) => void;
 }
 
 export const ProjectProfileDrawer: React.FC<ProjectProfileDrawerProps> = ({
@@ -44,6 +45,7 @@ export const ProjectProfileDrawer: React.FC<ProjectProfileDrawerProps> = ({
   walletAddress,
   onOpenSubmitCorrection,
   onOpenAuthModal,
+  onAskIntelligence,
 }) => {
   const scopeKey = userAccount?.email || walletAddress || 'guest';
   const [noteText, setNoteText] = useState('');
@@ -148,6 +150,26 @@ export const ProjectProfileDrawer: React.FC<ProjectProfileDrawerProps> = ({
               <Sparkles className="w-3.5 h-3.5" />
               <span>{brief ? 'Hide AI Project Brief' : 'Generate AI Project Brief'}</span>
             </button>
+
+            {onAskIntelligence && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onAskIntelligence(
+                    `Provide a comprehensive 360-degree intelligence brief on ${project.name} ($${project.ticker}): core thesis, chain footprint (${project.chains.join(
+                      ', '
+                    )}), lead investors (${project.leadInvestors.join(
+                      ', '
+                    )}), tokenomics/unlock risks, security evidence status, and key catalysts to monitor.`
+                  );
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#0052FF]/10 hover:bg-[#0052FF]/20 border border-[#0052FF]/30 text-xs font-semibold text-[#0052FF] dark:text-[#38BDF8] transition-colors"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>Ask AI Deep Dive</span>
+              </button>
+            )}
 
             <button
               type="button"

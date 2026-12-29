@@ -199,6 +199,84 @@ export const CompanySourcesPage: React.FC<CompanySourcesPageProps> = ({
         </div>
       </section>
 
+      {/* Live Telemetry Health Distribution */}
+      {(() => {
+        const allLogs = Array.from(canonicalMap.values());
+        const liveCnt = allLogs.filter((l) => l.status === 'live').length;
+        const cachedCnt = allLogs.filter((l) => l.status === 'cached').length;
+        const refCnt = allLogs.filter((l) => l.status === 'fallback').length;
+        const issueCnt = allLogs.filter((l) => l.status === 'unavailable').length;
+        const total = Math.max(1, allLogs.length);
+        const livePct = Math.round((liveCnt / total) * 100);
+        const cachedPct = Math.round((cachedCnt / total) * 100);
+        const refPct = Math.round((refCnt / total) * 100);
+        const issuePct = Math.max(0, 100 - livePct - cachedPct - refPct);
+        return (
+          <section className="p-5 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                  Platform Data Health &amp; Live Coverage
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Real-time operational telemetry across {sources.length} registered public data feeds and {healthLogs.length} recent checks.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={refreshAllTelemetry}
+                className="self-start sm:self-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>Refresh Health</span>
+              </button>
+            </div>
+
+            <div className="h-2.5 w-full rounded-full overflow-hidden flex bg-slate-100 dark:bg-[#070B12]">
+              <div className="h-full bg-emerald-500 dark:bg-[#10B981]" style={{ width: `${livePct}%` }} />
+              <div className="h-full bg-[#0052FF] dark:bg-[#38BDF8]" style={{ width: `${cachedPct}%` }} />
+              <div className="h-full bg-slate-400 dark:bg-slate-500" style={{ width: `${refPct}%` }} />
+              <div className="h-full bg-rose-500 dark:bg-[#EF4444]" style={{ width: `${issuePct}%` }} />
+            </div>
+
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
+                <p className="text-xs text-slate-500 dark:text-slate-400">Live Feeds</p>
+                <p className="text-lg font-bold font-mono tabular-nums text-emerald-600 dark:text-[#10B981] mt-0.5">
+                  {liveCnt}
+                </p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">{livePct}% responding</p>
+              </div>
+              <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
+                <p className="text-xs text-slate-500 dark:text-slate-400">Cached / Reference</p>
+                <p className="text-lg font-bold font-mono tabular-nums text-[#0052FF] dark:text-[#38BDF8] mt-0.5">
+                  {cachedCnt + refCnt}
+                </p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                  {cachedCnt} cached · {refCnt} ref
+                </p>
+              </div>
+              <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
+                <p className="text-xs text-slate-500 dark:text-slate-400">Anomalies Detected</p>
+                <p className="text-lg font-bold font-mono tabular-nums text-amber-600 dark:text-amber-400 mt-0.5">
+                  {anomalies.length}
+                </p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">Automated checks</p>
+              </div>
+              <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
+                <p className="text-xs text-slate-500 dark:text-slate-400">Open Feed Issues</p>
+                <p className="text-lg font-bold font-mono tabular-nums text-rose-600 dark:text-[#EF4444] mt-0.5">
+                  {issueCnt + failureQueue.length}
+                </p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                  {failureQueue.length} queued retries
+                </p>
+              </div>
+            </div>
+          </section>
+        );
+      })()}
+
       {/* Current Development Stage (Early-Stage Pilot) */}
       <section className="p-6 rounded-xl bg-white dark:bg-[#0F1623] border border-[#0052FF]/30 dark:border-[#38BDF8]/30 space-y-4 shadow-sm dark:shadow-none">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">

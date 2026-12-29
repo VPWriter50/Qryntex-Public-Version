@@ -12,6 +12,7 @@ import {
   Search,
   ShieldCheck,
   ShieldOff,
+  Sparkles,
   Star,
 } from 'lucide-react';
 import type {
@@ -60,6 +61,7 @@ interface SwapTerminalProps {
   featuredItems?: FeaturedCatalogItem[];
   onOpenSponsorModal: () => void;
   onOpenSubmitCorrection: () => void;
+  onAskIntelligence?: (question: string) => void;
 }
 
 type CategoryTab = 'All' | 'DEX Aggregator' | 'Native DEX' | 'Cross-Chain Bridge';
@@ -71,6 +73,7 @@ export const SwapTerminal: React.FC<SwapTerminalProps> = ({
   featuredItems = [],
   onOpenSponsorModal,
   onOpenSubmitCorrection,
+  onAskIntelligence,
 }) => {
   const [categoryTab, setCategoryTab] = useState<CategoryTab>('All');
   const [searchQuery, setSearchQuery] = useState('');
@@ -121,6 +124,27 @@ export const SwapTerminal: React.FC<SwapTerminalProps> = ({
       })
       .sort((a, b) => Number(Boolean(b.isFeatured)) - Number(Boolean(a.isFeatured)));
   }, [verifiedRouters, categoryTab, searchQuery]);
+
+  const routerAnalytics = useMemo(() => {
+    const total = verifiedRouters.length || 1;
+    const aggCount = verifiedRouters.filter((r) => r.category === 'DEX Aggregator').length;
+    const dexCount = verifiedRouters.filter((r) => r.category === 'Native DEX').length;
+    const bridgeCount = verifiedRouters.filter((r) => r.category === 'Cross-Chain Bridge').length;
+    const uniqueChains = new Set<string>();
+    for (const r of verifiedRouters) {
+      for (const ch of r.supportedChains) {
+        if (ch.trim()) uniqueChains.add(ch.trim());
+      }
+    }
+    return {
+      uniqueChainCount: uniqueChains.size,
+      bars: [
+        { label: 'DEX Aggregator' as const, count: aggCount, pct: Math.round((aggCount / total) * 100), color: 'bg-[#0052FF] dark:bg-[#38BDF8]' },
+        { label: 'Native DEX' as const, count: dexCount, pct: Math.round((dexCount / total) * 100), color: 'bg-emerald-500 dark:bg-[#10B981]' },
+        { label: 'Cross-Chain Bridge' as const, count: bridgeCount, pct: Math.round((bridgeCount / total) * 100), color: 'bg-amber-500 dark:bg-amber-400' },
+      ],
+    };
+  }, [verifiedRouters]);
 
   // --- UTILITY CALCULATORS ---
   const [utilityTab, setUtilityTab] = useState<UtilityTab>('wei');
@@ -263,6 +287,65 @@ export const SwapTerminal: React.FC<SwapTerminalProps> = ({
           Qryntex does not process swap transactions, collect bridge fees, or touch wallet funds. Clicking any official link opens the independent external protocol directly in a new tab—always verify URLs and token contracts before signing.
         </p>
       </div>
+
+      {/* Router Coverage & Execution Intelligence */}
+      <section className="p-4 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+              Router Coverage &amp; Execution Intelligence
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Non-custodial liquidity venues across {routerAnalytics.uniqueChainCount} supported chains and live aggregator settlement telemetry.
+            </p>
+          </div>
+          {onAskIntelligence && (
+            <button
+              type="button"
+              onClick={() =>
+                onAskIntelligence(
+                  `Compare best-execution practices between DEX aggregators, native DEX pools, and cross-chain bridges (slippage bounds, MEV protection, approval scoping, and bridge finality risks).`
+                )
+              }
+              className="self-start sm:self-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0052FF]/10 hover:bg-[#0052FF]/20 border border-[#0052FF]/25 text-xs font-medium text-[#0052FF] dark:text-[#38BDF8] transition-colors whitespace-nowrap"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Ask AI Route Check</span>
+            </button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+          {routerAnalytics.bars.map((bar) => {
+            const isSelected = categoryTab === bar.label;
+            return (
+              <button
+                key={bar.label}
+                type="button"
+                onClick={() => setCategoryTab(isSelected ? 'All' : bar.label)}
+                className={`text-left p-3 rounded-lg border transition-colors ${
+                  isSelected
+                    ? 'bg-[#0052FF]/10 border-[#0052FF] dark:border-[#38BDF8]'
+                    : 'bg-slate-50 dark:bg-[#070B12] border-slate-200 dark:border-[#1E293B] hover:border-slate-300 dark:hover:border-slate-600'
+                }`}
+              >
+                <div className="flex items-center justify-between text-xs mb-1.5">
+                  <span className="font-medium text-slate-800 dark:text-slate-200">{bar.label}</span>
+                  <span className="font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                    {bar.count} ({bar.pct}%)
+                  </span>
+                </div>
+                <div className="h-1.5 w-full rounded-full bg-slate-200 dark:bg-[#1E293B] overflow-hidden">
+                  <div
+                    className={`h-full rounded-full ${bar.color}`}
+                    style={{ width: `${Math.max(bar.count > 0 ? 5 : 0, bar.pct)}%` }}
+                  />
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
 
       {/* Live DEX Aggregators & Cross-Chain Routing Volume Telemetry */}
       {(aggregators.length > 0 || lifiSummary) && (
@@ -816,7 +899,7 @@ export const SwapTerminal: React.FC<SwapTerminalProps> = ({
               Zero-Cost DeFi Modeling Calculators
             </h3>
           </div>
-          <div className="flex items-center gap-1 p-0.5 rounded-lg bg-slate-100 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] self-start">
+          <div className="flex flex-wrap items-center gap-1 p-0.5 rounded-lg bg-slate-100 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] self-start max-w-full">
             {(
               [
                 { id: 'wei', label: 'Wei / Gwei / ETH' },

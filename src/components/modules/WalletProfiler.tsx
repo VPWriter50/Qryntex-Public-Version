@@ -14,6 +14,7 @@ import {
   Search,
   ShieldAlert,
   ShieldOff,
+  Sparkles,
   Trash2,
   Wallet,
   XCircle,
@@ -68,6 +69,7 @@ interface WalletProfilerProps {
   approvalRevokerUrl: string;
   onOpenProModal: () => void;
   onScanToken?: (address: string, chainKey: SpecificChainKey) => void;
+  onAskIntelligence?: (question: string) => void;
 }
 
 function toBlockscoutChain(chain: ChainKey | SpecificChainKey | undefined): BlockscoutChainKey {
@@ -88,6 +90,7 @@ export const WalletProfiler: React.FC<WalletProfilerProps> = ({
   approvalRevokerUrl,
   onOpenProModal,
   onScanToken,
+  onAskIntelligence,
 }) => {
   const initialEvmChain: BlockscoutChainKey = toBlockscoutChain(
     initialTarget?.chainKey || globalSelectedChain
@@ -238,6 +241,94 @@ export const WalletProfiler: React.FC<WalletProfilerProps> = ({
           Auto-detects EVM (8 Blockscout networks) and Solana (Base58) addresses, plus resolves .eth and .base.eth Web3 identities.
         </p>
       </div>
+
+      {/* Wallet Intelligence & Quick Benchmarks */}
+      <section className="p-4 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+              Wallet Intelligence &amp; Quick Benchmarks
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Jump directly to reference EVM/Solana wallets or analyze portfolio risk across {EVM_BLOCKSCOUT_CHAINS.length + 1} supported networks.
+            </p>
+          </div>
+          {onAskIntelligence && (
+            <button
+              type="button"
+              onClick={() =>
+                onAskIntelligence(
+                  `Provide a smart on-chain wallet hygiene and portfolio allocation review framework covering approval revocations, hardware storage isolation, stablecoin yield reserves, and multi-chain diversification${
+                    addressInput ? ` for ${shortenAddress(addressInput, 5)}` : ''
+                  }.`
+                )
+              }
+              className="self-start sm:self-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0052FF]/10 hover:bg-[#0052FF]/20 border border-[#0052FF]/25 text-xs font-medium text-[#0052FF] dark:text-[#38BDF8] transition-colors whitespace-nowrap"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Ask AI Wallet Strategy</span>
+            </button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
+          <div className="lg:col-span-5 grid grid-cols-3 gap-2.5">
+            <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">Networks</p>
+              <p className="text-lg font-bold font-mono tabular-nums text-slate-900 dark:text-white mt-0.5">
+                {EVM_BLOCKSCOUT_CHAINS.length + 1}
+              </p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">EVM + SOL</p>
+            </div>
+            <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">Watchlist</p>
+              <p className="text-lg font-bold font-mono tabular-nums text-[#0052FF] dark:text-[#38BDF8] mt-0.5">
+                {watchlist.length}
+              </p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">Saved locally</p>
+            </div>
+            <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">Active Mode</p>
+              <p className="text-sm font-bold font-mono text-emerald-600 dark:text-[#10B981] mt-1">
+                {detectedMode === 'solana' ? 'Solana' : CHAIN_CONFIGS[evmChain].shortName}
+              </p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">Auto-detect</p>
+            </div>
+          </div>
+
+          <div className="lg:col-span-7 p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] flex flex-col justify-between gap-2">
+            <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
+              One-Click Reference Wallets
+            </span>
+            <div className="flex flex-wrap gap-2">
+              {[
+                { label: 'Vitalik (EVM)', address: DEMO_WALLET_ADDRESS, chain: 'ethereum' as const },
+                { label: 'Base Benchmark', address: DEMO_WALLET_ADDRESS, chain: 'base' as const },
+                { label: 'Arbitrum Benchmark', address: DEMO_WALLET_ADDRESS, chain: 'arbitrum' as const },
+                { label: 'Solana Reference', address: DEMO_SOLANA_ADDRESS, chain: 'solana' as const },
+                ...(connectedAddress
+                  ? [{ label: 'My Connected Wallet', address: connectedAddress, chain: evmChain }]
+                  : []),
+              ].map((preset) => (
+                <button
+                  key={preset.label}
+                  type="button"
+                  onClick={() => {
+                    setAddressInput(preset.address);
+                    void inspectAddress(
+                      preset.address,
+                      preset.chain === 'solana' ? undefined : preset.chain
+                    );
+                  }}
+                  className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-medium text-slate-700 dark:text-slate-200 transition-colors whitespace-nowrap"
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
 
       {/* Address Inspector + Identity Resolver Split */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">

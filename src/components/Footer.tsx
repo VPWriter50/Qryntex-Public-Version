@@ -136,6 +136,34 @@ export const Footer: React.FC<FooterProps> = ({
         </div>
       </section>
 
+      {/* Platform Coverage Summary */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+        <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B]">
+          <div className="font-semibold text-slate-900 dark:text-white">18 Intelligence Modules</div>
+          <p className="text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
+            Live markets, DeFi yields, security scanner, VCs, launchpads, news, and AI Q&amp;A.
+          </p>
+        </div>
+        <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B]">
+          <div className="font-semibold text-slate-900 dark:text-white">30+ Blockchain Networks</div>
+          <p className="text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
+            Cross-chain TVL, live transfer gas comparison, RPC health, and wallet profiling.
+          </p>
+        </div>
+        <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B]">
+          <div className="font-semibold text-slate-900 dark:text-white">6 Public Spot Exchanges</div>
+          <p className="text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
+            Keyless real-time order books and spread dispersion across major spot venues.
+          </p>
+        </div>
+        <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B]">
+          <div className="font-semibold text-slate-900 dark:text-white">$0 Free-Access Policy</div>
+          <p className="text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
+            Non-custodial research with local portfolio, reading, and campaign checklists.
+          </p>
+        </div>
+      </div>
+
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-2.5 text-[13px]">
           <QryntexWordmark logoSize={22} />

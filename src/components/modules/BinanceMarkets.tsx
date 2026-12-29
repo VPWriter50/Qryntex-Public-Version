@@ -896,6 +896,49 @@ export const BinanceMarkets: React.FC<BinanceMarketsProps> = ({
         </div>
       )}
 
+      {/* Quick Spot Pair Switcher */}
+      <div className="flex items-center gap-2 overflow-x-auto pb-1 -mx-1 px-1">
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 shrink-0 mr-1">
+          Quick Pairs:
+        </span>
+        {(['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'XRPUSDT', 'DOGEUSDT', 'AVAXUSDT', 'LINKUSDT'] as const).map((sym) => {
+          const ticker = overviewMap[sym] || allTickers.find((row) => row.symbol === sym);
+          const isSelected = selectedSymbol === sym;
+          const pct = ticker?.priceChangePercent ?? null;
+          const base = sym.replace(/USDT$/, '');
+          return (
+            <button
+              key={sym}
+              type="button"
+              onClick={() => handleSelectMarket(sym)}
+              className={`shrink-0 inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-mono tabular-nums transition-colors whitespace-nowrap ${
+                isSelected
+                  ? 'bg-[#0052FF]/10 dark:bg-[#38BDF8]/15 border-[#0052FF] dark:border-[#38BDF8] text-[#0052FF] dark:text-[#38BDF8] font-semibold'
+                  : 'bg-white dark:bg-[#0F1623] border-slate-200 dark:border-[#1E293B] text-slate-700 dark:text-slate-300 hover:border-[#0052FF]/60'
+              }`}
+            >
+              <span className="font-semibold text-slate-900 dark:text-white">{base}</span>
+              {ticker && (
+                <span className="text-slate-500 dark:text-slate-400">
+                  {formatSpotPrice(ticker.lastPrice)}
+                </span>
+              )}
+              {pct !== null && (
+                <span
+                  className={
+                    pct >= 0
+                      ? 'text-teal-600 dark:text-[#14B8A6]'
+                      : 'text-rose-600 dark:text-[#EF4444]'
+                  }
+                >
+                  {formatPercent(pct)}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+
       {/* 1. OVERVIEW SPOTLIGHT MARKETS (BTC/ETH/BNB/SOL/XRP + Supported Pairs) */}
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">

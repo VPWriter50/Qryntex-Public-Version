@@ -9,6 +9,7 @@ import {
   Rocket,
   Search,
   ShieldAlert,
+  Sparkles,
   Star,
   X,
 } from 'lucide-react';
@@ -49,6 +50,7 @@ interface LaunchpadsTrackerProps {
   projects?: ProjectProfile[];
   onSelectProject?: (project: ProjectProfile) => void;
   onScanToken?: (address: string, chainKey: SpecificChainKey) => void;
+  onAskIntelligence?: (question: string) => void;
 }
 
 type LaunchpadSubTab = 'platforms' | 'onchain' | 'ecosystem' | 'sales';
@@ -70,6 +72,7 @@ export const LaunchpadsTracker: React.FC<LaunchpadsTrackerProps> = ({
   projects = [],
   onSelectProject,
   onScanToken,
+  onAskIntelligence,
 }) => {
   const [subTab, setSubTab] = useState<LaunchpadSubTab>('platforms');
   const [onchainVenue, setOnchainVenue] = useState<OnchainVenue>('pumpfun');
@@ -206,6 +209,28 @@ export const LaunchpadsTracker: React.FC<LaunchpadsTrackerProps> = ({
 
   const liveCount = idoSales.filter((s) => s.status === 'Live').length;
   const upcomingCount = idoSales.filter((s) => s.status === 'Upcoming').length;
+  const endedCount = idoSales.filter((s) => s.status === 'Ended').length;
+
+  const launchpadAnalytics = useMemo(() => {
+    const totalPlatforms = launchpadPlatforms.length || 1;
+    const categoryBars = PLATFORM_CATEGORIES.filter((c) => c !== 'All').map((cat) => {
+      const count = launchpadPlatforms.filter((p) => p.category === cat).length;
+      return {
+        category: cat,
+        count,
+        pct: Math.round((count / totalPlatforms) * 100),
+      };
+    });
+    const totalOnchain = pumpPools.length + clankerTokens.length + fourMemePairs.length;
+    const safeOnchain = totalOnchain || 1;
+    return {
+      categoryBars,
+      totalOnchain,
+      pumpPct: Math.round((pumpPools.length / safeOnchain) * 100),
+      clankerPct: Math.round((clankerTokens.length / safeOnchain) * 100),
+      fourPct: Math.round((fourMemePairs.length / safeOnchain) * 100),
+    };
+  }, [launchpadPlatforms, pumpPools.length, clankerTokens.length, fourMemePairs.length]);
 
   const handleJumpToPlatformSales = (launchpadName: string) => {
     setSearchQuery(launchpadName);
@@ -338,6 +363,185 @@ export const LaunchpadsTracker: React.FC<LaunchpadsTrackerProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Launchpad Ecosystem Snapshot */}
+      <section className="p-4 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+              Launchpad Ecosystem Snapshot
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Platform model mix, live on-chain token factory activity, and current IDO / ICO / IEO pipeline status.
+            </p>
+          </div>
+          {onAskIntelligence && (
+            <button
+              type="button"
+              onClick={() =>
+                onAskIntelligence(
+                  `Provide a due diligence checklist comparing CEX Launchpools, curated IDO launchpads, and permissionless on-chain token factories (Pump.fun, Clanker, Four.meme), highlighting rug-pull risk signals and vesting structures.`
+                )
+              }
+              className="self-start sm:self-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0052FF]/10 hover:bg-[#0052FF]/20 border border-[#0052FF]/25 text-xs font-medium text-[#0052FF] dark:text-[#38BDF8] transition-colors whitespace-nowrap"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Ask AI Due Diligence</span>
+            </button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] space-y-2">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-medium text-slate-700 dark:text-slate-300">
+                Platform Category Mix
+              </span>
+              <span className="text-[11px] text-slate-500 dark:text-slate-400">Click to filter</span>
+            </div>
+            <div className="space-y-1.5">
+              {launchpadAnalytics.categoryBars.map((item) => {
+                const isSelected = platformCategory === item.category;
+                return (
+                  <button
+                    key={item.category}
+                    type="button"
+                    onClick={() => {
+                      setSubTab('platforms');
+                      setPlatformCategory(isSelected ? 'All' : item.category);
+                    }}
+                    className="w-full text-left"
+                  >
+                    <div className="flex items-center justify-between text-[11px] mb-0.5">
+                      <span
+                        className={
+                          isSelected
+                            ? 'font-semibold text-[#0052FF] dark:text-[#38BDF8] truncate'
+                            : 'text-slate-700 dark:text-slate-300 truncate'
+                        }
+                      >
+                        {item.category}
+                      </span>
+                      <span className="font-mono tabular-nums text-slate-500 dark:text-slate-400 shrink-0 ml-2">
+                        {item.count} ({item.pct}%)
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full rounded-full bg-slate-200 dark:bg-[#1E293B] overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-[#0052FF] dark:bg-[#38BDF8]"
+                        style={{ width: `${Math.max(item.count > 0 ? 5 : 0, item.pct)}%` }}
+                      />
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] space-y-2.5 flex flex-col justify-center">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-medium text-slate-700 dark:text-slate-300">
+                On-Chain Factory Live Launches
+              </span>
+              <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-white">
+                {launchpadAnalytics.totalOnchain}
+              </span>
+            </div>
+            <div className="h-2.5 w-full rounded-full bg-slate-200 dark:bg-[#1E293B] overflow-hidden flex">
+              {launchpadAnalytics.totalOnchain > 0 && (
+                <>
+                  <div
+                    className="h-full bg-emerald-500 dark:bg-[#10B981]"
+                    style={{ width: `${launchpadAnalytics.pumpPct}%` }}
+                  />
+                  <div
+                    className="h-full bg-[#0052FF] dark:bg-[#38BDF8]"
+                    style={{ width: `${launchpadAnalytics.clankerPct}%` }}
+                  />
+                  <div
+                    className="h-full bg-amber-500 dark:bg-amber-400"
+                    style={{ width: `${Math.max(0, 100 - launchpadAnalytics.pumpPct - launchpadAnalytics.clankerPct)}%` }}
+                  />
+                </>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] tabular-nums">
+              <button
+                type="button"
+                onClick={() => {
+                  setSubTab('onchain');
+                  setOnchainVenue('pumpfun');
+                }}
+                className="text-emerald-600 dark:text-[#10B981] font-medium hover:underline"
+              >
+                Pump.fun: {pumpPools.length}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSubTab('onchain');
+                  setOnchainVenue('clanker');
+                }}
+                className="text-[#0052FF] dark:text-[#38BDF8] font-medium hover:underline"
+              >
+                Clanker: {clankerTokens.length}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSubTab('onchain');
+                  setOnchainVenue('fourmeme');
+                }}
+                className="text-amber-600 dark:text-amber-400 font-medium hover:underline"
+              >
+                Four.meme: {fourMemePairs.length}
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setSubTab('sales');
+                setStatusFilter('Live');
+              }}
+              className="p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-emerald-500 transition-colors text-left"
+            >
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">Live</p>
+              <p className="text-lg font-bold font-mono tabular-nums text-emerald-600 dark:text-[#10B981] mt-0.5">
+                {liveCount}
+              </p>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setSubTab('sales');
+                setStatusFilter('Upcoming');
+              }}
+              className="p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] transition-colors text-left"
+            >
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">Upcoming</p>
+              <p className="text-lg font-bold font-mono tabular-nums text-[#0052FF] dark:text-[#38BDF8] mt-0.5">
+                {upcomingCount}
+              </p>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setSubTab('sales');
+                setStatusFilter('Ended');
+              }}
+              className="p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-slate-400 transition-colors text-left"
+            >
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">Ended</p>
+              <p className="text-lg font-bold font-mono tabular-nums text-slate-900 dark:text-white mt-0.5">
+                {endedCount}
+              </p>
+            </button>
+          </div>
+        </div>
+      </section>
 
       {/* Live Binance Launchpool & Launchpad Post-TGE Spot Benchmarks */}
       {benchmarks.length > 0 && (

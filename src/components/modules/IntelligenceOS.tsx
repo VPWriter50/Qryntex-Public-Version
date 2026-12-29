@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -18,6 +18,7 @@ import {
   Network,
   Search,
   Send,
+  Share2,
   ShieldAlert,
   Sparkles,
   Trash2,
@@ -29,6 +30,7 @@ import type {
   CoinMarketItem,
   CryptoNewsItem,
   DefiProtocol,
+  DefiYieldPool,
   DexOverviewItem,
   FearGreedData,
   GlobalMarketStats,
@@ -49,6 +51,7 @@ import {
 import { computeSignalEngine } from '../../services/signalEngine';
 import {
   askIntelligenceAssistant,
+  buildLiveAssistantContextSnapshot,
   compareTwoEntities,
   formatAssistantBriefMarkdown,
   loadAssistantHistory,
@@ -57,6 +60,7 @@ import {
   saveSavedResearch,
   STARTER_PROMPTS,
   type AssistantMessage,
+  type AssistantResponsePayload,
   type SavedResearchReport,
 } from '../../services/intelligenceAssistant';
 import { getAnomalyEvents, getFailureQueue } from '../../services/healthRegistry';
@@ -67,6 +71,7 @@ import { IntelligenceDiscoveryPanel } from './IntelligenceDiscoveryPanel';
 import { IntelligenceGraphCanvas } from './IntelligenceGraphCanvas';
 import { IntelligenceScenarioLab } from './IntelligenceScenarioLab';
 import { formatUsd } from '../../utils/format';
+import { buildShareUrl, copyTextToClipboard } from '../../utils/share';
 
 interface IntelligenceOSProps {
   config: MasterConfig;
@@ -77,8 +82,11 @@ interface IntelligenceOSProps {
   stablecoins: StablecoinAsset[];
   vcRaises: VcRaiseItem[];
   cryptoNews: CryptoNewsItem[];
+  yields?: DefiYieldPool[];
   globalStats: GlobalMarketStats | null;
   fearGreed: FearGreedData | null;
+  initialQuestion?: string | null;
+  onClearInitialQuestion?: () => void;
   onSelectModule: (mod: ModuleId) => void;
   onSelectProject?: (proj: ProjectProfile) => void;
   onSelectChain?: (chain: ChainKey) => void;
@@ -135,8 +143,11 @@ export const IntelligenceOS: React.FC<IntelligenceOSProps> = ({
   stablecoins,
   vcRaises,
   cryptoNews,
+  yields = [],
   globalStats,
   fearGreed,
+  initialQuestion,
+  onClearInitialQuestion,
   onSelectModule,
   onSelectProject,
 }) => {
@@ -145,6 +156,9 @@ export const IntelligenceOS: React.FC<IntelligenceOSProps> = ({
   const [messages, setMessages] = useState<AssistantMessage[]>(() => loadAssistantHistory());
   const [savedReports, setSavedReports] = useState<SavedResearchReport[]>(() => loadSavedResearch());
   const [selectedReportId, setSelectedReportId] = useState<string | null>(null);
+  const [aiMode, setAiMode] = useState<'auto' | 'always'>('auto');
+  const [liveAiLoading, setLiveAiLoading] = useState(false);
+  const handledInitialQuestionRef = useRef<string | null>(null);
 
   // Graph Explorer state
   const [graphSearch, setGraphSearch] = useState('');
@@ -297,6 +311,81 @@ export const IntelligenceOS: React.FC<IntelligenceOSProps> = ({
     if (selectedReportId === id) setSelectedReportId(null);
   };
 
+  const askUniversalLiveAi = async (
+    prompt: string,
+    msgId: string,
+    fallbackPayload: AssistantResponsePayload,
+    ctxSnapshot: Record<string, unknown>
+  ) => {
+    setLiveAiLoading(true);
+    try {
+      const resp = await fetch('/api/ai/ask', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question: prompt, liveContext: ctxSnapshot }),
+      });
+      const json = await resp.json();
+      if (!resp.ok || json.status !== 'ok' || !json.answer) {
+        return;
+      }
+      const ans = json.answer as {
+        directAnswer?: string;
+        verifiedFacts?: Array<{ text: string; sourceName?: string; url?: string }>;
+        calculatedSignals?: string[];
+        interpretation?: string;
+        missingEvidence?: string[];
+        confidenceScore?: number;
+        suggestedFollowUps?: string[];
+      };
+      const upgraded: AssistantResponsePayload = {
+        intentMatched: 'universal_live_ai',
+        directAnswer: ans.directAnswer || fallbackPayload.directAnswer,
+        verifiedFacts: Array.isArray(ans.verifiedFacts)
+          ? ans.verifiedFacts.map((f) => ({
+              text: f.text,
+              citation:
+                f.url && /^https?:\/\//i.test(f.url)
+                  ? {
+                      label: f.sourceName || 'Source',
+                      url: f.url,
+                      sourceName: f.sourceName || 'Source',
+                      status: 'Source-Reported' as const,
+                    }
+                  : undefined,
+            }))
+          : fallbackPayload.verifiedFacts,
+        calculatedSignals: Array.isArray(ans.calculatedSignals)
+          ? ans.calculatedSignals
+          : fallbackPayload.calculatedSignals,
+        interpretation: ans.interpretation || fallbackPayload.interpretation,
+        missingEvidence: Array.isArray(ans.missingEvidence)
+          ? ans.missingEvidence
+          : fallbackPayload.missingEvidence,
+        confidenceScore:
+          typeof ans.confidenceScore === 'number'
+            ? Math.min(96, Math.max(40, Math.round(ans.confidenceScore)))
+            : 82,
+        dataCoverageLabel: `Live AI (${json.model || 'gemini-3.5-flash-lite'}) · Multi-source grounded`,
+        suggestedFollowUps:
+          Array.isArray(ans.suggestedFollowUps) && ans.suggestedFollowUps.length > 0
+            ? ans.suggestedFollowUps.slice(0, 4)
+            : STARTER_PROMPTS.slice(0, 3),
+        referencedNodeIds: fallbackPayload.referencedNodeIds,
+      };
+      setMessages((prev) => {
+        const updated = prev.map((m) =>
+          m.id === msgId ? { ...m, text: upgraded.directAnswer, payload: upgraded } : m
+        );
+        saveAssistantHistory(updated);
+        return updated;
+      });
+    } catch {
+      // Keep honest deterministic payload on network failure
+    } finally {
+      setLiveAiLoading(false);
+    }
+  };
+
   const handleAsk = (textOverride?: string) => {
     const prompt = (textOverride ?? queryInput).trim();
     if (!prompt) return;
@@ -307,7 +396,7 @@ export const IntelligenceOS: React.FC<IntelligenceOSProps> = ({
       text: prompt,
       createdAt: now,
     };
-    const payload = askIntelligenceAssistant(prompt, {
+    const ctx = {
       graph,
       signals,
       anomalies,
@@ -316,9 +405,17 @@ export const IntelligenceOS: React.FC<IntelligenceOSProps> = ({
       vcRaises,
       coins,
       protocols,
-    });
+      stablecoins,
+      chainTvls,
+      dexOverview,
+      cryptoNews,
+      yields,
+      rwaAssets: config.rwaAssets,
+    };
+    const payload = askIntelligenceAssistant(prompt, ctx);
+    const assistantMsgId = `a-${Date.now() + 1}`;
     const assistantMsg: AssistantMessage = {
-      id: `a-${Date.now() + 1}`,
+      id: assistantMsgId,
       role: 'assistant',
       text: payload.directAnswer,
       createdAt: new Date().toISOString(),
@@ -328,7 +425,27 @@ export const IntelligenceOS: React.FC<IntelligenceOSProps> = ({
     setMessages(next);
     saveAssistantHistory(next);
     setQueryInput('');
+
+    if (aiMode === 'always' || payload.intentMatched === 'no_match_fallback') {
+      void askUniversalLiveAi(
+        prompt,
+        assistantMsgId,
+        payload,
+        buildLiveAssistantContextSnapshot(ctx)
+      );
+    }
   };
+
+  useEffect(() => {
+    const q = initialQuestion?.trim();
+    if (!q || handledInitialQuestionRef.current === q) return;
+    if (coins.length === 0 && protocols.length === 0) return;
+    handledInitialQuestionRef.current = q;
+    setActiveTab('assistant');
+    handleAsk(q);
+    onClearInitialQuestion?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialQuestion, coins.length, protocols.length]);
 
   const handleClearHistory = () => {
     setMessages([]);
@@ -548,6 +665,110 @@ export const IntelligenceOS: React.FC<IntelligenceOSProps> = ({
           </div>
         </div>
 
+        {/* Live Market Context Quick-Query Strip */}
+        <div className="mt-3 pt-3 border-t border-slate-200/80 dark:border-[#1E293B] flex items-center gap-2 overflow-x-auto pb-0.5">
+          <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 whitespace-nowrap shrink-0">
+            Live Context:
+          </span>
+          {coins
+            .filter((c) => ['btc', 'eth', 'sol'].includes(c.symbol.toLowerCase()))
+            .slice(0, 3)
+            .map((c) => {
+              const chg = Number(c.price_change_percentage_24h) || 0;
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveTab('assistant');
+                    setQueryInput(
+                      `Analyze ${c.name} (${c.symbol.toUpperCase()}) at ${formatUsd(c.current_price)} (${chg >= 0 ? '+' : ''}${chg.toFixed(2)}% 24h) with key catalysts, on-chain traction, and risks.`
+                    );
+                  }}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 dark:bg-[#0B1220] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-[11px] font-mono tabular-nums whitespace-nowrap shrink-0 transition-colors"
+                >
+                  <span className="font-bold text-slate-900 dark:text-white uppercase">
+                    {c.symbol}
+                  </span>
+                  <span className="text-slate-700 dark:text-slate-300">
+                    {formatUsd(c.current_price)}
+                  </span>
+                  <span
+                    className={
+                      chg >= 0
+                        ? 'text-emerald-600 dark:text-[#10B981]'
+                        : 'text-rose-600 dark:text-[#EF4444]'
+                    }
+                  >
+                    {chg >= 0 ? '+' : ''}
+                    {chg.toFixed(2)}%
+                  </span>
+                </button>
+              );
+            })}
+          {globalStats && globalStats.totalMarketCapUsd > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('assistant');
+                setQueryInput(
+                  `Summarize the current crypto macro regime with global market cap at ${formatUsd(globalStats.totalMarketCapUsd, true)} and BTC dominance at ${globalStats.btcDominance.toFixed(1)}%.`
+                );
+              }}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 dark:bg-[#0B1220] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-[11px] font-mono tabular-nums whitespace-nowrap shrink-0 transition-colors"
+            >
+              <span className="text-slate-500 dark:text-slate-400">MCap</span>
+              <span className="font-semibold text-slate-900 dark:text-white">
+                {formatUsd(globalStats.totalMarketCapUsd, true)}
+              </span>
+            </button>
+          )}
+          {fearGreed && (
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('assistant');
+                setQueryInput(
+                  `Explain what the current Fear & Greed Index (${fearGreed.value} · ${fearGreed.classification}) suggests for positioning, risk management, and altcoin selectivity.`
+                );
+              }}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 dark:bg-[#0B1220] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-[11px] font-mono tabular-nums whitespace-nowrap shrink-0 transition-colors"
+            >
+              <span className="text-slate-500 dark:text-slate-400">F&amp;G</span>
+              <span className="font-semibold text-[#0052FF] dark:text-[#38BDF8]">
+                {fearGreed.value} {fearGreed.classification}
+              </span>
+            </button>
+          )}
+          {stablecoins.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                const total = stablecoins.reduce(
+                  (s, x) => s + (Number.isFinite(x.circulatingUsd) ? x.circulatingUsd : 0),
+                  0
+                );
+                setActiveTab('assistant');
+                setQueryInput(
+                  `Analyze stablecoin dry-powder liquidity (${formatUsd(total, true)} total across ${stablecoins.length} tracked stablecoins) and how it supports DeFi yields and spot markets.`
+                );
+              }}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 dark:bg-[#0B1220] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-[11px] font-mono tabular-nums whitespace-nowrap shrink-0 transition-colors"
+            >
+              <span className="text-slate-500 dark:text-slate-400">Stables</span>
+              <span className="font-semibold text-emerald-600 dark:text-[#10B981]">
+                {formatUsd(
+                  stablecoins.reduce(
+                    (s, x) => s + (Number.isFinite(x.circulatingUsd) ? x.circulatingUsd : 0),
+                    0
+                  ),
+                  true
+                )}
+              </span>
+            </button>
+          )}
+        </div>
+
         {/* Workspace Navigation Tabs */}
         <div className="mt-4 flex items-center gap-1 border-b border-slate-200 dark:border-[#1E293B] overflow-x-auto">
           {(
@@ -585,24 +806,38 @@ export const IntelligenceOS: React.FC<IntelligenceOSProps> = ({
       {activeTab === 'assistant' && (
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
           <div className="xl:col-span-8 rounded-2xl border border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#0F1623] flex flex-col min-h-[540px]">
-            <div className="px-5 py-3.5 border-b border-slate-200 dark:border-[#1E293B] flex items-center justify-between gap-3">
+            <div className="px-5 py-3.5 border-b border-slate-200 dark:border-[#1E293B] flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-                  QRYNTEX Evidence-First Assistant
+                  QRYNTEX Evidence-First Universal Assistant
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Zero-hallucination retrieval across live feeds & graph nodes · Separates facts, signals & interpretation.
+                  Answers any crypto question over {coins.length} coins, {protocols.length} protocols, {yields.length} yields, {stablecoins.length} stablecoins, {cryptoNews.length} news &amp; {graph.stats.totalNodes} graph nodes.
                 </p>
               </div>
-              {messages.length > 0 && (
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={handleClearHistory}
-                  className="text-xs font-medium text-slate-500 hover:text-red-600 dark:hover:text-red-400 transition-colors"
+                  onClick={() => setAiMode((m) => (m === 'auto' ? 'always' : 'auto'))}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-semibold rounded-lg border transition-colors ${
+                    aiMode === 'always'
+                      ? 'border-[#0052FF] bg-[#0052FF]/10 text-[#0052FF] dark:border-[#38BDF8] dark:text-[#38BDF8]'
+                      : 'border-slate-200 dark:border-[#1E293B] text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-[#172133]'
+                  }`}
                 >
-                  Clear History
+                  <Sparkles className="w-3 h-3" />
+                  <span>{aiMode === 'always' ? 'Mode: Always Live AI' : 'Mode: Auto (Instant + AI)'}</span>
                 </button>
-              )}
+                {messages.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleClearHistory}
+                    className="text-xs font-medium text-slate-500 hover:text-red-600 dark:hover:text-red-400 transition-colors"
+                  >
+                    Clear History
+                  </button>
+                )}
+              </div>
             </div>
 
             <div className="flex-1 overflow-y-auto p-5 space-y-4 max-h-[620px]">
@@ -611,10 +846,10 @@ export const IntelligenceOS: React.FC<IntelligenceOSProps> = ({
                   <div className="text-center max-w-lg mx-auto">
                     <Sparkles className="w-8 h-8 mx-auto text-[#0052FF] dark:text-[#38BDF8] mb-2" />
                     <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                      Ask anything about live markets, entities, funding, or narratives
+                      Ask anything about live markets, DeFi yields, stablecoins, news, or crypto concepts
                     </h3>
                     <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-                      Every answer runs deterministically over QRYNTEX&apos;s collected data graph ($0 API cost) with direct source links and explicit disclosure-gap flags.
+                      Instant live-data answers with source citations, plus automatic grounded AI analysis for any open-ended question.
                     </p>
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 pt-2">
@@ -692,6 +927,32 @@ export const IntelligenceOS: React.FC<IntelligenceOSProps> = ({
                             </button>
                             <button
                               type="button"
+                              onClick={() => {
+                                const shareLink = buildShareUrl({
+                                  module: 'intelligence',
+                                  q: prevUserQ.slice(0, 180),
+                                });
+                                void copyTextToClipboard(shareLink).then((ok) => {
+                                  if (ok) {
+                                    setCopiedId(`share-${msg.id}`);
+                                    setTimeout(
+                                      () => setCopiedId((prev) => (prev === `share-${msg.id}` ? null : prev)),
+                                      1800
+                                    );
+                                  }
+                                });
+                              }}
+                              className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold rounded border border-slate-200 dark:border-[#1E293B] text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-[#172133]"
+                            >
+                              {copiedId === `share-${msg.id}` ? (
+                                <Check className="w-3 h-3 text-emerald-500" />
+                              ) : (
+                                <Share2 className="w-3 h-3" />
+                              )}
+                              <span>{copiedId === `share-${msg.id}` ? 'Link Copied' : 'Share'}</span>
+                            </button>
+                            <button
+                              type="button"
                               onClick={() =>
                                 triggerDownload(`qryntex-brief-${msg.id}.md`, md)
                               }
@@ -702,7 +963,7 @@ export const IntelligenceOS: React.FC<IntelligenceOSProps> = ({
                             </button>
                             <button
                               type="button"
-                              disabled={geminiByMsg[msg.id]?.loading}
+                              disabled={geminiByMsg[msg.id]?.loading || liveAiLoading}
                               onClick={() =>
                                 void handleSynthesizeWithGemini(msg.id, prevUserQ, {
                                   directAnswer: p.directAnswer,
@@ -715,7 +976,7 @@ export const IntelligenceOS: React.FC<IntelligenceOSProps> = ({
                             >
                               <Sparkles className="w-3 h-3" />
                               <span>
-                                {geminiByMsg[msg.id]?.loading ? 'Synthesizing...' : 'Gemini Synthesis'}
+                                {geminiByMsg[msg.id]?.loading ? 'Synthesizing...' : 'Deep Synthesis'}
                               </span>
                             </button>
                           </div>
@@ -876,15 +1137,16 @@ export const IntelligenceOS: React.FC<IntelligenceOSProps> = ({
                 type="text"
                 value={queryInput}
                 onChange={(e) => setQueryInput(e.target.value)}
-                placeholder="Ask e.g. 'Compare Ethereum vs Solana', 'Which narratives are accelerating?', or 'Sources for Aave'..."
+                placeholder="Ask ANY crypto question — e.g. 'Best stablecoin yields today?', 'Why is BTC moving?', 'Compare ETH vs SOL'..."
                 className="flex-1 rounded-xl border border-slate-200 dark:border-[#1E293B] bg-slate-50 dark:bg-[#0B1220] px-3.5 py-2.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#0052FF] dark:focus:border-[#38BDF8]"
               />
               <button
                 type="submit"
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#0052FF] hover:bg-[#0043D1] text-white text-sm font-semibold transition-colors"
+                disabled={liveAiLoading}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#0052FF] hover:bg-[#0043D1] text-white text-sm font-semibold transition-colors disabled:opacity-60"
               >
                 <Send className="w-4 h-4" />
-                <span className="hidden sm:inline">Ask</span>
+                <span className="hidden sm:inline">{liveAiLoading ? 'Thinking...' : 'Ask'}</span>
               </button>
             </form>
           </div>

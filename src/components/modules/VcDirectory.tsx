@@ -7,6 +7,7 @@ import {
   Globe,
   Landmark,
   Search,
+  Sparkles,
   Star,
   X,
 } from 'lucide-react';
@@ -21,6 +22,7 @@ interface VcDirectoryProps {
   initialSearch?: string | null;
   onClearInitialSearch?: () => void;
   onViewPortfolioRounds: (vcName: string) => void;
+  onAskIntelligence?: (question: string) => void;
 }
 
 const SECTOR_OPTIONS = ['All', 'AI', 'DeFi', 'L2s', 'Infra', 'Gaming'] as const;
@@ -32,6 +34,7 @@ export const VcDirectory: React.FC<VcDirectoryProps> = ({
   initialSearch,
   onClearInitialSearch,
   onViewPortfolioRounds,
+  onAskIntelligence,
 }) => {
   const [tierFilter, setTierFilter] = useState<(typeof TIER_OPTIONS)[number]>('All');
   const [sectorFilter, setSectorFilter] = useState<(typeof SECTOR_OPTIONS)[number]>('All');
@@ -104,6 +107,40 @@ export const VcDirectory: React.FC<VcDirectoryProps> = ({
     [filteredInvestors]
   );
 
+  const investorAnalytics = useMemo(() => {
+    const total = vcInvestors.length || 1;
+    const tier1Count = vcInvestors.filter((v) => v.tier === 'Tier-1').length;
+    const ecoCount = vcInvestors.filter((v) => v.tier === 'Ecosystem Fund').length;
+    const tier1Pct = Math.round((tier1Count / total) * 100);
+    const totalLiveMatched = Array.from(liveMatchesByVcId.values()).reduce((sum, n) => sum + n, 0);
+    const activeMatchedFunds = Array.from(liveMatchesByVcId.values()).filter((n) => n > 0).length;
+
+    const sectorList = SECTOR_OPTIONS.filter((s) => s !== 'All').map((sector) => {
+      const count = vcInvestors.filter((v) =>
+        v.primarySectors.some((ps) => ps.toLowerCase() === sector.toLowerCase())
+      ).length;
+      return {
+        sector,
+        count,
+        pct: Math.round((count / total) * 100),
+      };
+    });
+
+    const mostActive = [...vcInvestors].sort(
+      (a, b) => (b.recentInvestmentCount || 0) - (a.recentInvestmentCount || 0)
+    )[0];
+
+    return {
+      tier1Count,
+      ecoCount,
+      tier1Pct,
+      totalLiveMatched,
+      activeMatchedFunds,
+      sectorList,
+      mostActive,
+    };
+  }, [vcInvestors, liveMatchesByVcId]);
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -144,6 +181,137 @@ export const VcDirectory: React.FC<VcDirectoryProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Investor Universe Analytics */}
+      <section className="p-4 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+              Investor Universe Analytics
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Capital structure split, sector thesis focus, and live fundraising cross-references.
+            </p>
+          </div>
+          {onAskIntelligence && (
+            <button
+              type="button"
+              onClick={() =>
+                onAskIntelligence(
+                  `Analyze current Web3 venture capital theses across AI, DeFi, L2s, and Infra based on the most active funds${
+                    investorAnalytics.mostActive ? ` including ${investorAnalytics.mostActive.name}` : ''
+                  }.`
+                )
+              }
+              className="self-start sm:self-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0052FF]/10 hover:bg-[#0052FF]/20 border border-[#0052FF]/25 text-xs font-medium text-[#0052FF] dark:text-[#38BDF8] transition-colors whitespace-nowrap"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Ask AI About VC Thesis</span>
+            </button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] space-y-2.5">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-medium text-slate-700 dark:text-slate-300">
+                Tier-1 vs Ecosystem Funds
+              </span>
+              <span className="font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                {investorAnalytics.tier1Count} / {investorAnalytics.ecoCount}
+              </span>
+            </div>
+            <div className="h-2.5 w-full rounded-full bg-slate-200 dark:bg-[#1E293B] overflow-hidden flex">
+              <div
+                className="h-full bg-[#0052FF] dark:bg-[#38BDF8]"
+                style={{ width: `${investorAnalytics.tier1Pct}%` }}
+              />
+              <div
+                className="h-full bg-emerald-500 dark:bg-[#10B981]"
+                style={{ width: `${Math.max(0, 100 - investorAnalytics.tier1Pct)}%` }}
+              />
+            </div>
+            <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+              <span className="text-[#0052FF] dark:text-[#38BDF8] font-medium">
+                Tier-1: {investorAnalytics.tier1Pct}%
+              </span>
+              <span className="text-emerald-600 dark:text-[#10B981] font-medium">
+                Ecosystem: {Math.max(0, 100 - investorAnalytics.tier1Pct)}%
+              </span>
+            </div>
+          </div>
+
+          <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] flex flex-col justify-between gap-2">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-medium text-slate-700 dark:text-slate-300">
+                Live Matched Rounds
+              </span>
+              <span className="font-mono tabular-nums text-emerald-600 dark:text-[#10B981] font-semibold">
+                {investorAnalytics.totalLiveMatched} hits
+              </span>
+            </div>
+            <p className="text-xs text-slate-600 dark:text-slate-400 tabular-nums">
+              {investorAnalytics.activeMatchedFunds} indexed funds matched against {liveRaises.length} recent live rounds.
+            </p>
+            {investorAnalytics.mostActive && (
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                Most Active:{' '}
+                <span className="font-semibold text-slate-900 dark:text-white">
+                  {investorAnalytics.mostActive.name}
+                </span>{' '}
+                ({investorAnalytics.mostActive.recentInvestmentCount} deals)
+              </p>
+            )}
+          </div>
+
+          <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] space-y-2">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-medium text-slate-700 dark:text-slate-300">
+                Sector Focus Coverage
+              </span>
+              <span className="text-[11px] text-slate-500 dark:text-slate-400">Click to filter</span>
+            </div>
+            <div className="space-y-1.5">
+              {investorAnalytics.sectorList.map((item) => {
+                const isSelected = sectorFilter === item.sector;
+                return (
+                  <button
+                    key={item.sector}
+                    type="button"
+                    onClick={() => setSectorFilter(isSelected ? 'All' : item.sector)}
+                    className="w-full text-left group"
+                  >
+                    <div className="flex items-center justify-between text-[11px] mb-0.5">
+                      <span
+                        className={
+                          isSelected
+                            ? 'font-semibold text-[#0052FF] dark:text-[#38BDF8]'
+                            : 'text-slate-700 dark:text-slate-300 group-hover:text-slate-900 dark:group-hover:text-white'
+                        }
+                      >
+                        {item.sector}
+                      </span>
+                      <span className="font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                        {item.count} ({item.pct}%)
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full rounded-full bg-slate-200 dark:bg-[#1E293B] overflow-hidden">
+                      <div
+                        className={`h-full rounded-full transition-colors ${
+                          isSelected
+                            ? 'bg-[#0052FF] dark:bg-[#38BDF8]'
+                            : 'bg-slate-400 dark:bg-slate-500 group-hover:bg-[#0052FF]'
+                        }`}
+                        style={{ width: `${Math.max(4, item.pct)}%` }}
+                      />
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </section>
 
       {/* Filters */}
       <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">

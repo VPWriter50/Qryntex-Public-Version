@@ -574,7 +574,7 @@ export const DEFAULT_NEWS_FEEDS: NewsFeedSource[] = [
     name: 'Watcher.Guru',
     rssUrl: 'https://watcher.guru/news/feed',
     siteUrl: 'https://watcher.guru/news',
-    enabled: true,
+    enabled: false,
   },
   {
     id: 'feed-decrypt',

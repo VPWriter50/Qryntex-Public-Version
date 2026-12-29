@@ -18,6 +18,7 @@ import {
   Network,
   Newspaper,
   Rocket,
+  Search,
   ShieldCheck,
   Sparkles,
   UserCheck,
@@ -75,6 +76,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onOpenSqrynm,
 }) => {
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [moduleFilter, setModuleFilter] = useState('');
+  const filteredNavItems = moduleFilter.trim()
+    ? MODULE_NAV_ITEMS.filter(
+        (m) =>
+          m.label.toLowerCase().includes(moduleFilter.trim().toLowerCase()) ||
+          m.shortLabel.toLowerCase().includes(moduleFilter.trim().toLowerCase()) ||
+          m.group.toLowerCase().includes(moduleFilter.trim().toLowerCase())
+      )
+    : MODULE_NAV_ITEMS;
 
   const handleMobileSelect = (id: ModuleId) => {
     onSelectModule(id);
@@ -110,14 +120,40 @@ export const Sidebar: React.FC<SidebarProps> = ({
           )}
         </div>
 
+        {!collapsed && (
+          <div className="px-3 pt-3 shrink-0">
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={moduleFilter}
+                onChange={(e) => setModuleFilter(e.target.value)}
+                placeholder="Filter 18 modules..."
+                aria-label="Filter navigation modules"
+                className="w-full pl-8 pr-7 py-1.5 rounded-lg bg-slate-50 dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#0052FF]"
+              />
+              {moduleFilter && (
+                <button
+                  type="button"
+                  onClick={() => setModuleFilter('')}
+                  aria-label="Clear module filter"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
         <nav
           className="flex-1 overflow-y-auto py-3 px-3 space-y-1"
           aria-label="Primary Modules"
         >
-          {MODULE_NAV_ITEMS.map((item, idx) => {
+          {filteredNavItems.map((item, idx) => {
             const Icon = item.icon;
             const isActive = activeModule === item.id;
-            const prevGroup = idx > 0 ? MODULE_NAV_ITEMS[idx - 1].group : null;
+            const prevGroup = idx > 0 ? filteredNavItems[idx - 1].group : null;
             const showGroupHeading = !collapsed && item.group !== prevGroup;
 
             return (
@@ -143,6 +179,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
               </React.Fragment>
             );
           })}
+          {!collapsed && filteredNavItems.length === 0 && (
+            <div className="px-3 py-4 text-xs text-slate-400 text-center">
+              No matching modules
+            </div>
+          )}
         </nav>
 
         <div className="p-3 border-t border-slate-200 dark:border-[#1E293B] space-y-2.5 shrink-0">

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Activity, Coins, Cpu, ExternalLink, Fuel, Layers, Network, RefreshCw, Search } from 'lucide-react';
+import { Activity, Coins, Cpu, ExternalLink, Fuel, Layers, Network, RefreshCw, Search, Sparkles } from 'lucide-react';
 import { DEFAULT_ECOSYSTEM_PROFILES } from '../../data/projectsData';
 import type {
   BitcoinMempoolStats,
@@ -29,6 +29,7 @@ interface EcosystemsHubProps {
   projects: ProjectProfile[];
   onSelectChain: (chain: ChainKey) => void;
   onSelectProject: (project: ProjectProfile) => void;
+  onAskIntelligence?: (question: string) => void;
 }
 
 export const EcosystemsHub: React.FC<EcosystemsHubProps> = ({
@@ -37,6 +38,7 @@ export const EcosystemsHub: React.FC<EcosystemsHubProps> = ({
   projects,
   onSelectChain,
   onSelectProject,
+  onAskIntelligence,
 }) => {
   const [categoryFilter, setCategoryFilter] = useState<'All' | 'Layer-1' | 'Layer-2 Rollup'>('All');
   const [search, setSearch] = useState('');
@@ -226,6 +228,125 @@ export const EcosystemsHub: React.FC<EcosystemsHubProps> = ({
       </div>
 
       <ChainTvlDominanceBar chainTvls={chainTvls} />
+
+      {/* Live Gas Efficiency vs Stablecoin Liquidity per Chain */}
+      {(gasMatrix.length > 0 || stablecoinChains.length > 0) && (
+        <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {gasMatrix.length > 0 && (
+            <div className="rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] p-4 shadow-sm dark:shadow-none space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
+                    <Fuel className="w-4 h-4 text-[#F59E0B]" />
+                    <span>Live Transfer Fee Efficiency (Cheapest First)</span>
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Estimated native transfer USD cost from live RPC gas feeds
+                  </p>
+                </div>
+                {onAskIntelligence && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onAskIntelligence(
+                        `Compare L1 and L2 ecosystems using live TVL (${chainTvls.slice(0, 5).map((c) => `${c.name} ${formatUsd(c.tvl, true)}`).join(', ')}) and transfer costs (${gasMatrix.slice(0, 5).map((g) => `${g.name} $${g.transferUsd.toFixed(4)}`).join(', ')}). Which networks lead in capital efficiency?`
+                      )
+                    }
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#0052FF] dark:text-[#38BDF8] hover:underline whitespace-nowrap"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>Compare with AI</span>
+                  </button>
+                )}
+              </div>
+              <div className="space-y-2">
+                {(() => {
+                  const sortedGas = [...gasMatrix]
+                    .sort((a, b) => a.transferUsd - b.transferUsd)
+                    .slice(0, 6);
+                  const maxFee = Math.max(0.0001, ...sortedGas.map((g) => g.transferUsd));
+                  return sortedGas.map((g) => {
+                    const pct = Math.max(4, (g.transferUsd / maxFee) * 100);
+                    return (
+                      <div key={g.chainKey} className="space-y-1">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-medium text-slate-800 dark:text-slate-200">
+                            {g.name}{' '}
+                            <span className="font-mono text-slate-400 text-[11px]">
+                              {g.gwei.toFixed(2)} Gwei
+                            </span>
+                          </span>
+                          <span className="font-mono tabular-nums font-semibold text-emerald-600 dark:text-[#10B981]">
+                            {g.transferUsd < 0.001
+                              ? `<$0.001`
+                              : `$${g.transferUsd.toFixed(4)}`}
+                          </span>
+                        </div>
+                        <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-[#070B12] overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-[#10B981]"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  });
+                })()}
+              </div>
+            </div>
+          )}
+
+          {stablecoinChains.length > 0 && (
+            <div className="rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] p-4 shadow-sm dark:shadow-none space-y-3">
+              <div>
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
+                  <Coins className="w-4 h-4 text-[#0052FF] dark:text-[#38BDF8]" />
+                  <span>Stablecoin Liquidity by Network</span>
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Live on-chain dollar settlement supply (DefiLlama)
+                </p>
+              </div>
+              <div className="space-y-2">
+                {(() => {
+                  const top6 = stablecoinChains.slice(0, 6);
+                  const maxUsd = Math.max(1, ...top6.map((c) => c.totalCirculatingUsd));
+                  const sumTop = stablecoinChains.reduce(
+                    (s, c) => s + c.totalCirculatingUsd,
+                    0
+                  );
+                  return top6.map((c) => {
+                    const share = sumTop > 0 ? (c.totalCirculatingUsd / sumTop) * 100 : 0;
+                    return (
+                      <div key={c.name} className="space-y-1">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-medium text-slate-800 dark:text-slate-200 truncate">
+                            {c.name}
+                          </span>
+                          <span className="font-mono tabular-nums text-slate-900 dark:text-white shrink-0">
+                            {formatUsd(c.totalCirculatingUsd, true)}{' '}
+                            <span className="text-slate-500 dark:text-slate-400">
+                              {share.toFixed(1)}%
+                            </span>
+                          </span>
+                        </div>
+                        <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-[#070B12] overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-[#0052FF] dark:bg-[#38BDF8]"
+                            style={{
+                              width: `${Math.max(4, (c.totalCirculatingUsd / maxUsd) * 100)}%`,
+                            }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  });
+                })()}
+              </div>
+            </div>
+          )}
+        </section>
+      )}
 
       {/* QRYNTEX Network & Separate DApp Readiness (Strictly Read-Only / Honest Status) */}
       <section className="p-5 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] space-y-3 shadow-xs">
