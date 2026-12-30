@@ -40,6 +40,8 @@ import { MarketPulse, type MarketSubTab } from './components/modules/MarketPulse
 import { NewsAggregator } from './components/modules/NewsAggregator';
 import { PointsProgramme } from './components/modules/PointsProgramme';
 import { ProjectsDirectory } from './components/modules/ProjectsDirectory';
+import { QryntexNetwork } from './components/modules/QryntexNetwork';
+import { GlobalMarkets } from './components/modules/GlobalMarkets';
 import { SecurityScanner } from './components/modules/SecurityScanner';
 import { SwapTerminal } from './components/modules/SwapTerminal';
 import { VcDirectory } from './components/modules/VcDirectory';
@@ -1097,6 +1099,10 @@ export default function App() {
               onAskIntelligence={handleAskIntelligence}
             />
           )}
+
+          {activeModule === 'network' && <QryntexNetwork />}
+
+          {activeModule === 'global-markets' && <GlobalMarkets />}
 
           {activeModule === 'company' && (
             <CompanySourcesPage

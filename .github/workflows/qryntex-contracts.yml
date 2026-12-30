@@ -1,0 +1,42 @@
+name: Qryntex contract validation
+
+on:
+  pull_request:
+    paths:
+      - "blockchain/**"
+      - ".github/workflows/qryntex-contracts.yml"
+  push:
+    branches:
+      - feat/qryntex-network-foundation
+    paths:
+      - "blockchain/**"
+      - ".github/workflows/qryntex-contracts.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  qryntex-token:
+    name: Compile and test QRYNT test token
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: blockchain
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Foundry
+        uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: stable
+
+      - name: Install pinned OpenZeppelin Contracts
+        run: forge install OpenZeppelin/openzeppelin-contracts@v5.4.0 --no-git
+
+      - name: Install pinned forge-std
+        run: forge install foundry-rs/forge-std@v1.9.7 --no-git
+
+      - name: Compile and run tests
+        run: forge test -vvv

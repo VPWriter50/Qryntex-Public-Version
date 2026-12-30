@@ -124,6 +124,16 @@ export const MODULE_SEO_META: Record<
     description:
       'Calculate Impermanent Loss, convert Wei/Gwei/ETH, compute Keccak256 hashes, and encode EVM calldata free.',
   },
+  'global-markets': {
+    shortName: 'Global Markets',
+    title: 'Qryntex Global Markets Intelligence',
+    description: 'Historical macroeconomic intelligence and a 14-region exchange coverage and licensing register.',
+  },
+  network: {
+    shortName: 'Qryntex Network Testnet',
+    title: 'Qryntex Network — Experimental L2 Testnet',
+    description: 'Qryntex OP Stack Layer 2 development roadmap and non-commercial testnet status.',
+  },
   company: {
     shortName: 'Company & Data Sources',
     title: 'Qryntex — Platform Methodology & 76 Open Data Sources',
