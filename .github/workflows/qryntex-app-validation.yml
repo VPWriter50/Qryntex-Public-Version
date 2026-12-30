@@ -11,6 +11,7 @@ on:
   push:
     branches:
       - feat/qryntex-network-foundation
+      - feat/qryntex-global-markets-historical
     paths:
       - "src/**"
       - "package.json"
