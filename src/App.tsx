@@ -976,6 +976,8 @@ export default function App() {
 
           {activeModule === 'network' && <QryntexNetwork />}
 
+          {activeModule === 'global-markets' && <GlobalMarkets />}
+
           {activeModule === 'company' && (
             <CompanySourcesPage
               config={masterConfig}
