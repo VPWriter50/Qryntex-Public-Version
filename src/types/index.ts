@@ -23,6 +23,7 @@ export type ModuleId =
   | 'projects'
   | 'ecosystems'
   | 'network'
+  | 'global-markets'
   | 'defi'
   | 'security'
   | 'alpha'
