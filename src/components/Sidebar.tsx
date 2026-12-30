@@ -42,6 +42,7 @@ export const MODULE_NAV_ITEMS: NavItem[] = [
   { id: 'projects', label: 'Projects Intelligence', shortLabel: 'Projects', group: 'Core', icon: FolderKanban },
   { id: 'ecosystems', label: 'Ecosystems Hub', shortLabel: 'Chains', group: 'Core', icon: Network },
   { id: 'network', label: 'Qryntex Network', shortLabel: 'Network', group: 'Core', icon: Network },
+  { id: 'global-markets', label: 'Global Markets Intelligence', shortLabel: 'Global Markets', group: 'Core', icon: Globe2 },
   { id: 'defi', label: 'DeFi, Yields & RWA', shortLabel: 'DeFi', group: 'Core', icon: Layers },
   { id: 'security', label: 'Security Scanner', shortLabel: 'Security', group: 'Core', icon: ShieldCheck },
   { id: 'exchanges', label: 'Exchanges (CEX/DEX)', shortLabel: 'Exchanges', group: 'Core', icon: BarChart3 },
