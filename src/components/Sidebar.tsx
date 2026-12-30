@@ -12,6 +12,7 @@ import {
   ChevronRight,
   Compass,
   FolderKanban,
+  Globe2,
   Landmark,
   Layers,
   Menu,
