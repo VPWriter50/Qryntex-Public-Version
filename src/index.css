@@ -72,3 +72,22 @@
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
+
+:focus-visible {
+  outline: 2px solid #0052FF;
+  outline-offset: 2px;
+}
+
+.ticker-fade {
+  mask-image: linear-gradient(to right, transparent 0, black 16px, black calc(100% - 28px), transparent 100%);
+  -webkit-mask-image: linear-gradient(to right, transparent 0, black 16px, black calc(100% - 28px), transparent 100%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .qryntex-card-hover {
+    transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+  }
+  .qryntex-card-hover:hover {
+    transform: translateY(-1px);
+  }
+}

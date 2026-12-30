@@ -17,8 +17,8 @@ const MAX_STORED_ANOMALIES = 40;
 const STALE_THRESHOLD_MS = 20 * 60 * 1000;
 
 /**
- * Maps sub-endpoint / legacy health log IDs cleanly to the 54 canonical DEFAULT_SOURCES entries
- * so telemetry reconciliation never double-counts or leaves sources orphaned.
+ * Maps sub-endpoint / legacy health log IDs cleanly to the 67 canonical DEFAULT_SOURCES entries
+ * (+ 9 direct protocol adapters = 76 total registered APIs) so telemetry reconciliation stays accurate.
  */
 export const CANONICAL_SOURCE_ALIAS: Record<string, string> = {
   'src-coingecko-global': 'src-coingecko',
@@ -27,13 +27,10 @@ export const CANONICAL_SOURCE_ALIAS: Record<string, string> = {
   'src-coinpaprika-global': 'src-coinpaprika',
   'src-defillama-stables': 'src-defillama',
   'src-defillama-protocols': 'src-defillama',
-  'src-defillama-fees': 'src-defillama',
-  'src-defillama-yields': 'src-defillama',
-  'src-defillama-dex': 'src-defillama',
+  'src-defillama-dex': 'src-defillama-dexs',
   'src-solana-publicnode': 'src-solana-rpc',
   'src-research-rss': 'src-cryptocompare',
   'src-coinmarketcap-articles': 'src-coingecko',
-  'src-coingecko-learn': 'src-coingecko',
   'src-cryptorank-articles': 'src-cryptorank',
 };
 
@@ -56,7 +53,11 @@ export const SOURCE_AUDIT_METADATA: Record<
     accessTier: 'reference_only',
   },
   'src-messari': {
-    overlapNote: 'Verified overlap: https://messari.io/rss currently serves identical Blockworks RSS payload.',
+    overlapNote: 'Direct RSS returns HTTP 403 (Cloudflare); auto-routes via Google News site-scoped RSS.',
+    accessTier: 'proxy_rss',
+  },
+  'src-coingecko-learn': {
+    overlapNote: 'Direct RSS returns HTTP 403 (Cloudflare); auto-routes via Google News site-scoped RSS.',
     accessTier: 'proxy_rss',
   },
   'src-cryptocompare': {

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeftRight,
+  Calculator,
   CandlestickChart,
   CreditCard,
   ExternalLink,
@@ -41,6 +42,23 @@ interface ExchangesLeaderboardProps {
 
 const PAGE_SIZE = 20;
 
+interface BaselineFeeTier {
+  venue: string;
+  type: 'CEX' | 'DEX';
+  makerBps: number;
+  takerBps: number;
+  note: string;
+}
+
+const BASELINE_FEE_TIERS: BaselineFeeTier[] = [
+  { venue: 'Binance', type: 'CEX', makerBps: 10, takerBps: 10, note: '0.10% / 0.10% std' },
+  { venue: 'OKX', type: 'CEX', makerBps: 8, takerBps: 10, note: '0.08% / 0.10% std' },
+  { venue: 'Bybit', type: 'CEX', makerBps: 10, takerBps: 10, note: '0.10% / 0.10% std' },
+  { venue: 'Kraken Pro', type: 'CEX', makerBps: 25, takerBps: 40, note: '0.25% / 0.40% tier 1' },
+  { venue: 'Coinbase Adv.', type: 'CEX', makerBps: 40, takerBps: 60, note: '0.40% / 0.60% entry' },
+  { venue: 'Uniswap v3 (0.05%)', type: 'DEX', makerBps: 5, takerBps: 5, note: '0.05% pool + gas' },
+];
+
 export const ExchangesLeaderboard: React.FC<ExchangesLeaderboardProps> = ({
   cexExchanges,
   dexOverview,
@@ -60,6 +78,21 @@ export const ExchangesLeaderboard: React.FC<ExchangesLeaderboardProps> = ({
   const [derivativesError, setDerivativesError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [page, setPage] = useState(1);
+  const [tradeSizeUsd, setTradeSizeUsd] = useState<string>('10000');
+  const [feeSide, setFeeSide] = useState<'taker' | 'maker'>('taker');
+
+  const feeEstimates = useMemo(() => {
+    const raw = Number(tradeSizeUsd.replace(/[^0-9.]/g, ''));
+    const notional = Number.isFinite(raw) && raw > 0 ? Math.min(raw, 100_000_000) : 10000;
+    const rows = BASELINE_FEE_TIERS.map((tier) => {
+      const bps = feeSide === 'maker' ? tier.makerBps : tier.takerBps;
+      const oneWayUsd = notional * (bps / 10000);
+      const roundTripUsd = oneWayUsd * 2;
+      return { ...tier, bps, oneWayUsd, roundTripUsd };
+    }).sort((a, b) => a.roundTripUsd - b.roundTripUsd);
+    const maxRoundTrip = Math.max(0.01, ...rows.map((r) => r.roundTripUsd));
+    return { notional, rows, maxRoundTrip };
+  }, [tradeSizeUsd, feeSide]);
 
   useEffect(() => {
     setPage(1);
@@ -122,7 +155,7 @@ export const ExchangesLeaderboard: React.FC<ExchangesLeaderboardProps> = ({
     return filteredDerivatives.slice(start, start + PAGE_SIZE);
   }, [filteredDerivatives, page]);
 
-  const effectiveBtcPrice = btcPriceUsd > 0 ? btcPriceUsd : 96400;
+  const effectiveBtcPrice = btcPriceUsd > 0 ? btcPriceUsd : 48653;
   const safeOnRampUrl = sanitizeExternalUrl(fiatOnRampUrl);
 
   const volumeAnalytics = useMemo(() => {
@@ -500,6 +533,100 @@ export const ExchangesLeaderboard: React.FC<ExchangesLeaderboardProps> = ({
           <ExternalLink className="w-3.5 h-3.5 text-[#10B981]" />
         </a>
       </div>
+
+      {/* Spot Trade Fee & Round-Trip Cost Estimator */}
+      <section className="p-4 sm:p-5 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] space-y-4 shadow-sm dark:shadow-none">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2">
+              <Calculator className="w-4 h-4 text-[#0052FF]" />
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                Trade Fee &amp; Round-Trip Cost Estimator
+              </h3>
+            </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              Compare estimated buy + sell fees using standard entry fee tiers. Verify VIP, token-discount, and gas costs on each venue.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
+              <span>Size ($)</span>
+              <input
+                type="text"
+                inputMode="decimal"
+                value={tradeSizeUsd}
+                onChange={(e) => setTradeSizeUsd(e.target.value)}
+                aria-label="Trade size in USD"
+                className="w-28 px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] font-mono tabular-nums text-xs text-slate-900 dark:text-white focus:outline-none focus:border-[#0052FF]"
+              />
+            </label>
+            {[1000, 10000, 50000, 100000].map((amt) => (
+              <button
+                key={amt}
+                type="button"
+                onClick={() => setTradeSizeUsd(String(amt))}
+                className="px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] font-mono tabular-nums text-xs text-slate-700 dark:text-slate-300"
+              >
+                ${amt / 1000}k
+              </button>
+            ))}
+            <div className="flex items-center gap-0.5 p-0.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
+              {(['taker', 'maker'] as const).map((side) => (
+                <button
+                  key={side}
+                  type="button"
+                  onClick={() => setFeeSide(side)}
+                  className={`px-2.5 py-1 rounded-md text-xs font-medium capitalize ${
+                    feeSide === side
+                      ? 'bg-[#0052FF] text-white'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  {side}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+          {feeEstimates.rows.map((row, idx) => {
+            const widthPct = Math.max(4, Math.min(100, (row.roundTripUsd / feeEstimates.maxRoundTrip) * 100));
+            const isCheapest = idx === 0;
+            return (
+              <div
+                key={row.venue}
+                className="p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] space-y-1.5"
+              >
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="font-semibold text-slate-900 dark:text-white truncate">
+                    {row.venue} <span className="font-normal text-slate-500 dark:text-slate-400">· {row.type}</span>
+                  </span>
+                  <span
+                    className={`font-mono tabular-nums font-bold shrink-0 ${
+                      isCheapest
+                        ? 'text-emerald-600 dark:text-[#10B981]'
+                        : 'text-slate-900 dark:text-slate-100'
+                    }`}
+                  >
+                    {formatUsd(row.roundTripUsd)} RT
+                  </span>
+                </div>
+                <div className="h-1.5 w-full rounded-full bg-slate-200 dark:bg-[#1E293B] overflow-hidden">
+                  <div
+                    style={{ width: `${widthPct}%` }}
+                    className={`h-full rounded-full ${isCheapest ? 'bg-[#10B981]' : 'bg-[#0052FF] dark:bg-[#38BDF8]'}`}
+                  />
+                </div>
+                <div className="flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+                  <span>{row.bps} bps/side ({formatUsd(row.oneWayUsd)})</span>
+                  <span className="font-sans truncate">{row.note}</span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
 
       {venueMode === 'cex' ? (
         <section className="rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] overflow-hidden shadow-sm dark:shadow-none">

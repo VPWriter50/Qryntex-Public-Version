@@ -109,7 +109,7 @@ export const LegalModal: React.FC<LegalModalProps> = ({
                   4. Pilot Access &amp; Contact Inquiries
                 </h3>
                 <p>
-                  QRYNTEX is an experimental, non-commercial technology pilot. Data may be incomplete, delayed or inaccurate. Testnet features are experimental. No investment recommendation, financial return or token allocation is promised. Core analytical modules remain free ($0) during the pilot. Contact{' '}
+                  QRYNTEX is an experimental, non-commercial technology pilot. Data may be incomplete, delayed or inaccurate. No investment recommendation, financial return or token allocation is promised. Core analytical modules remain free ($0) during the pilot. Contact{' '}
                   <a href={`mailto:${contactEmail}`} className="text-[#0052FF] dark:text-[#38BDF8] hover:underline">
                     {contactEmail}
                   </a>{' '}

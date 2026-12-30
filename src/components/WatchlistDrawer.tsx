@@ -7,14 +7,29 @@ import {
   Copy,
   Download,
   ExternalLink,
+  FileText,
   PieChart,
   Plus,
   Rocket,
   Sparkles,
+  Star,
   Trash2,
+  Upload,
   Wallet,
   X,
 } from 'lucide-react';
+import {
+  addResearchNote,
+  deleteResearchNote,
+  getFavoriteCoinIds,
+  getPriceTargets,
+  getResearchNotes,
+  PRICE_TARGETS_KEY,
+  FAVORITE_COINS_KEY,
+  saveResearchNotes,
+  toggleFavoriteCoin,
+  type ResearchNoteItem,
+} from '../services/retentionStore';
 import type { CoinMarketItem, MasterConfig, ModuleId, SpecificChainKey } from '../types';
 import { formatPercent, formatUsd, shortenAddress } from '../utils/format';
 import { copyTextToClipboard } from '../utils/share';
@@ -92,6 +107,11 @@ export const WatchlistDrawer: React.FC<WatchlistDrawerProps> = ({
   const [eventIds, setEventIds] = useState<string[]>([]);
   const [airdropChecklists, setAirdropChecklists] = useState<Record<string, string[]>>({});
   const [holdings, setHoldings] = useState<PortfolioHolding[]>([]);
+  const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
+  const [notes, setNotes] = useState<ResearchNoteItem[]>([]);
+  const [noteTag, setNoteTag] = useState<string>('');
+  const [noteInput, setNoteInput] = useState<string>('');
+  const [importStatus, setImportStatus] = useState<string>('');
   const [selectedCoinId, setSelectedCoinId] = useState<string>('');
   const [unitsInput, setUnitsInput] = useState<string>('');
   const [copiedSummary, setCopiedSummary] = useState(false);
@@ -105,6 +125,9 @@ export const WatchlistDrawer: React.FC<WatchlistDrawerProps> = ({
     setEventIds(loadBookmarkedEvents(walletAddress));
     setAirdropChecklists(loadAirdropChecklists(walletAddress));
     setHoldings(loadPortfolioHoldings());
+    setFavoriteIds(getFavoriteCoinIds());
+    setNotes(getResearchNotes());
+    setImportStatus('');
   }, [isOpen, walletAddress]);
 
   const effectiveCoinId = selectedCoinId || coins[0]?.id || '';
@@ -180,8 +203,12 @@ export const WatchlistDrawer: React.FC<WatchlistDrawerProps> = ({
     (a) => (airdropChecklists[a.id] || []).length > 0
   );
 
+  const starredCoins = coins.filter((c) => favoriteIds.includes(c.id));
+
   const totalCount =
     holdings.length +
+    starredCoins.length +
+    notes.length +
     wallets.length +
     watchedSales.length +
     watchedUnlocks.length +
@@ -189,9 +216,22 @@ export const WatchlistDrawer: React.FC<WatchlistDrawerProps> = ({
     bookmarkedEvents.length +
     activeAirdrops.length;
 
+  const handleAddNote = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!noteInput.trim()) return;
+    setNotes(addResearchNote(noteTag || 'MARKET', noteInput));
+    setNoteInput('');
+    setNoteTag('');
+  };
+
   const handleCopySummary = async () => {
     const lines = [
-      'Qryntex Research Watchlist Summary',
+      'Qryntex Research Watchlist & Journal Summary',
+      ...portfolioStats.rows.map(
+        (r) => `- Holding: ${r.units} ${r.coin.symbol.toUpperCase()} (${formatUsd(r.value)})`
+      ),
+      ...starredCoins.map((c) => `- Starred: ${c.symbol.toUpperCase()} (${formatUsd(c.current_price)})`),
+      ...notes.map((n) => `- Note [${n.tag}]: ${n.text}`),
       ...wallets.map((w) => `- Wallet: ${w.label} (${w.chain.toUpperCase()} · ${w.address})`),
       ...watchedSales.map((s) => `- Token Sale: ${s.projectName} ($${s.ticker}) via ${s.launchpad}`),
       ...watchedUnlocks.map((u) => `- Unlock: ${u.name} (${u.token}) on ${u.unlockDate}`),
@@ -207,7 +247,12 @@ export const WatchlistDrawer: React.FC<WatchlistDrawerProps> = ({
 
   const handleExportJson = () => {
     const payload = {
+      version: 2,
       exportedAt: new Date().toISOString(),
+      holdings,
+      favoriteCoinIds: favoriteIds,
+      priceTargets: getPriceTargets(),
+      notes,
       wallets,
       watchedSales: watchedSales.map((s) => ({ id: s.id, projectName: s.projectName, ticker: s.ticker })),
       watchedUnlocks: watchedUnlocks.map((u) => ({ id: u.id, name: u.name, token: u.token })),
@@ -219,11 +264,54 @@ export const WatchlistDrawer: React.FC<WatchlistDrawerProps> = ({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `qryntex-watchlist-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `qryntex-backup-${new Date().toISOString().slice(0, 10)}.json`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
+  };
+
+  const handleImportJson = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result || '{}'));
+        if (Array.isArray(parsed.holdings)) {
+          const valid = parsed.holdings.filter(
+            (x: PortfolioHolding) =>
+              x && typeof x.coinId === 'string' && typeof x.units === 'number' && x.units > 0
+          );
+          setHoldings(valid);
+          savePortfolioHoldings(valid);
+        }
+        if (Array.isArray(parsed.favoriteCoinIds)) {
+          const favs = parsed.favoriteCoinIds.filter((x: unknown): x is string => typeof x === 'string');
+          setFavoriteIds(favs);
+          window.localStorage.setItem(FAVORITE_COINS_KEY, JSON.stringify(favs));
+        }
+        if (Array.isArray(parsed.priceTargets)) {
+          window.localStorage.setItem(PRICE_TARGETS_KEY, JSON.stringify(parsed.priceTargets.slice(0, 40)));
+        }
+        if (Array.isArray(parsed.notes)) {
+          const validNotes = parsed.notes.filter(
+            (n: ResearchNoteItem) => n && typeof n.id === 'string' && typeof n.text === 'string'
+          );
+          setNotes(validNotes);
+          saveResearchNotes(validNotes);
+        }
+        if (Array.isArray(parsed.wallets)) {
+          setWallets(parsed.wallets);
+          saveWalletWatchlist(parsed.wallets, walletAddress);
+        }
+        setImportStatus('Backup restored locally.');
+      } catch {
+        setImportStatus('Invalid JSON backup file.');
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
   };
 
   return (
@@ -474,6 +562,133 @@ export const WatchlistDrawer: React.FC<WatchlistDrawerProps> = ({
             </div>
           )}
 
+          {/* Personal Research & Trade Journal */}
+          <section className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 font-semibold text-slate-900 dark:text-white">
+                <FileText className="w-3.5 h-3.5 text-[#0052FF] dark:text-[#38BDF8]" />
+                <span>Research &amp; Trade Journal ({notes.length})</span>
+              </div>
+              <span className="text-[11px] text-slate-500 dark:text-slate-400">Browser-local</span>
+            </div>
+            <form onSubmit={handleAddNote} className="space-y-1.5">
+              <div className="flex gap-1.5">
+                <input
+                  type="text"
+                  value={noteTag}
+                  onChange={(e) => setNoteTag(e.target.value)}
+                  placeholder="Tag (BTC)"
+                  maxLength={12}
+                  aria-label="Journal note tag"
+                  className="w-24 px-2 py-1.5 rounded-lg bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] font-mono text-[11px] uppercase text-slate-900 dark:text-white"
+                />
+                <input
+                  type="text"
+                  value={noteInput}
+                  onChange={(e) => setNoteInput(e.target.value)}
+                  placeholder="Save a thesis, entry level, or catalyst..."
+                  maxLength={500}
+                  aria-label="Journal note text"
+                  className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] text-xs text-slate-900 dark:text-white"
+                />
+                <button
+                  type="submit"
+                  className="px-2.5 py-1.5 rounded-lg bg-[#0052FF] hover:bg-blue-600 text-white text-xs font-semibold shrink-0"
+                >
+                  Save
+                </button>
+              </div>
+            </form>
+            {notes.length > 0 && (
+              <div className="space-y-1.5 max-h-40 overflow-y-auto">
+                {notes.map((n) => (
+                  <div
+                    key={n.id}
+                    className="p-2 rounded-lg bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] flex items-start justify-between gap-2"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 text-[10px] text-slate-500">
+                        <span className="font-mono font-bold text-[#0052FF] dark:text-[#38BDF8]">
+                          {n.tag}
+                        </span>
+                        <span>·</span>
+                        <span>{new Date(n.createdAt).toLocaleDateString()}</span>
+                      </div>
+                      <p className="text-[11px] text-slate-700 dark:text-slate-200 leading-snug mt-0.5 break-words">
+                        {n.text}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setNotes(deleteResearchNote(n.id))}
+                      aria-label="Delete research note"
+                      className="p-1 text-slate-400 hover:text-red-500 shrink-0"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {/* Starred Favorite Coins */}
+          {starredCoins.length > 0 && (
+            <section className="space-y-2">
+              <div className="flex items-center gap-1.5 text-slate-800 dark:text-slate-300 font-semibold">
+                <Star className="w-3.5 h-3.5 text-[#F59E0B] fill-[#F59E0B]" />
+                <span>Starred Coins ({starredCoins.length})</span>
+              </div>
+              {starredCoins.map((c) => {
+                const chg = Number(c.price_change_percentage_24h) || 0;
+                return (
+                  <div
+                    key={c.id}
+                    className="p-2.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] flex items-center justify-between gap-2"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onSelectModule('market');
+                        onClose();
+                      }}
+                      className="text-left min-w-0 flex-1"
+                    >
+                      <div className="font-semibold text-slate-900 dark:text-white truncate">
+                        {c.name}{' '}
+                        <span className="font-mono text-[11px] font-normal text-slate-500 uppercase">
+                          {c.symbol}
+                        </span>
+                      </div>
+                      <div className="font-mono tabular-nums text-[11px] flex items-center gap-1.5">
+                        <span className="text-slate-800 dark:text-slate-200 font-semibold">
+                          {formatUsd(c.current_price)}
+                        </span>
+                        <span
+                          className={
+                            chg >= 0
+                              ? 'text-emerald-600 dark:text-[#10B981]'
+                              : 'text-rose-600 dark:text-[#EF4444]'
+                          }
+                        >
+                          {formatPercent(chg)}
+                        </span>
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setFavoriteIds(toggleFavoriteCoin(c.id))}
+                      aria-label={`Unstar ${c.name}`}
+                      className="p-1.5 text-slate-400 hover:text-red-600 dark:hover:text-[#EF4444]"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                );
+              })}
+            </section>
+          )}
+
           {/* Saved Wallets */}
           {wallets.length > 0 && (
             <section className="space-y-2">
@@ -717,35 +932,52 @@ export const WatchlistDrawer: React.FC<WatchlistDrawerProps> = ({
           )}
         </div>
 
-        {totalCount > 0 && (
-          <div className="px-5 py-3 border-t border-slate-200 dark:border-[#1E293B] bg-slate-50 dark:bg-[#070B12] flex items-center justify-between gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={handleCopySummary}
-              className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-medium text-slate-800 dark:text-slate-200"
-            >
-              {copiedSummary ? (
-                <>
-                  <Check className="w-3.5 h-3.5 text-[#10B981]" />
-                  <span>Copied Summary</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="w-3.5 h-3.5 text-[#0052FF]" />
-                  <span>Copy Summary</span>
-                </>
-              )}
-            </button>
+        <div className="px-5 py-3 border-t border-slate-200 dark:border-[#1E293B] bg-slate-50 dark:bg-[#070B12] space-y-2 shrink-0">
+          {importStatus && (
+            <div className="text-[11px] font-medium text-emerald-600 dark:text-[#10B981]">
+              {importStatus}
+            </div>
+          )}
+          <div className="flex items-center justify-between gap-2">
+            {totalCount > 0 && (
+              <button
+                type="button"
+                onClick={handleCopySummary}
+                className="flex-1 inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-lg bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-medium text-slate-800 dark:text-slate-200 whitespace-nowrap"
+              >
+                {copiedSummary ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 text-[#10B981]" />
+                    <span>Copied</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3.5 h-3.5 text-[#0052FF]" />
+                    <span>Copy</span>
+                  </>
+                )}
+              </button>
+            )}
+            <label className="flex-1 inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-lg bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-medium text-slate-800 dark:text-slate-200 cursor-pointer whitespace-nowrap">
+              <Upload className="w-3.5 h-3.5 text-[#0052FF]" />
+              <span>Restore</span>
+              <input
+                type="file"
+                accept="application/json"
+                onChange={handleImportJson}
+                className="hidden"
+              />
+            </label>
             <button
               type="button"
               onClick={handleExportJson}
-              className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-[#0052FF] hover:bg-blue-600 text-xs font-semibold text-white"
+              className="flex-1 inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-lg bg-[#0052FF] hover:bg-blue-600 text-xs font-semibold text-white whitespace-nowrap"
             >
               <Download className="w-3.5 h-3.5" />
-              <span>Export JSON</span>
+              <span>Backup JSON</span>
             </button>
           </div>
-        )}
+        </div>
       </aside>
     </div>
   );

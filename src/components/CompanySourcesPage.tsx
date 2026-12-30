@@ -24,6 +24,7 @@ import {
   getCanonicalHealthMap,
   getFailureQueue,
   getHealthLogs,
+  recordHealthLog,
   SOURCE_AUDIT_METADATA,
 } from '../services/healthRegistry';
 import {
@@ -93,6 +94,20 @@ export const CompanySourcesPage: React.FC<CompanySourcesPageProps> = ({
   const [sourceQuery, setSourceQuery] = useState('');
   const [anomalyBrief, setAnomalyBrief] = useState<AiResearchBrief | null>(null);
   const [registryVersion, setRegistryVersion] = useState(0);
+  const [probeBusy, setProbeBusy] = useState(false);
+  const [probeSummary, setProbeSummary] = useState<{
+    probedAt: string;
+    totalRegistered: number;
+    canonicalCount: number;
+    adapterCount: number;
+    liveCount: number;
+    cachedCount: number;
+    referenceCount: number;
+    unavailableCount: number;
+  } | null>(null);
+  const [probeMap, setProbeMap] = useState<
+    Record<string, { status: 'live' | 'cached' | 'reference' | 'unavailable'; httpStatus: number | string; latencyMs: number; checkedAt: string }>
+  >({});
 
   const refreshAllTelemetry = () => {
     setHealthLogs(getHealthLogs());
@@ -102,10 +117,88 @@ export const CompanySourcesPage: React.FC<CompanySourcesPageProps> = ({
     setRegistryVersion((v) => v + 1);
   };
 
+  const runLiveProbe = async (force = false) => {
+    setProbeBusy(true);
+    try {
+      const resp = await fetch(`/api/v1/intel/probe-sources${force ? '?force=1' : ''}`);
+      if (!resp.ok) return;
+      const data = (await resp.json()) as {
+        ok: boolean;
+        probedAt: string;
+        totalRegistered: number;
+        canonicalCount: number;
+        adapterCount: number;
+        liveCount: number;
+        cachedCount: number;
+        referenceCount: number;
+        unavailableCount: number;
+        results: Array<{
+          id: string;
+          name: string;
+          kind: 'canonical' | 'adapter';
+          status: 'live' | 'cached' | 'reference' | 'unavailable';
+          httpStatus: number | string;
+          latencyMs: number;
+          checkedAt: string;
+        }>;
+      };
+      if (!data.ok || !Array.isArray(data.results)) return;
+      const nextMap: Record<
+        string,
+        { status: 'live' | 'cached' | 'reference' | 'unavailable'; httpStatus: number | string; latencyMs: number; checkedAt: string }
+      > = {};
+      for (const r of data.results) {
+        nextMap[r.id] = {
+          status: r.status,
+          httpStatus: r.httpStatus,
+          latencyMs: r.latencyMs,
+          checkedAt: r.checkedAt,
+        };
+        if (r.status === 'live') {
+          recordHealthLog({
+            sourceId: r.id,
+            sourceName: r.name,
+            endpointUrl: r.id,
+            status: 'live',
+            lastObserved: `${r.httpStatus} · ${r.latencyMs}ms`,
+            recordCount: 1,
+          });
+        } else if (r.status === 'cached') {
+          recordHealthLog({
+            sourceId: r.id,
+            sourceName: r.name,
+            endpointUrl: r.id,
+            status: 'cached',
+            lastObserved: `HTTP ${r.httpStatus} (cached)`,
+            errorDetail: `Upstream rate-limit pacing active (HTTP ${r.httpStatus}).`,
+          });
+        }
+      }
+      setProbeMap(nextMap);
+      setProbeSummary({
+        probedAt: data.probedAt,
+        totalRegistered: data.totalRegistered,
+        canonicalCount: data.canonicalCount,
+        adapterCount: data.adapterCount,
+        liveCount: data.liveCount,
+        cachedCount: data.cachedCount,
+        referenceCount: data.referenceCount,
+        unavailableCount: data.unavailableCount,
+      });
+      refreshAllTelemetry();
+    } catch {
+      // keep existing browser telemetry on transient network error
+    } finally {
+      setProbeBusy(false);
+    }
+  };
+
   useEffect(() => {
     refreshAllTelemetry();
+    void runLiveProbe(false);
     const timer = window.setInterval(refreshAllTelemetry, 4000);
     return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [config]);
 
   useEffect(() => {
@@ -201,12 +294,14 @@ export const CompanySourcesPage: React.FC<CompanySourcesPageProps> = ({
 
       {/* Live Telemetry Health Distribution */}
       {(() => {
+        const regSummary = getProviderRegistrySummary(sources);
+        const totalRegistered = probeSummary?.totalRegistered ?? regSummary.totalRegistered;
         const allLogs = Array.from(canonicalMap.values());
-        const liveCnt = allLogs.filter((l) => l.status === 'live').length;
-        const cachedCnt = allLogs.filter((l) => l.status === 'cached').length;
-        const refCnt = allLogs.filter((l) => l.status === 'fallback').length;
-        const issueCnt = allLogs.filter((l) => l.status === 'unavailable').length;
-        const total = Math.max(1, allLogs.length);
+        const liveCnt = probeSummary ? probeSummary.liveCount : allLogs.filter((l) => l.status === 'live').length;
+        const cachedCnt = probeSummary ? probeSummary.cachedCount : allLogs.filter((l) => l.status === 'cached').length;
+        const refCnt = probeSummary ? probeSummary.referenceCount : allLogs.filter((l) => l.status === 'fallback').length;
+        const issueCnt = probeSummary ? probeSummary.unavailableCount : allLogs.filter((l) => l.status === 'unavailable').length;
+        const total = Math.max(1, totalRegistered);
         const livePct = Math.round((liveCnt / total) * 100);
         const cachedPct = Math.round((cachedCnt / total) * 100);
         const refPct = Math.round((refCnt / total) * 100);
@@ -216,19 +311,25 @@ export const CompanySourcesPage: React.FC<CompanySourcesPageProps> = ({
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
                 <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-                  Platform Data Health &amp; Live Coverage
+                  Platform Data Health &amp; Live {totalRegistered}-API Coverage
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Real-time operational telemetry across {sources.length} registered public data feeds and {healthLogs.length} recent checks.
+                  Server-verified probe across {regSummary.canonicalSources} canonical sources + {regSummary.protocolAdapters} direct DeFi protocol adapters ({totalRegistered} total).
+                  {probeSummary && (
+                    <span className="ml-1 font-mono">
+                      Last probe: {new Date(probeSummary.probedAt).toLocaleTimeString()}
+                    </span>
+                  )}
                 </p>
               </div>
               <button
                 type="button"
-                onClick={refreshAllTelemetry}
-                className="self-start sm:self-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap"
+                disabled={probeBusy}
+                onClick={() => void runLiveProbe(true)}
+                className="self-start sm:self-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0052FF] hover:bg-blue-600 disabled:opacity-60 text-xs font-semibold text-white whitespace-nowrap transition-colors"
               >
-                <RefreshCw className="w-3.5 h-3.5" />
-                <span>Refresh Health</span>
+                <RefreshCw className={`w-3.5 h-3.5 ${probeBusy ? 'animate-spin' : ''}`} />
+                <span>{probeBusy ? 'Probing 76 APIs...' : 'Probe All 76 APIs'}</span>
               </button>
             </div>
 
@@ -241,11 +342,11 @@ export const CompanySourcesPage: React.FC<CompanySourcesPageProps> = ({
 
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
               <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
-                <p className="text-xs text-slate-500 dark:text-slate-400">Live Feeds</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">Live Responding</p>
                 <p className="text-lg font-bold font-mono tabular-nums text-emerald-600 dark:text-[#10B981] mt-0.5">
-                  {liveCnt}
+                  {liveCnt} / {totalRegistered}
                 </p>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">{livePct}% responding</p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">{livePct}% HTTP 200 OK</p>
               </div>
               <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
                 <p className="text-xs text-slate-500 dark:text-slate-400">Cached / Reference</p>
@@ -253,7 +354,7 @@ export const CompanySourcesPage: React.FC<CompanySourcesPageProps> = ({
                   {cachedCnt + refCnt}
                 </p>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
-                  {cachedCnt} cached · {refCnt} ref
+                  {cachedCnt} paced/cached · {refCnt} key-req
                 </p>
               </div>
               <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
@@ -804,6 +905,62 @@ export const CompanySourcesPage: React.FC<CompanySourcesPageProps> = ({
                   );
                 })}
               </div>
+
+              {/* 9 Direct DeFi Protocol Adapters */}
+              {(() => {
+                const adapters = policies.filter((p) => p.isDirectProtocolAdapter);
+                if (adapters.length === 0) return null;
+                return (
+                  <div className="pt-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <h4 className="text-sm font-semibold text-slate-900 dark:text-white">
+                          Direct DeFi Protocol Adapters ({adapters.length})
+                        </h4>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                          Dedicated keyless GraphQL and REST protocol feeds powering live yields, lending pools, and perps telemetry.
+                        </p>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+                      {adapters.map((ad) => {
+                        const pr = probeMap[ad.id];
+                        const statusColor =
+                          pr?.status === 'live'
+                            ? 'text-emerald-600 dark:text-[#10B981]'
+                            : pr?.status === 'cached'
+                            ? 'text-[#0052FF] dark:text-[#38BDF8]'
+                            : pr?.status === 'unavailable'
+                            ? 'text-rose-600 dark:text-[#EF4444]'
+                            : 'text-slate-500 dark:text-slate-400';
+                        return (
+                          <article
+                            key={ad.id}
+                            className="p-4 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] space-y-2"
+                          >
+                            <div className="flex items-center justify-between gap-2 text-xs">
+                              <span className="font-semibold text-[#0052FF] dark:text-[#38BDF8]">
+                                Direct Protocol Adapter
+                              </span>
+                              <span className={`font-mono font-semibold tabular-nums ${statusColor}`}>
+                                {pr
+                                  ? `${pr.status === 'live' ? `HTTP ${pr.httpStatus}` : pr.status} · ${pr.latencyMs}ms`
+                                  : ad.lastSessionStatus}
+                              </span>
+                            </div>
+                            <h5 className="text-sm font-semibold text-slate-900 dark:text-white">
+                              {ad.name}
+                            </h5>
+                            <div className="text-xs font-mono text-slate-500 dark:text-slate-400 truncate">
+                              {ad.domain} · {Math.round(ad.timeoutMs / 1000)}s timeout
+                            </div>
+                          </article>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })()}
             </>
           );
         })()}

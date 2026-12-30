@@ -447,10 +447,10 @@ export const Header: React.FC<HeaderProps> = ({
 
       {tickerCoins.length > 0 && (
         <div
-          className="border-t border-slate-200 dark:border-[#1E293B] bg-slate-50/90 dark:bg-[#0B101B] px-3.5 sm:px-5 md:px-6 xl:px-7 py-1.5 overflow-x-auto"
+          className="border-t border-slate-200 dark:border-[#1E293B] bg-slate-50/90 dark:bg-[#0B101B] px-3.5 sm:px-5 md:px-6 xl:px-7 py-1.5 overflow-x-auto ticker-fade"
           aria-label="Live Market Ticker Strip"
         >
-          <div className="flex items-center gap-4 min-w-max text-[11px] font-mono tabular-nums">
+          <div className="flex items-center gap-4 min-w-max text-[11px] font-mono tabular-nums px-1">
             {tickerCoins.map((c) => {
               const chg = Number(c.price_change_percentage_24h) || 0;
               const isUp = chg >= 0;
@@ -483,6 +483,15 @@ export const Header: React.FC<HeaderProps> = ({
               );
             })}
             <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">|</span>
+            {ethGas && (
+              <span className="inline-flex items-center gap-1 text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                <Fuel className="w-3 h-3 text-[#0052FF] dark:text-[#38BDF8]" />
+                <span>Gas</span>
+                <strong className="text-slate-900 dark:text-white">
+                  {ethGas.gwei.toFixed(1)} Gwei
+                </strong>
+              </span>
+            )}
             {stablecoinTotalUsd > 0 && (
               <span className="inline-flex items-center gap-1 text-slate-600 dark:text-slate-400 whitespace-nowrap">
                 <span>Stables</span>
@@ -492,7 +501,16 @@ export const Header: React.FC<HeaderProps> = ({
               </span>
             )}
             {fearGreed && Number.isFinite(fearGreed.value) && (
-              <span className="inline-flex items-center gap-1 text-slate-600 dark:text-slate-400 whitespace-nowrap">
+              <button
+                type="button"
+                onClick={() =>
+                  onAskIntelligence?.(
+                    `Analyze current Crypto Fear & Greed sentiment at ${fearGreed.value}/100 (${fearGreed.classification}). What does this historically signal for risk management and positioning?`
+                  )
+                }
+                title="Analyze market sentiment in Intelligence OS"
+                className="inline-flex items-center gap-1 text-slate-600 dark:text-slate-400 hover:text-[#0052FF] dark:hover:text-[#38BDF8] transition-colors whitespace-nowrap"
+              >
                 <span>F&amp;G</span>
                 <strong
                   className={
@@ -505,7 +523,7 @@ export const Header: React.FC<HeaderProps> = ({
                 >
                   {fearGreed.value} {fearGreed.classification}
                 </strong>
-              </span>
+              </button>
             )}
           </div>
         </div>

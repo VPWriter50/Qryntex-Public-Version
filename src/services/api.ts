@@ -12,6 +12,7 @@ import {
   FALLBACK_STABLECOINS,
   FALLBACK_VC_RAISES,
   FALLBACK_YIELDS,
+  REFERENCE_TOKEN_PRICES,
 } from '../data/fallbackData';
 import { INSTITUTIONAL_VC_RAISES } from '../data/institutionalData';
 import {
@@ -278,10 +279,10 @@ async function fetchRpcGasGwei(rpcUrl: string): Promise<number> {
 }
 
 export async function fetchMultiChainGasMatrix(
-  ethPriceUsd = 3380,
-  polPriceUsd = 0.56,
-  bnbPriceUsd = 684,
-  avaxPriceUsd = 36.2
+  ethPriceUsd = REFERENCE_TOKEN_PRICES.ETH,
+  polPriceUsd = REFERENCE_TOKEN_PRICES.POL,
+  bnbPriceUsd = REFERENCE_TOKEN_PRICES.BNB,
+  avaxPriceUsd = REFERENCE_TOKEN_PRICES.AVAX
 ): Promise<{ data: GasMatrixEntry[]; isLive: boolean }> {
   const fallbackMap = Object.fromEntries(
     FALLBACK_GAS_MATRIX.map((e) => [e.chainKey, e])
@@ -1880,30 +1881,78 @@ export async function resolveWeb3Identity(nameInput: string): Promise<ResolvedId
 
 export async function fetchLiveBaseTokenPrices(): Promise<Record<string, number>> {
   const endpointUrl =
-    'https://api.coingecko.com/api/v3/simple/price?ids=ethereum,usd-coin,coinbase-wrapped-btc,aerodrome-finance,degen-base,solana,binancecoin,polygon-ecosystem-token,arbitrum,avalanche-2&vs_currencies=usd';
+    'https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,usd-coin,coinbase-wrapped-btc,aerodrome-finance,degen-base,solana,binancecoin,polygon-ecosystem-token,arbitrum,avalanche-2,mantle,chainlink,ripple,sui&vs_currencies=usd';
+  const merged: Record<string, number> = { ...REFERENCE_TOKEN_PRICES };
+
   try {
     const res = await fetchJsonWithTimeout<Record<string, { usd?: number }>>(endpointUrl);
+    if (res?.bitcoin?.usd) merged.BTC = res.bitcoin.usd;
+    if (res?.ethereum?.usd) merged.ETH = res.ethereum.usd;
+    if (res?.['usd-coin']?.usd) merged.USDC = res['usd-coin'].usd;
+    if (res?.['coinbase-wrapped-btc']?.usd) merged.cbBTC = res['coinbase-wrapped-btc'].usd;
+    else if (res?.bitcoin?.usd) merged.cbBTC = res.bitcoin.usd;
+    if (res?.['aerodrome-finance']?.usd) merged.AERO = res['aerodrome-finance'].usd;
+    if (res?.['degen-base']?.usd) merged.DEGEN = res['degen-base'].usd;
+    if (res?.solana?.usd) merged.SOL = res.solana.usd;
+    if (res?.binancecoin?.usd) merged.BNB = res.binancecoin.usd;
+    if (res?.['polygon-ecosystem-token']?.usd) merged.POL = res['polygon-ecosystem-token'].usd;
+    if (res?.arbitrum?.usd) merged.ARB = res.arbitrum.usd;
+    if (res?.['avalanche-2']?.usd) merged.AVAX = res['avalanche-2'].usd;
+    if (res?.mantle?.usd) merged.MNT = res.mantle.usd;
+    if (res?.chainlink?.usd) merged.LINK = res.chainlink.usd;
+    if (res?.ripple?.usd) merged.XRP = res.ripple.usd;
+    if (res?.sui?.usd) merged.SUI = res.sui.usd;
+
     recordHealthLog({
       sourceId: 'src-coingecko-prices',
       sourceName: 'CoinGecko Simple Price',
       endpointUrl,
       status: 'live',
       lastObserved: new Date().toISOString(),
-      recordCount: 10,
+      recordCount: Object.keys(res || {}).length || 10,
     });
-    return {
-      ETH: res?.ethereum?.usd || 3380,
-      USDC: res?.['usd-coin']?.usd || 1.0,
-      cbBTC: res?.['coinbase-wrapped-btc']?.usd || 96400,
-      AERO: res?.['aerodrome-finance']?.usd || 1.48,
-      DEGEN: res?.['degen-base']?.usd || 0.0114,
-      SOL: res?.solana?.usd || 214,
-      BNB: res?.binancecoin?.usd || 684,
-      POL: res?.['polygon-ecosystem-token']?.usd || 0.56,
-      ARB: res?.arbitrum?.usd || 0.94,
-      AVAX: res?.['avalanche-2']?.usd || 36.2,
-    };
+    return merged;
   } catch (err) {
+    // Secondary live fallback: Binance public spot ticker (keyless, fast, avoids stale prices during CG 429)
+    try {
+      const binanceUrl =
+        'https://api.binance.com/api/v3/ticker/price?symbols=%5B%22BTCUSDT%22,%22ETHUSDT%22,%22SOLUSDT%22,%22BNBUSDT%22,%22POLUSDT%22,%22AVAXUSDT%22,%22ARBUSDT%22,%22LINKUSDT%22,%22XRPUSDT%22,%22SUIUSDT%22%5D';
+      const bnRes = await fetchJsonWithTimeout<Array<{ symbol: string; price: string }>>(binanceUrl, {}, 6000, 0);
+      if (Array.isArray(bnRes) && bnRes.length > 0) {
+        const pairToSym: Record<string, string> = {
+          BTCUSDT: 'BTC',
+          ETHUSDT: 'ETH',
+          SOLUSDT: 'SOL',
+          BNBUSDT: 'BNB',
+          POLUSDT: 'POL',
+          AVAXUSDT: 'AVAX',
+          ARBUSDT: 'ARB',
+          LINKUSDT: 'LINK',
+          XRPUSDT: 'XRP',
+          SUIUSDT: 'SUI',
+        };
+        for (const item of bnRes) {
+          const sym = pairToSym[item.symbol];
+          const px = Number(item.price);
+          if (sym && Number.isFinite(px) && px > 0) {
+            merged[sym] = px;
+            if (sym === 'BTC') merged.cbBTC = px;
+          }
+        }
+        recordHealthLog({
+          sourceId: 'src-coingecko-prices',
+          sourceName: 'CoinGecko Simple Price (Binance Backup)',
+          endpointUrl: binanceUrl,
+          status: 'live',
+          lastObserved: new Date().toISOString(),
+          recordCount: bnRes.length,
+        });
+        return merged;
+      }
+    } catch {
+      // Fall through to synchronized baseline snapshot
+    }
+
     recordHealthLog({
       sourceId: 'src-coingecko-prices',
       sourceName: 'CoinGecko Simple Price',
@@ -1912,18 +1961,7 @@ export async function fetchLiveBaseTokenPrices(): Promise<Record<string, number>
       lastObserved: 'Fallback Snapshot',
       errorDetail: err instanceof Error ? err.message : 'Request failed',
     });
-    return {
-      ETH: 3380,
-      USDC: 1.0,
-      cbBTC: 96400,
-      AERO: 1.48,
-      DEGEN: 0.0114,
-      SOL: 214,
-      BNB: 684,
-      POL: 0.56,
-      ARB: 0.94,
-      AVAX: 36.2,
-    };
+    return merged;
   }
 }
 

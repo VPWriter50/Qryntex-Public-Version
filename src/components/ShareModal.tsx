@@ -57,7 +57,7 @@ const LAUNCH_CHECKLIST_ITEMS = [
   {
     id: 'gsc-sitemap',
     title: '2. Submit sitemap.xml to Google Search Console & Bing Webmaster',
-    detail: 'Submit /sitemap.xml so all 17 module deep links (?module=security, ?module=alpha, etc.) get indexed.',
+    detail: 'Submit /sitemap.xml so all 21 indexed URLs (20 module deep links + home) and /llms.txt for AI search get crawled.',
   },
   {
     id: 'x-thread',
@@ -195,17 +195,17 @@ export const ShareModal: React.FC<ShareModalProps> = ({
     {
       id: 'x-launch',
       platform: 'X (Twitter) Product Feature Thread',
-      content: `Built a 100% free, zero-login multi-chain crypto intelligence terminal — Qryntex.\n\n• Ask any crypto question grounded in live prices, yields, stablecoins & news\n• 6-exchange Spot comparator (Binance, Coinbase, Kraken, OKX, Crypto.com, Bybit)\n• EVM + Solana contract rug scanner & live exploit feed\n• DeFi TVL, yields, DEX volumes & verified VC rounds\n\nTry it live: ${intelUrl}\nSpot Terminal: ${binanceUrl}`,
+      content: `Built a 100% free, zero-login multi-chain crypto intelligence terminal — Qryntex.\n\n• Ask any crypto question grounded in 76 live APIs & protocol adapters\n• 9-exchange Spot comparator (Binance, Coinbase, Kraken, OKX, Crypto.com, Bybit, Bitget, Gate.io, KuCoin)\n• EVM + Solana contract rug scanner & live exploit feed\n• DeFi TVL, yields, DEX volumes & verified VC rounds\n\nTry it live: ${intelUrl}\nSpot Terminal: ${binanceUrl}`,
     },
     {
       id: 'tg-discord',
       platform: 'Telegram / Discord Community Post',
-      content: `Free Web3 & CEX intelligence terminal worth bookmarking: Qryntex\n\n- Live AI Crypto Q&A & Entity Graph: ${intelUrl}\n- 6-exchange Spot spread matrix + Binance order book: ${binanceUrl}\n- Contract honeypot scanner (12 chains + Solana) & Exploit feed: ${scannerUrl}\n- Active airdrops, unlocks & grants tracker: ${alphaUrl}\n- Verified VC fundraising rounds: ${fundraisingUrl}\n\nZero signup, zero paid gate.`,
+      content: `Free Web3 & CEX intelligence terminal worth bookmarking: Qryntex\n\n- Live AI Crypto Q&A & Entity Graph (76 APIs): ${intelUrl}\n- 9-exchange Spot matrix + live order books: ${binanceUrl}\n- Contract honeypot scanner (12 chains + Solana) & Exploit feed: ${scannerUrl}\n- Active airdrops, unlocks & grants tracker: ${alphaUrl}\n- Verified VC fundraising rounds: ${fundraisingUrl}\n\nZero signup, zero paid gate.`,
     },
     {
       id: 'reddit-post',
       platform: 'Reddit (r/defi · r/CryptoCurrency · r/ethfinance) Discussion',
-      content: `Sharing a free crypto intelligence terminal (Qryntex) comparing live markets across 6 exchanges, DeFi yields, stablecoin pegs & on-chain risk\n\nPulls from 54 public read-only sources (Binance, Coinbase, Kraken, OKX, Crypto.com, Bybit, CoinGecko, DefiLlama, GoPlus, DexScreener) with direct primary source links and zero paywalls.${
+      content: `Sharing a free crypto intelligence terminal (Qryntex) comparing live markets across 9 exchanges, DeFi yields, stablecoin pegs & on-chain risk\n\nPulls from 76 registered public read-only APIs & protocol adapters (Binance, Coinbase, Kraken, OKX, Crypto.com, Bybit, Bitget, Gate.io, KuCoin, CoinGecko, DefiLlama, GoPlus, DexScreener) with direct primary source links and zero paywalls.${
         liveSnapshotLine ? `\n\nToday's live snapshot: ${liveSnapshotLine} · Fear & Greed ${fearGreed.value} (${fearGreed.classification}).` : ''
       }\n\nExplore free: ${intelUrl}`,
     },
@@ -495,6 +495,57 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                           </p>
                         </div>
                       </label>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Search & AI Indexing Discovery Files */}
+              <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] space-y-2.5">
+                <div className="font-semibold text-slate-900 dark:text-white">
+                  Search &amp; AI Indexing Files (Ready to Submit)
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  {[
+                    { key: 'idx-sitemap', label: 'sitemap.xml', path: '/sitemap.xml', hint: '21 URLs' },
+                    { key: 'idx-robots', label: 'robots.txt', path: '/robots.txt', hint: 'Search & AI bots' },
+                    { key: 'idx-llms', label: 'llms.txt', path: '/llms.txt', hint: 'AI discovery index' },
+                  ].map((file) => {
+                    const fullUrl =
+                      typeof window !== 'undefined'
+                        ? `${window.location.origin}${file.path}`
+                        : `https://ais-pre-xklr3e3nn5skrz4a34oer4-349114588874.asia-east1.run.app${file.path}`;
+                    return (
+                      <div
+                        key={file.key}
+                        className="p-2.5 rounded-lg bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] flex items-center justify-between gap-2"
+                      >
+                        <a
+                          href={file.path}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="min-w-0 hover:text-[#0052FF] dark:hover:text-[#38BDF8]"
+                        >
+                          <div className="font-mono font-semibold text-slate-900 dark:text-white truncate">
+                            {file.label}
+                          </div>
+                          <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                            {file.hint}
+                          </div>
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => triggerCopy(file.key, fullUrl)}
+                          aria-label={`Copy ${file.label} URL`}
+                          className="p-1.5 rounded bg-slate-100 dark:bg-[#070B12] text-slate-600 dark:text-slate-300 hover:text-[#0052FF] shrink-0"
+                        >
+                          {copiedKey === file.key ? (
+                            <Check className="w-3 h-3 text-[#10B981]" />
+                          ) : (
+                            <Copy className="w-3 h-3" />
+                          )}
+                        </button>
+                      </div>
                     );
                   })}
                 </div>

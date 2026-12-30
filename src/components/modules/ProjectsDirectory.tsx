@@ -1,13 +1,17 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Bookmark,
   ExternalLink,
   FileEdit,
   FolderKanban,
+  GitCompare,
   Search,
   Sparkles,
   Star,
+  X,
 } from 'lucide-react';
 import { CHAIN_CONFIGS } from '../../data/chains';
+import { getSavedProjectIds, toggleSavedProject } from '../../services/retentionStore';
 import type { ChainKey, CoinMarketItem, EvidenceStatus, ProjectProfile } from '../../types';
 import { formatPercent, formatUsd } from '../../utils/format';
 import { openExternalUrl, sanitizeExternalUrl } from '../../utils/links';
@@ -36,8 +40,23 @@ export const ProjectsDirectory: React.FC<ProjectsDirectoryProps> = ({
   const [categoryFilter, setCategoryFilter] = useState('All');
   const [evidenceFilter, setEvidenceFilter] = useState<'All' | EvidenceStatus>('All');
   const [scopeToChain, setScopeToChain] = useState(false);
+  const [savedOnly, setSavedOnly] = useState(false);
+  const [savedIds, setSavedIds] = useState<string[]>(() => getSavedProjectIds());
+  const [compareIds, setCompareIds] = useState<string[]>([]);
   const [page, setPage] = useState(1);
   const pageSize = 12;
+
+  const handleToggleSaveProject = (projectId: string) => {
+    setSavedIds(toggleSavedProject(projectId));
+  };
+
+  const handleToggleCompare = (projectId: string) => {
+    setCompareIds((prev) => {
+      if (prev.includes(projectId)) return prev.filter((id) => id !== projectId);
+      if (prev.length >= 3) return [...prev.slice(1), projectId];
+      return [...prev, projectId];
+    });
+  };
 
   const coinLookup = useMemo(() => {
     const bySymbol = new Map<string, CoinMarketItem>();
@@ -67,6 +86,7 @@ export const ProjectsDirectory: React.FC<ProjectsDirectoryProps> = ({
 
     return [...projects]
       .filter((p) => {
+        if (savedOnly && !savedIds.includes(p.id)) return false;
         if (categoryFilter !== 'All' && !p.category.toLowerCase().includes(categoryFilter.toLowerCase())) {
           return false;
         }
@@ -88,7 +108,15 @@ export const ProjectsDirectory: React.FC<ProjectsDirectoryProps> = ({
         return true;
       })
       .sort((a, b) => Number(Boolean(b.isFeatured)) - Number(Boolean(a.isFeatured)));
-  }, [projects, categoryFilter, evidenceFilter, scopeToChain, globalSelectedChain, search]);
+  }, [projects, categoryFilter, evidenceFilter, scopeToChain, savedOnly, savedIds, globalSelectedChain, search]);
+
+  const compareProjects = useMemo(
+    () =>
+      compareIds
+        .map((id) => projects.find((p) => p.id === id))
+        .filter((p): p is ProjectProfile => Boolean(p)),
+    [compareIds, projects]
+  );
 
   const paged = useMemo(() => {
     const start = (page - 1) * pageSize;
@@ -352,12 +380,155 @@ export const ProjectsDirectory: React.FC<ProjectsDirectoryProps> = ({
               Chain: {CHAIN_CONFIGS[globalSelectedChain].shortName}
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={() => {
+              setSavedOnly((v) => !v);
+              setPage(1);
+            }}
+            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-medium transition-colors whitespace-nowrap ${
+              savedOnly
+                ? 'bg-amber-50 dark:bg-amber-500/20 border-amber-500 text-amber-700 dark:text-amber-300'
+                : 'bg-slate-50 dark:bg-[#070B12] border-slate-200 dark:border-[#1E293B] text-slate-700 dark:text-slate-300'
+            }`}
+          >
+            <Bookmark className={`w-3.5 h-3.5 ${savedOnly ? 'fill-current' : ''}`} />
+            <span>Saved ({savedIds.length})</span>
+          </button>
         </div>
 
         <div className="text-xs font-mono text-slate-500 dark:text-slate-400 shrink-0">
           {filtered.length} Indexed Projects
         </div>
       </div>
+
+      {/* Side-by-Side Comparison Matrix */}
+      {compareProjects.length > 0 && (
+        <section className="rounded-xl bg-white dark:bg-[#0F1623] border border-[#0052FF]/40 overflow-hidden shadow-sm dark:shadow-none">
+          <div className="p-4 border-b border-slate-200 dark:border-[#1E293B] flex flex-wrap items-center justify-between gap-2 bg-[#0052FF]/[0.04]">
+            <div className="flex items-center gap-2">
+              <GitCompare className="w-4 h-4 text-[#0052FF] dark:text-[#38BDF8]" />
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                Side-by-Side Project Compare ({compareProjects.length}/3)
+              </h3>
+            </div>
+            <div className="flex items-center gap-2">
+              {onAskIntelligence && compareProjects.length >= 2 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onAskIntelligence(
+                      `Compare these crypto projects side-by-side in terms of moat, tokenomics, traction, chains, and key risks: ${compareProjects
+                        .map((p) => `${p.name} ($${p.ticker}, ${p.category}, Funding: ${p.fundingTotalLabel || 'Undisclosed'}, Valuation: ${p.valuationLabel || 'Undisclosed'})`)
+                        .join(' vs ')}.`
+                    )
+                  }
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0052FF] hover:bg-blue-600 text-xs font-semibold text-white whitespace-nowrap"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Ask AI Compare</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setCompareIds([])}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] text-xs text-slate-700 dark:text-slate-300 hover:border-rose-400"
+              >
+                <X className="w-3.5 h-3.5" />
+                <span>Clear</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 dark:border-[#1E293B] bg-slate-50/70 dark:bg-[#070B12]">
+                  <th className="py-2.5 px-4 font-semibold text-slate-500 dark:text-slate-400 w-36">Metric</th>
+                  {compareProjects.map((p) => (
+                    <th key={p.id} className="py-2.5 px-4 font-semibold text-slate-900 dark:text-white min-w-[180px]">
+                      <div className="flex items-center justify-between gap-2">
+                        <span>{p.name} (${p.ticker})</span>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleCompare(p.id)}
+                          aria-label={`Remove ${p.name} from compare`}
+                          className="text-slate-400 hover:text-rose-500"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200 dark:divide-[#1E293B]">
+                <tr>
+                  <td className="py-2.5 px-4 text-slate-500 dark:text-slate-400">Category / Status</td>
+                  {compareProjects.map((p) => (
+                    <td key={p.id} className="py-2.5 px-4 text-slate-800 dark:text-slate-200">
+                      {p.category} · {p.productStatus}
+                    </td>
+                  ))}
+                </tr>
+                <tr>
+                  <td className="py-2.5 px-4 text-slate-500 dark:text-slate-400">Spot Price (24h)</td>
+                  {compareProjects.map((p) => {
+                    const coin =
+                      coinLookup.bySymbol.get(p.ticker.trim().toLowerCase()) ||
+                      coinLookup.byName.get(p.name.trim().toLowerCase());
+                    return (
+                      <td key={p.id} className="py-2.5 px-4 font-mono tabular-nums text-slate-900 dark:text-white">
+                        {coin ? (
+                          <>
+                            {formatUsd(coin.current_price)}{' '}
+                            <span
+                              className={
+                                (coin.price_change_percentage_24h || 0) >= 0
+                                  ? 'text-emerald-600 dark:text-[#10B981]'
+                                  : 'text-rose-600 dark:text-[#EF4444]'
+                              }
+                            >
+                              {formatPercent(coin.price_change_percentage_24h || 0)}
+                            </span>
+                          </>
+                        ) : (
+                          '—'
+                        )}
+                      </td>
+                    );
+                  })}
+                </tr>
+                <tr>
+                  <td className="py-2.5 px-4 text-slate-500 dark:text-slate-400">Funding / Valuation</td>
+                  {compareProjects.map((p) => (
+                    <td key={p.id} className="py-2.5 px-4 font-mono tabular-nums text-slate-800 dark:text-slate-200">
+                      {p.fundingTotalLabel || 'Undisclosed'} / {p.valuationLabel || 'Undisclosed'}
+                    </td>
+                  ))}
+                </tr>
+                <tr>
+                  <td className="py-2.5 px-4 text-slate-500 dark:text-slate-400">Networks</td>
+                  {compareProjects.map((p) => (
+                    <td key={p.id} className="py-2.5 px-4 text-slate-700 dark:text-slate-300">
+                      {p.chains.slice(0, 5).join(', ')}
+                    </td>
+                  ))}
+                </tr>
+                <tr>
+                  <td className="py-2.5 px-4 text-slate-500 dark:text-slate-400">Lead Investors</td>
+                  {compareProjects.map((p) => (
+                    <td key={p.id} className="py-2.5 px-4 text-slate-700 dark:text-slate-300">
+                      {p.leadInvestors.slice(0, 4).join(', ') || 'Undisclosed'}
+                    </td>
+                  ))}
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
 
       {/* Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -369,10 +540,17 @@ export const ProjectsDirectory: React.FC<ProjectsDirectoryProps> = ({
           const delta24h = matchedCoin?.price_change_percentage_24h;
           const isUp = (delta24h ?? 0) >= 0;
 
+          const isSaved = savedIds.includes(proj.id);
+          const isCompared = compareIds.includes(proj.id);
+
           return (
             <div
               key={proj.id}
-              className="p-5 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] transition-colors flex flex-col justify-between gap-4 shadow-xs"
+              className={`p-5 rounded-xl bg-white dark:bg-[#0F1623] border ${
+                isCompared
+                  ? 'border-[#0052FF] ring-1 ring-[#0052FF]/20'
+                  : 'border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF]'
+              } flex flex-col justify-between gap-4 shadow-sm dark:shadow-none qryntex-card-hover`}
             >
               <div className="space-y-2.5">
                 <div className="flex items-start justify-between gap-2">
@@ -397,10 +575,23 @@ export const ProjectsDirectory: React.FC<ProjectsDirectoryProps> = ({
                     </div>
                   </button>
 
-                  <EvidenceBadge status={proj.primaryEvidenceStatus} compact />
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleSaveProject(proj.id)}
+                      aria-label={isSaved ? `Remove ${proj.name} bookmark` : `Save ${proj.name}`}
+                      title={isSaved ? 'Saved' : 'Save project'}
+                      className={`p-1 rounded hover:bg-slate-100 dark:hover:bg-[#1E293B] transition-colors ${
+                        isSaved ? 'text-amber-500' : 'text-slate-400 hover:text-amber-500'
+                      }`}
+                    >
+                      <Bookmark className={`w-3.5 h-3.5 ${isSaved ? 'fill-current' : ''}`} />
+                    </button>
+                    <EvidenceBadge status={proj.primaryEvidenceStatus} compact />
+                  </div>
                 </div>
 
-                <p className="text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed leading-relaxed line-clamp-2">
+                <p className="text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed line-clamp-2">
                   {proj.tagline}
                 </p>
 
@@ -467,14 +658,29 @@ export const ProjectsDirectory: React.FC<ProjectsDirectoryProps> = ({
               </div>
 
               <div className="pt-3 border-t border-slate-200 dark:border-[#1E293B] flex items-center justify-between gap-2 text-xs">
-                <button
-                  type="button"
-                  onClick={() => onSelectProject(proj)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0052FF] hover:bg-blue-600 text-xs font-semibold text-white transition-colors"
-                >
-                  <FolderKanban className="w-3.5 h-3.5" />
-                  <span>Open 360° Profile</span>
-                </button>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => onSelectProject(proj)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0052FF] hover:bg-blue-600 text-xs font-semibold text-white transition-colors"
+                  >
+                    <FolderKanban className="w-3.5 h-3.5" />
+                    <span>360° Profile</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleToggleCompare(proj.id)}
+                    aria-label={isCompared ? `Remove ${proj.name} from compare` : `Compare ${proj.name}`}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors ${
+                      isCompared
+                        ? 'bg-[#0052FF]/10 border-[#0052FF] text-[#0052FF] dark:text-[#38BDF8]'
+                        : 'bg-slate-50 dark:bg-[#070B12] border-slate-200 dark:border-[#1E293B] text-slate-600 dark:text-slate-300 hover:border-[#0052FF]'
+                    }`}
+                  >
+                    <GitCompare className="w-3.5 h-3.5" />
+                    <span>{isCompared ? 'Added' : 'Compare'}</span>
+                  </button>
+                </div>
                 <a
                   href={safeSite}
                   target="_blank"
@@ -482,7 +688,7 @@ export const ProjectsDirectory: React.FC<ProjectsDirectoryProps> = ({
                   onClick={(e) => openExternalUrl(e, safeSite)}
                   className="inline-flex items-center gap-1 text-slate-600 dark:text-slate-300 hover:text-[#0052FF] dark:hover:text-[#38BDF8] font-medium"
                 >
-                  <span>Website</span>
+                  <span>Site</span>
                   <ExternalLink className="w-3 h-3" />
                 </a>
               </div>
@@ -492,7 +698,9 @@ export const ProjectsDirectory: React.FC<ProjectsDirectoryProps> = ({
 
         {paged.length === 0 && (
           <div className="col-span-full p-10 text-center rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] text-xs text-slate-500 dark:text-slate-400">
-            No unified projects matched your filters.
+            {savedOnly && savedIds.length === 0
+              ? 'Bookmark any project to track it here and compare side-by-side.'
+              : 'No unified projects matched your filters.'}
           </div>
         )}
       </div>

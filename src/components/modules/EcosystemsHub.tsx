@@ -21,7 +21,6 @@ import {
 import { DataProvenanceBadge } from '../DataProvenanceBadge';
 import { EvidenceBadge } from '../EvidenceBadge';
 import { ChainTvlDominanceBar } from '../Infographics';
-import { QRYNTEX_NETWORK_CONFIG, isQryntexNetworkConfigured } from '../../services/qryntexNetwork';
 
 interface EcosystemsHubProps {
   chainTvls: ChainTvlItem[];
@@ -348,64 +347,103 @@ export const EcosystemsHub: React.FC<EcosystemsHubProps> = ({
         </section>
       )}
 
-      {/* QRYNTEX Network & Separate DApp Readiness (Strictly Read-Only / Honest Status) */}
-      <section className="p-5 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] space-y-3 shadow-xs">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Network className="w-4 h-4 text-[#0052FF]" />
-              <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                {QRYNTEX_NETWORK_CONFIG.networkName}
-              </h3>
-              <span className="px-2 py-0.5 rounded bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 text-xs font-semibold text-amber-700 dark:text-amber-300">
-                {QRYNTEX_NETWORK_CONFIG.statusLabel}
-              </span>
+      {/* Multi-Chain Transfer Gas Cost Comparator */}
+      {gasMatrix.length > 0 && (() => {
+        const sortedGas = [...gasMatrix]
+          .filter((g) => Number.isFinite(g.transferUsd) && g.transferUsd >= 0)
+          .sort((a, b) => a.transferUsd - b.transferUsd);
+        const maxGasUsd = Math.max(0.0001, ...sortedGas.map((g) => g.transferUsd));
+        const cheapest = sortedGas[0];
+        const costliest = sortedGas[sortedGas.length - 1];
+        const savingsPct =
+          cheapest && costliest && costliest.transferUsd > cheapest.transferUsd
+            ? Math.round((1 - cheapest.transferUsd / costliest.transferUsd) * 100)
+            : 0;
+        return (
+          <section className="p-5 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] space-y-4 shadow-sm dark:shadow-none">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <div className="flex items-center gap-2">
+                  <Fuel className="w-4 h-4 text-[#0052FF]" />
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                    Live Multi-Chain Transfer Gas Cost Comparator
+                  </h3>
+                </div>
+                <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
+                  Standard native transfer fees ranked cheapest to costliest. Click any chain to switch your active workspace filter.
+                  {savingsPct > 0 && cheapest && costliest
+                    ? ` ${cheapest.name} is ~${savingsPct}% cheaper than ${costliest.name} right now.`
+                    : ''}
+                </p>
+              </div>
+              {onAskIntelligence && cheapest && costliest && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onAskIntelligence(
+                      `Compare current multi-chain gas fees: cheapest ${cheapest.name} ($${cheapest.transferUsd.toFixed(4)}) vs highest ${costliest.name} ($${costliest.transferUsd.toFixed(4)}). Which networks make the most sense for frequent DeFi rebalancing right now?`
+                    )
+                  }
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0052FF] dark:text-[#38BDF8] hover:underline whitespace-nowrap self-start sm:self-auto"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Ask AI</span>
+                </button>
+              )}
             </div>
-            <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
-              Modular integration adapter prepared for future Avalanche-based L1 deployment. The separate DApp and this intelligence pilot remain independent today.
-            </p>
-          </div>
-          <a
-            href={sanitizeExternalUrl(QRYNTEX_NETWORK_CONFIG.separateDappUrl)}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={(e) => openExternalUrl(e, QRYNTEX_NETWORK_CONFIG.separateDappUrl)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-semibold text-slate-800 dark:text-white whitespace-nowrap shrink-0 self-start sm:self-auto"
-          >
-            <span>Open Separate DApp</span>
-            <ExternalLink className="w-3.5 h-3.5 text-[#0052FF] dark:text-[#38BDF8]" />
-          </a>
-        </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
-          <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
-            <div className="text-slate-500 dark:text-slate-400">Chain ID</div>
-            <div className="font-mono font-semibold text-slate-700 dark:text-slate-300 mt-0.5">
-              {QRYNTEX_NETWORK_CONFIG.chainId ?? 'Not Published'}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              {sortedGas.map((entry, idx) => {
+                const barWidth = Math.max(4, Math.min(100, (entry.transferUsd / maxGasUsd) * 100));
+                const isLowest = idx === 0;
+                const formattedUsd =
+                  entry.transferUsd < 0.01
+                    ? `$${entry.transferUsd.toFixed(4)}`
+                    : `$${entry.transferUsd.toFixed(3)}`;
+                return (
+                  <button
+                    key={entry.chainKey}
+                    type="button"
+                    onClick={() => onSelectChain(entry.chainKey)}
+                    className="text-left p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] transition-colors space-y-2"
+                  >
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-semibold text-slate-900 dark:text-white truncate">
+                        {idx + 1}. {entry.name}
+                      </span>
+                      <span
+                        className={`font-mono tabular-nums font-bold shrink-0 ${
+                          isLowest
+                            ? 'text-emerald-600 dark:text-[#10B981]'
+                            : 'text-slate-900 dark:text-slate-100'
+                        }`}
+                      >
+                        {formattedUsd}
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full rounded-full bg-slate-200 dark:bg-[#1E293B] overflow-hidden">
+                      <div
+                        style={{ width: `${barWidth}%` }}
+                        className={`h-full rounded-full ${
+                          isLowest ? 'bg-[#10B981]' : 'bg-[#0052FF] dark:bg-[#38BDF8]'
+                        }`}
+                      />
+                    </div>
+                    <div className="flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+                      <span>
+                        {entry.gwei >= 1 ? entry.gwei.toFixed(1) : entry.gwei.toFixed(3)} Gwei · {entry.nativeSymbol}
+                      </span>
+                      <span className="font-sans">
+                        {entry.isLive ? 'Live RPC' : 'Ref est.'}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
-          </div>
-          <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
-            <div className="text-slate-500 dark:text-slate-400">RPC Status</div>
-            <div className="font-mono font-semibold text-slate-700 dark:text-slate-300 mt-0.5">
-              {isQryntexNetworkConfigured() ? 'Configured' : 'Unconfigured'}
-            </div>
-          </div>
-          <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
-            <div className="text-slate-500 dark:text-slate-400">Verified Contracts</div>
-            <div className="font-mono font-semibold text-slate-700 dark:text-slate-300 mt-0.5">
-              {QRYNTEX_NETWORK_CONFIG.contracts.length > 0
-                ? QRYNTEX_NETWORK_CONFIG.contracts.length
-                : 'None Verified'}
-            </div>
-          </div>
-          <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
-            <div className="text-slate-500 dark:text-slate-400">Pilot Dependency</div>
-            <div className="font-mono font-semibold text-emerald-600 dark:text-[#10B981] mt-0.5">
-              Optional / Decoupled
-            </div>
-          </div>
-        </div>
-      </section>
+          </section>
+        );
+      })()}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         {filtered.map((eco) => {

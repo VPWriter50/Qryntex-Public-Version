@@ -41,13 +41,13 @@ function test(name: string, fn: () => void) {
   console.log(`PASS: ${name}`);
 }
 
-test('1. Registers 63 total providers (54 canonical + 9 protocol adapters)', () => {
+test('1. Registers 76 total providers (67 canonical + 9 protocol adapters)', () => {
   const list = listRegisteredProviders();
   const summary = getProviderRegistrySummary();
-  assert.equal(summary.canonicalSources, 54);
+  assert.equal(summary.canonicalSources, 67);
   assert.equal(summary.protocolAdapters, 9);
-  assert.equal(summary.totalRegistered, 63);
-  assert.equal(list.length, 63);
+  assert.equal(summary.totalRegistered, 76);
+  assert.equal(list.length, 76);
 });
 
 test('2. Contains zero duplicate provider identifiers', () => {
@@ -128,7 +128,7 @@ test('6. Protocol adapter URLs match verified live endpoints', () => {
   assert.equal(byId.get('adapter-aave')?.endpointUrl, 'https://api.v3.aave.com/graphql');
   assert.equal(byId.get('adapter-morpho')?.endpointUrl, 'https://api.morpho.org/v0/blue/markets');
   assert.equal(byId.get('adapter-pendle')?.endpointUrl, 'https://api-v2.pendle.finance/core/v2/markets/all');
-  assert.equal(byId.get('adapter-jupiter')?.endpointUrl, 'https://api.jup.ag/tokens/v2/search');
+  assert.equal(byId.get('adapter-jupiter')?.endpointUrl, 'https://lite-api.jup.ag/tokens/v2/toporganicscore/24h?limit=5');
 });
 
 test('7. Enable/disable overrides persist and reset cleanly', () => {

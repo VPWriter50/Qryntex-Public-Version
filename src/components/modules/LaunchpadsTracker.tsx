@@ -3,6 +3,7 @@ import {
   Activity,
   BarChart2,
   Bookmark,
+  Calculator,
   ExternalLink,
   Layers,
   RefreshCw,
@@ -85,6 +86,21 @@ export const LaunchpadsTracker: React.FC<LaunchpadsTrackerProps> = ({
   const [lobstarPair, setLobstarPair] = useState<DexPairSpotlightItem | null>(null);
   const [benchmarksLive, setBenchmarksLive] = useState(false);
   const [benchmarksLoading, setBenchmarksLoading] = useState(false);
+  const [idoInvestUsd, setIdoInvestUsd] = useState<string>('1000');
+  const [idoTgePct, setIdoTgePct] = useState<number>(20);
+  const [idoMultiple, setIdoMultiple] = useState<number>(5);
+
+  const idoRoi = useMemo(() => {
+    const raw = Number(idoInvestUsd.replace(/[^0-9.]/g, ''));
+    const principal = Number.isFinite(raw) && raw > 0 ? Math.min(raw, 10_000_000) : 1000;
+    const tgeFrac = Math.max(0.01, Math.min(1, idoTgePct / 100));
+    const fullValue = principal * idoMultiple;
+    const tgeLiquidValue = fullValue * tgeFrac;
+    const lockedValue = fullValue - tgeLiquidValue;
+    const breakevenMultAtTge = 1 / tgeFrac;
+    const netProfitFull = fullValue - principal;
+    return { principal, tgeLiquidValue, lockedValue, fullValue, breakevenMultAtTge, netProfitFull };
+  }, [idoInvestUsd, idoTgePct, idoMultiple]);
 
   const loadBenchmarks = useCallback(async () => {
     setBenchmarksLoading(true);
@@ -539,6 +555,120 @@ export const LaunchpadsTracker: React.FC<LaunchpadsTrackerProps> = ({
                 {endedCount}
               </p>
             </button>
+          </div>
+        </div>
+      </section>
+
+      {/* Interactive IDO / Token Sale ROI & TGE Unlock Estimator */}
+      <section className="p-4 sm:p-5 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] space-y-4 shadow-sm dark:shadow-none">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <div className="flex items-center gap-2">
+              <Calculator className="w-4 h-4 text-[#0052FF]" />
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                IDO / Token Sale ROI &amp; TGE Unlock Estimator
+              </h3>
+            </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              Model Day-1 liquid value at TGE, remaining vested value, and the token multiple needed to recover principal at unlock.
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+          <div className="space-y-1.5">
+            <label className="block text-slate-600 dark:text-slate-300 font-medium">Allocation (USD)</label>
+            <input
+              type="text"
+              inputMode="decimal"
+              value={idoInvestUsd}
+              onChange={(e) => setIdoInvestUsd(e.target.value)}
+              aria-label="IDO allocation in USD"
+              className="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] font-mono tabular-nums text-slate-900 dark:text-white focus:outline-none focus:border-[#0052FF]"
+            />
+            <div className="flex flex-wrap gap-1">
+              {[250, 1000, 5000, 10000].map((amt) => (
+                <button
+                  key={amt}
+                  type="button"
+                  onClick={() => setIdoInvestUsd(String(amt))}
+                  className="px-2 py-0.5 rounded bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] font-mono tabular-nums text-slate-700 dark:text-slate-300"
+                >
+                  ${amt >= 1000 ? `${amt / 1000}k` : amt}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <span className="block text-slate-600 dark:text-slate-300 font-medium">
+              TGE Unlock % <span className="font-mono text-[#0052FF] dark:text-[#38BDF8]">{idoTgePct}%</span>
+            </span>
+            <div className="grid grid-cols-4 gap-1 p-1 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
+              {[10, 20, 50, 100].map((pct) => (
+                <button
+                  key={pct}
+                  type="button"
+                  onClick={() => setIdoTgePct(pct)}
+                  className={`px-1.5 py-1.5 rounded-md font-mono tabular-nums font-medium ${
+                    idoTgePct === pct
+                      ? 'bg-[#0052FF] text-white'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  {pct}%
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <span className="block text-slate-600 dark:text-slate-300 font-medium">
+              Target Multiple <span className="font-mono text-emerald-600 dark:text-[#10B981]">{idoMultiple}x</span>
+            </span>
+            <div className="grid grid-cols-5 gap-1 p-1 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
+              {[1, 2, 5, 10, 25].map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setIdoMultiple(m)}
+                  className={`px-1 py-1.5 rounded-md font-mono tabular-nums font-medium ${
+                    idoMultiple === m
+                      ? 'bg-[#0052FF] text-white'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  {m}x
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs font-mono tabular-nums">
+          <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
+            <div className="font-sans text-slate-500 dark:text-slate-400">Day-1 Liquid (TGE)</div>
+            <div className="text-sm font-bold text-slate-900 dark:text-white mt-0.5">
+              {formatUsd(idoRoi.tgeLiquidValue)}
+            </div>
+          </div>
+          <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
+            <div className="font-sans text-slate-500 dark:text-slate-400">Still Vested</div>
+            <div className="text-sm font-bold text-slate-700 dark:text-slate-300 mt-0.5">
+              {formatUsd(idoRoi.lockedValue)}
+            </div>
+          </div>
+          <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
+            <div className="font-sans text-slate-500 dark:text-slate-400">Full Unlocked Value</div>
+            <div className="text-sm font-bold text-emerald-600 dark:text-[#10B981] mt-0.5">
+              {formatUsd(idoRoi.fullValue)} (+{formatUsd(idoRoi.netProfitFull, true)})
+            </div>
+          </div>
+          <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
+            <div className="font-sans text-slate-500 dark:text-slate-400">TGE Breakeven</div>
+            <div className="text-sm font-bold text-amber-600 dark:text-[#F59E0B] mt-0.5">
+              {idoRoi.breakevenMultAtTge.toFixed(1)}x at listing
+            </div>
           </div>
         </div>
       </section>

@@ -18,9 +18,11 @@ import {
 import { formatCompactNumber, formatPercent } from '../utils/format';
 import { openExternalUrl, sanitizeExternalUrl } from '../utils/links';
 
+import type { CoinMarketItem } from '../types';
 import type { SpotVenueId } from '../types/venueTerminals';
 
 interface MultiExchangeMatrixProps {
+  coins?: CoinMarketItem[];
   onOpenBinanceModule?: (symbol?: string) => void;
   onOpenVenueTerminal?: (venueId: SpotVenueId, asset: string) => void;
   onOpenSourcesPage?: () => void;
@@ -35,6 +37,7 @@ function formatVenuePrice(val: number | null): string {
 }
 
 export const MultiExchangeMatrix: React.FC<MultiExchangeMatrixProps> = ({
+  coins = [],
   onOpenBinanceModule,
   onOpenVenueTerminal,
   onOpenSourcesPage,
@@ -43,6 +46,18 @@ export const MultiExchangeMatrix: React.FC<MultiExchangeMatrixProps> = ({
   const [selectedAsset, setSelectedAsset] = useState<MultiExchangeAsset>('BTC');
   const [matrix, setMatrix] = useState<MultiExchangeAssetMatrix | null>(null);
   const [loading, setLoading] = useState(true);
+  const [extraVenues, setExtraVenues] = useState<
+    Array<{
+      venue: string;
+      asset: string;
+      pair: string;
+      price: number | null;
+      change24hPct: number | null;
+      volume24hUsd: number | null;
+      url: string;
+      live: boolean;
+    }>
+  >([]);
 
   const loadMatrix = useCallback(
     async (asset: MultiExchangeAsset, forceRefresh = false, signal?: AbortSignal) => {
@@ -73,6 +88,28 @@ export const MultiExchangeMatrix: React.FC<MultiExchangeMatrixProps> = ({
     };
   }, [selectedAsset, loadMatrix]);
 
+  useEffect(() => {
+    let cancelled = false;
+    const loadExtra = async () => {
+      try {
+        const resp = await fetch('/api/market/extra-venues');
+        if (!resp.ok) return;
+        const json = (await resp.json()) as { ok: boolean; quotes?: typeof extraVenues };
+        if (!cancelled && json.ok && Array.isArray(json.quotes)) {
+          setExtraVenues(json.quotes);
+        }
+      } catch {
+        // ignore transient error
+      }
+    };
+    void loadExtra();
+    const timer = window.setInterval(() => void loadExtra(), 30_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, []);
+
   return (
     <section className="rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] overflow-hidden shadow-sm dark:shadow-none">
       {/* Header & Asset Picker */}
@@ -81,7 +118,7 @@ export const MultiExchangeMatrix: React.FC<MultiExchangeMatrixProps> = ({
           <div className="flex flex-wrap items-center gap-2.5">
             <Activity className="w-5 h-5 text-[#0052FF] dark:text-[#38BDF8]" />
             <h3 className="text-base font-semibold text-slate-900 dark:text-white">
-              Multi-Exchange Live Spot Matrix · {selectedAsset} (6 Public Venues)
+              Multi-Exchange Live Spot Matrix · {selectedAsset} (6 Terminals · 9 Live Venues)
             </h3>
             <span className="text-xs font-mono text-teal-600 dark:text-[#14B8A6]">
               {matrix ? `${matrix.liveVenueCount}/6 Live` : 'Syncing...'}
@@ -140,6 +177,107 @@ export const MultiExchangeMatrix: React.FC<MultiExchangeMatrixProps> = ({
           )}
         </div>
       </div>
+
+      {/* 9-Venue Consensus Price, Arbitrage Spread & Aggregator Variance Strip */}
+      {(() => {
+        const coreQuotes = (matrix?.quotes || [])
+          .filter((q) => q.lastPrice !== null && Number.isFinite(q.lastPrice) && q.lastPrice > 0)
+          .map((q) => ({ venue: q.venueName, price: q.lastPrice as number, quote: q.quoteAsset }));
+        const extQuotes = extraVenues
+          .filter((v) => v.asset === selectedAsset && v.price !== null && Number.isFinite(v.price) && v.price > 0)
+          .map((v) => ({ venue: v.venue, price: v.price as number, quote: 'USDT' }));
+        const allQuotes = [...coreQuotes, ...extQuotes];
+        if (allQuotes.length < 2) return null;
+
+        const sorted = [...allQuotes].sort((a, b) => a.price - b.price);
+        const mid = Math.floor(sorted.length / 2);
+        const consensusMedian =
+          sorted.length % 2 === 0
+            ? (sorted[mid - 1].price + sorted[mid].price) / 2
+            : sorted[mid].price;
+        const lowest = sorted[0];
+        const highest = sorted[sorted.length - 1];
+        const spreadUsd = highest.price - lowest.price;
+        const spreadBps = consensusMedian > 0 ? (spreadUsd / consensusMedian) * 10_000 : 0;
+
+        const cgCoin = coins.find(
+          (c) => c.symbol?.toUpperCase() === selectedAsset.toUpperCase()
+        );
+        const cgPrice =
+          cgCoin && Number.isFinite(cgCoin.current_price) && cgCoin.current_price > 0
+            ? cgCoin.current_price
+            : null;
+        const cgDiffBps =
+          cgPrice !== null && consensusMedian > 0
+            ? ((cgPrice - consensusMedian) / consensusMedian) * 10_000
+            : null;
+        const absCgDiffBps = cgDiffBps !== null ? Math.abs(cgDiffBps) : null;
+
+        return (
+          <div className="px-5 py-3.5 bg-[#0052FF]/[0.04] dark:bg-[#0B1424] border-b border-slate-200 dark:border-[#1E293B] grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+            <div className="min-w-0">
+              <div className="text-slate-500 dark:text-slate-400 font-medium">
+                {allQuotes.length}-Venue Median Consensus
+              </div>
+              <div className="mt-0.5 text-base font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+                {formatVenuePrice(consensusMedian)}
+              </div>
+              <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                Outlier-resistant spot index
+              </div>
+            </div>
+
+            <div className="min-w-0">
+              <div className="text-slate-500 dark:text-slate-400 font-medium">
+                Best Buy / Highest Sell
+              </div>
+              <div className="mt-0.5 text-sm font-bold font-mono tabular-nums text-emerald-600 dark:text-[#10B981] truncate">
+                {lowest.venue} {formatVenuePrice(lowest.price)}
+              </div>
+              <div className="text-[11px] font-mono tabular-nums text-amber-600 dark:text-amber-400 truncate">
+                {highest.venue} {formatVenuePrice(highest.price)}
+              </div>
+            </div>
+
+            <div className="min-w-0">
+              <div className="text-slate-500 dark:text-slate-400 font-medium">
+                Max Cross-Venue Spread
+              </div>
+              <div className="mt-0.5 text-base font-bold font-mono tabular-nums text-[#0052FF] dark:text-[#38BDF8]">
+                {formatVenuePrice(spreadUsd)}
+              </div>
+              <div className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                {spreadBps.toFixed(1)} bps ({(spreadBps / 100).toFixed(2)}%)
+              </div>
+            </div>
+
+            <div className="min-w-0">
+              <div className="text-slate-500 dark:text-slate-400 font-medium">
+                CoinGecko Index vs Live Spot
+              </div>
+              {cgPrice !== null && cgDiffBps !== null && absCgDiffBps !== null ? (
+                <>
+                  <div className="mt-0.5 text-base font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+                    {formatVenuePrice(cgPrice)}
+                  </div>
+                  <div
+                    className={`text-[11px] font-mono tabular-nums font-semibold ${
+                      absCgDiffBps > 25
+                        ? 'text-amber-600 dark:text-amber-400'
+                        : 'text-teal-600 dark:text-[#14B8A6]'
+                    }`}
+                  >
+                    {cgDiffBps >= 0 ? '+' : ''}
+                    {cgDiffBps.toFixed(1)} bps ({absCgDiffBps > 25 ? 'Lag / Basis' : 'Aligned'})
+                  </div>
+                </>
+              ) : (
+                <div className="mt-1 text-slate-400">Awaiting CoinGecko index</div>
+              )}
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Cross-Venue Best Bid / Ask / Dispersion Strip */}
       {matrix && (
@@ -440,6 +578,87 @@ export const MultiExchangeMatrix: React.FC<MultiExchangeMatrixProps> = ({
           </tbody>
         </table>
       </div>
+
+      {/* Extended Live Spot Venues (Bitget, Gate.io, KuCoin) */}
+      {(() => {
+        const matchingExtra = extraVenues.filter(
+          (v) => v.asset === selectedAsset && v.price !== null
+        );
+        if (matchingExtra.length === 0) return null;
+        return (
+          <div className="p-4 border-t border-slate-200 dark:border-[#1E293B] bg-slate-50/60 dark:bg-[#0B1220] space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-semibold text-slate-900 dark:text-white">
+                Extended Live Spot Venues · {selectedAsset}/USDT (+3 Exchanges)
+              </span>
+              <span className="font-mono text-teal-600 dark:text-[#14B8A6]">
+                {matchingExtra.length}/3 Live · 9 Total Venues
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              {(() => {
+                const allPricesForAsset = [
+                  ...(matrix?.quotes || [])
+                    .filter((q) => q.lastPrice !== null && Number.isFinite(q.lastPrice) && q.lastPrice > 0)
+                    .map((q) => q.lastPrice as number),
+                  ...matchingExtra.map((v) => v.price as number),
+                ].sort((a, b) => a - b);
+                const mIdx = Math.floor(allPricesForAsset.length / 2);
+                const medianPx =
+                  allPricesForAsset.length === 0
+                    ? null
+                    : allPricesForAsset.length % 2 === 0
+                    ? (allPricesForAsset[mIdx - 1] + allPricesForAsset[mIdx]) / 2
+                    : allPricesForAsset[mIdx];
+
+                return matchingExtra.map((q) => {
+                  const up = (q.change24hPct ?? 0) >= 0;
+                  const safeUrl = sanitizeExternalUrl(q.url);
+                  const devBps =
+                    medianPx && medianPx > 0 && q.price !== null
+                      ? ((q.price - medianPx) / medianPx) * 10_000
+                      : null;
+                  return (
+                    <a
+                      key={`${q.venue}-${q.asset}`}
+                      href={safeUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => openExternalUrl(e, safeUrl)}
+                      className="p-3 rounded-lg bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF]/60 transition-colors flex items-center justify-between gap-2"
+                    >
+                      <div>
+                        <div className="text-xs font-semibold text-slate-900 dark:text-white">
+                          {q.venue}
+                        </div>
+                        <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                          {q.volume24hUsd ? `Vol $${formatCompactNumber(q.volume24hUsd)}` : q.pair}
+                        </div>
+                        {devBps !== null && (
+                          <div className="text-[10px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                            vs Consensus: {devBps >= 0 ? '+' : ''}
+                            {devBps.toFixed(1)} bps
+                          </div>
+                        )}
+                      </div>
+                      <div className="text-right font-mono tabular-nums">
+                        <div className="text-xs font-bold text-slate-900 dark:text-white">
+                          {formatVenuePrice(q.price)}
+                        </div>
+                        {q.change24hPct !== null && (
+                          <div className={`text-[11px] font-semibold ${up ? 'text-teal-600 dark:text-[#14B8A6]' : 'text-rose-600 dark:text-[#EF4444]'}`}>
+                            {formatPercent(q.change24hPct)}
+                          </div>
+                        )}
+                      </div>
+                    </a>
+                  );
+                });
+              })()}
+            </div>
+          </div>
+        );
+      })()}
     </section>
   );
 };

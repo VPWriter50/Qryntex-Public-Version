@@ -24,6 +24,12 @@ import {
   fetchTokenSecurityMultiChain,
   getModuleProvenance,
 } from '../../services/api';
+import {
+  clearSecurityScanHistory,
+  getRecentSecurityScans,
+  recordSecurityScan,
+  type SecurityScanHistoryItem,
+} from '../../services/retentionStore';
 import type {
   ChainKey,
   DefiHackItem,
@@ -91,6 +97,9 @@ export const SecurityScanner: React.FC<SecurityScannerProps> = ({
   const [hacksLoading, setHacksLoading] = useState(true);
   const [hacksError, setHacksError] = useState<string | null>(null);
   const [hacksSearch, setHacksSearch] = useState('');
+  const [scanHistory, setScanHistory] = useState<SecurityScanHistoryItem[]>(() =>
+    getRecentSecurityScans()
+  );
 
   const filteredHacks = useMemo(() => {
     const q = hacksSearch.trim().toLowerCase();
@@ -150,6 +159,17 @@ export const SecurityScanner: React.FC<SecurityScannerProps> = ({
     setIsScanning(true);
     const res = await fetchTokenSecurityMultiChain(chainKey, trimmed);
     setReport(res.data);
+    setScanHistory(
+      recordSecurityScan({
+        chain: chainKey,
+        address: trimmed,
+        symbol: res.data.tokenSymbol || 'TOKEN',
+        name: res.data.tokenName || 'Token',
+        riskScore: res.data.riskScore,
+        isHoneypot: res.data.isHoneypot,
+        scannedAt: new Date().toISOString(),
+      })
+    );
     setIsScanning(false);
   };
 
@@ -371,6 +391,60 @@ export const SecurityScanner: React.FC<SecurityScannerProps> = ({
         {validationError && (
           <div className="text-xs text-rose-600 dark:text-[#EF4444] font-medium">
             {validationError}
+          </div>
+        )}
+
+        {/* Recent Scans History (Browser-Local) */}
+        {scanHistory.length > 0 && (
+          <div className="pt-3 border-t border-slate-200 dark:border-[#1E293B] space-y-2">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="font-semibold text-slate-700 dark:text-slate-300">
+                Recent Scans ({scanHistory.length})
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  clearSecurityScanHistory();
+                  setScanHistory([]);
+                }}
+                className="text-[11px] text-slate-500 hover:text-rose-600 dark:hover:text-[#EF4444]"
+              >
+                Clear History
+              </button>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {scanHistory.slice(0, 8).map((item) => {
+                const highRisk = item.isHoneypot || item.riskScore >= 60;
+                const medRisk = !highRisk && item.riskScore >= 30;
+                const riskTextColor = highRisk
+                  ? 'text-rose-600 dark:text-[#EF4444]'
+                  : medRisk
+                  ? 'text-amber-600 dark:text-[#F59E0B]'
+                  : 'text-emerald-600 dark:text-[#10B981]';
+                return (
+                  <button
+                    key={`${item.chain}-${item.address}`}
+                    type="button"
+                    onClick={() => {
+                      const nextChain = toSecurityChain(item.chain as SpecificChainKey);
+                      setScannerChain(nextChain);
+                      setAddressInput(item.address);
+                      void runScan(nextChain, item.address);
+                    }}
+                    title={`Re-scan ${item.name} (${item.address}) on ${item.chain}`}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-[11px] font-mono tabular-nums transition-colors"
+                  >
+                    <span className="font-semibold text-slate-900 dark:text-white">
+                      {item.symbol}
+                    </span>
+                    <span className="text-slate-400 uppercase">{item.chain}</span>
+                    <span className={`font-semibold ${riskTextColor}`}>
+                      {item.isHoneypot ? 'HONEYPOT' : `${item.riskScore}/100`}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         )}
       </section>

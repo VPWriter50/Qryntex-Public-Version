@@ -377,6 +377,45 @@ export const ExchangeSpotTerminal: React.FC<ExchangeSpotTerminalProps> = ({
         </div>
       </div>
 
+      {/* Quick Top Pairs Switcher */}
+      <div className="flex items-center gap-2 overflow-x-auto pb-1 -mx-1 px-1">
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 shrink-0 mr-1">
+          Quick Pairs:
+        </span>
+        {(['BTC', 'ETH', 'SOL', 'XRP', 'DOGE', 'AVAX', 'LINK'] as const).map((asset) => {
+          const sym = resolveVenueSymbolForAsset(venueId, asset);
+          const match = tickers.find(
+            (t) => t.symbol.toUpperCase() === sym.toUpperCase() || t.baseAsset.toUpperCase() === asset
+          );
+          const isSelected = selectedSymbol.toUpperCase() === sym.toUpperCase();
+          const chg = match?.change24hPct ?? null;
+          return (
+            <button
+              key={asset}
+              type="button"
+              onClick={() => setSelectedSymbol(match?.symbol || sym)}
+              className={`shrink-0 inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-mono tabular-nums transition-colors whitespace-nowrap ${
+                isSelected
+                  ? 'bg-[#0052FF]/10 dark:bg-[#38BDF8]/15 border-[#0052FF] dark:border-[#38BDF8] text-[#0052FF] dark:text-[#38BDF8] font-semibold'
+                  : 'bg-white dark:bg-[#0F1623] border-slate-200 dark:border-[#1E293B] text-slate-700 dark:text-slate-300 hover:border-[#0052FF]/60'
+              }`}
+            >
+              <span className="font-semibold text-slate-900 dark:text-white">{asset}</span>
+              {match && (
+                <span className="text-slate-500 dark:text-slate-400">
+                  {formatSpotPrice(match.lastPrice)}
+                </span>
+              )}
+              {chg !== null && (
+                <span className={chg >= 0 ? 'text-teal-600 dark:text-[#14B8A6]' : 'text-rose-600 dark:text-[#EF4444]'}>
+                  {formatPercent(chg)}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+
       {universeError && (
         <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 flex items-center gap-2.5 text-xs text-amber-800 dark:text-amber-300">
           <AlertTriangle className="w-4 h-4 shrink-0" />

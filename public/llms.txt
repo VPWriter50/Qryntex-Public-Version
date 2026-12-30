@@ -1,0 +1,40 @@
+# Qryntex Crypto Intelligence
+
+> Free, non-custodial, read-only multi-chain crypto and DeFi intelligence terminal uniting 76 registered public data APIs and direct DeFi protocol adapters with live spot quotes across 9 cryptocurrency exchanges.
+
+## Key Facts
+- Cost: $0 free-access policy (no login required, no paywalls).
+- Custody: Strictly non-custodial and read-only. External trade/swap links point to official exchanges and verified DEX routers.
+- Live Spot Exchanges (9): Binance, Coinbase, Kraken, OKX, Crypto.com, Bybit, Bitget, Gate.io, and KuCoin.
+- Data Coverage: 67 canonical public sources + 9 direct DeFi protocol adapters (76 registered APIs total).
+- Blockchains Covered: 30+ networks including Ethereum, Base, Solana, Arbitrum, Optimism, Polygon, BNB Chain, and Avalanche.
+- Status: Early-stage experimental pilot. Not investment advice; always verify primary sources and contract addresses independently.
+
+## Core Modules
+- [Intelligence OS & Live AI Q&A](https://ais-pre-xklr3e3nn5skrz4a34oer4-349114588874.asia-east1.run.app/?module=intelligence): Ask crypto questions grounded in live market data, entity graph links, scenario lab, and multi-signal alerts.
+- [Multi-Chain Market Pulse](https://ais-pre-xklr3e3nn5skrz4a34oer4-349114588874.asia-east1.run.app/?module=market): Live 9-exchange Spot price matrix, global market cap, Fear & Greed Index, stablecoins, DEX pairs, and VC pulse.
+- [Binance Markets Intelligence](https://ais-pre-xklr3e3nn5skrz4a34oer4-349114588874.asia-east1.run.app/?module=binance): Live read-only Binance Spot pairs, candlestick charts, synchronized order books, trades, and quick pair switcher.
+- [Contract Security & Exploit Scanner](https://ais-pre-xklr3e3nn5skrz4a34oer4-349114588874.asia-east1.run.app/?module=security): ERC-20 and Solana SPL risk scanner for honeypots, taxes, and mint authority alongside live DefiLlama exploit disclosures.
+- [DeFi, Yields & RWA Explorer](https://ais-pre-xklr3e3nn5skrz4a34oer4-349114588874.asia-east1.run.app/?module=defi): Protocol TVL, APY yield pools, DEX volumes, fees, and tokenized Real-World Asset telemetry.
+- [Exchanges Leaderboard](https://ais-pre-xklr3e3nn5skrz4a34oer4-349114588874.asia-east1.run.app/?module=exchanges): Spot trust metrics, perpetual derivatives open interest, DEX volume rankings, and direct venue terminals.
+- [Airdrops, Unlocks & Grants Hub](https://ais-pre-xklr3e3nn5skrz4a34oer4-349114588874.asia-east1.run.app/?module=alpha): Ecosystem airdrops, upcoming token unlocks, DAO governance votes, and builder grants.
+- [Projects Intelligence Directory](https://ais-pre-xklr3e3nn5skrz4a34oer4-349114588874.asia-east1.run.app/?module=projects): 360-degree project profiles, tokenomics, team transparency, and verified source registers.
+- [Ecosystems & Chains Hub](https://ais-pre-xklr3e3nn5skrz4a34oer4-349114588874.asia-east1.run.app/?module=ecosystems): TVL, live RPC gas costs, and active protocol comparisons across 30+ networks.
+- [Fundraising & VC Rounds](https://ais-pre-xklr3e3nn5skrz4a34oer4-349114588874.asia-east1.run.app/?module=fundraising): Seed, Series A, and strategic crypto venture funding rounds with lead investors.
+- [VCs & Investors Directory](https://ais-pre-xklr3e3nn5skrz4a34oer4-349114588874.asia-east1.run.app/?module=vcs): Active Web3 venture funds, thesis focus, and portfolio rounds.
+- [Launchpads & IDO/ICO Tracker](https://ais-pre-xklr3e3nn5skrz4a34oer4-349114588874.asia-east1.run.app/?module=launchpads): Active and upcoming token sales and vetted launchpad platforms.
+- [Live Crypto News](https://ais-pre-xklr3e3nn5skrz4a34oer4-349114588874.asia-east1.run.app/?module=news): Real-time aggregated headlines from crypto publications and ecosystem blogs.
+- [Articles & Research Academy](https://ais-pre-xklr3e3nn5skrz4a34oer4-349114588874.asia-east1.run.app/?module=articles): Curated research notes, reading-time estimates, citations, and multi-publisher groupings.
+- [Events & Hackathons](https://ais-pre-xklr3e3nn5skrz4a34oer4-349114588874.asia-east1.run.app/?module=events): Global Web3 conferences, hackathons, and ecosystem meetups.
+- [Points & Community Programme](https://ais-pre-xklr3e3nn5skrz4a34oer4-349114588874.asia-east1.run.app/?module=points): Community contributor tasks, rank tier roadmap, and leaderboard.
+- [Wallet Profiler & ENS Resolver](https://ais-pre-xklr3e3nn5skrz4a34oer4-349114588874.asia-east1.run.app/?module=profiler): Multi-chain wallet balances, ENS resolution, and token holdings.
+- [Swap & Bridge Directory](https://ais-pre-xklr3e3nn5skrz4a34oer4-349114588874.asia-east1.run.app/?module=swap): Vetted non-custodial DEX aggregators and cross-chain bridge directory.
+- [Trader & Developer Tools](https://ais-pre-xklr3e3nn5skrz4a34oer4-349114588874.asia-east1.run.app/?module=tools): Impermanent Loss calculator, Wei/Gwei/ETH converter, Keccak256 hasher, and calldata encoder.
+- [Company & 76-API Data Sources](https://ais-pre-xklr3e3nn5skrz4a34oer4-349114588874.asia-east1.run.app/?module=company): Methodology, live 76-API health probe registry, and direct DeFi protocol adapters.
+
+## Official Links
+- Sitemap: https://ais-pre-xklr3e3nn5skrz4a34oer4-349114588874.asia-east1.run.app/sitemap.xml
+- Robots: https://ais-pre-xklr3e3nn5skrz4a34oer4-349114588874.asia-east1.run.app/robots.txt
+- X (Twitter): https://x.com/QryntexHQ
+- Telegram: https://t.me/qryntex
+- LinkedIn: https://www.linkedin.com/company/qryntex

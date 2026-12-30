@@ -104,6 +104,31 @@ export const SourceQualityDashboard: React.FC<SourceQualityDashboardProps> = ({
         )}
       </div>
 
+      {/* Source Status Distribution Bar */}
+      {(() => {
+        const total = Math.max(1, sources.length);
+        const livePct = Math.round((liveCount / total) * 100);
+        const cachedPct = Math.round((cachedOrStaleCount / total) * 100);
+        const downPct = Math.max(0, 100 - livePct - cachedPct);
+        return (
+          <div className="p-3 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-semibold text-slate-800 dark:text-slate-200">
+                Session Source Health Distribution
+              </span>
+              <span className="font-mono tabular-nums text-emerald-700 dark:text-[#10B981]">
+                {livePct}% Live Hit Rate ({liveCount}/{sources.length})
+              </span>
+            </div>
+            <div className="h-2 w-full rounded-full overflow-hidden flex bg-slate-100 dark:bg-[#070B12]">
+              <div className="h-full bg-[#10B981]" style={{ width: `${livePct}%` }} />
+              <div className="h-full bg-[#0052FF] dark:bg-[#38BDF8]" style={{ width: `${cachedPct}%` }} />
+              <div className="h-full bg-[#F59E0B]" style={{ width: `${downPct}%` }} />
+            </div>
+          </div>
+        );
+      })()}
+
       {/* Summary KPI Strip */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div className="p-3 rounded-lg bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B]">

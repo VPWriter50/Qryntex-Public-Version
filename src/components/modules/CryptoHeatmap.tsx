@@ -302,11 +302,19 @@ export const CryptoHeatmap: React.FC<CryptoHeatmapProps> = ({
         ? weightedItems.reduce((sum, i) => sum + i.pct, 0) / weightedItems.length
         : 0;
     const sortedPct = [...weightedItems].sort((a, b) => b.pct - a.pct);
+    const surges5 = weightedItems.filter((i) => i.pct >= 5).length;
+    const drops5 = weightedItems.filter((i) => i.pct <= -5).length;
+    const topGainers = sortedPct.filter((i) => i.pct > 0).slice(0, 3);
+    const topLosers = [...sortedPct].reverse().filter((i) => i.pct < 0).slice(0, 3);
     return {
       gainers,
       losers,
       advPct: Math.round((gainers / total) * 100),
       avgPct,
+      surges5,
+      drops5,
+      topGainers,
+      topLosers,
       best: sortedPct[0] || null,
       worst: sortedPct[sortedPct.length - 1] || null,
     };
@@ -556,6 +564,49 @@ export const CryptoHeatmap: React.FC<CryptoHeatmapProps> = ({
             style={{ width: `${Math.max(0, 100 - summary.advPct)}%` }}
           />
         </div>
+
+        {(summary.topGainers.length > 0 || summary.topLosers.length > 0) && (
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-slate-500 dark:text-slate-400 font-medium">Top Gainers:</span>
+              {summary.topGainers.map((m) => (
+                <button
+                  key={`gain-${m.item.id}`}
+                  type="button"
+                  onClick={() => setSelectedId(m.item.id)}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-700/50 hover:border-emerald-500 font-mono tabular-nums text-emerald-700 dark:text-[#10B981] font-semibold transition-colors"
+                >
+                  <span>{m.item.symbol}</span>
+                  <span>{formatPercent(m.pct)}</span>
+                </button>
+              ))}
+              {summary.surges5 > 0 && (
+                <span className="text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+                  ({summary.surges5} ≥+5%)
+                </span>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-slate-500 dark:text-slate-400 font-medium">Top Losers:</span>
+              {summary.topLosers.map((m) => (
+                <button
+                  key={`loss-${m.item.id}`}
+                  type="button"
+                  onClick={() => setSelectedId(m.item.id)}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-700/50 hover:border-rose-500 font-mono tabular-nums text-rose-700 dark:text-[#EF4444] font-semibold transition-colors"
+                >
+                  <span>{m.item.symbol}</span>
+                  <span>{formatPercent(m.pct)}</span>
+                </button>
+              ))}
+              {summary.drops5 > 0 && (
+                <span className="text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+                  ({summary.drops5} ≤-5%)
+                </span>
+              )}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Heatmap Canvas */}

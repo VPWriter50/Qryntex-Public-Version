@@ -40,8 +40,22 @@ export const IntelligenceGraphCanvas: React.FC<IntelligenceGraphCanvasProps> = (
 }) => {
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   const [wideMode, setWideMode] = useState(false);
+  const [typeFilter, setTypeFilter] = useState<'all' | GraphEntityType>('all');
 
-  const visible = useMemo(() => neighbours.slice(0, 14), [neighbours]);
+  const neighbourTypeCounts = useMemo(() => {
+    const counts = new Map<GraphEntityType, number>();
+    for (const n of neighbours) {
+      counts.set(n.node.type, (counts.get(n.node.type) || 0) + 1);
+    }
+    return Array.from(counts.entries()).sort((a, b) => b[1] - a[1]);
+  }, [neighbours]);
+
+  const filteredNeighbours = useMemo(
+    () => (typeFilter === 'all' ? neighbours : neighbours.filter((n) => n.node.type === typeFilter)),
+    [neighbours, typeFilter]
+  );
+
+  const visible = useMemo(() => filteredNeighbours.slice(0, 14), [filteredNeighbours]);
   const width = 680;
   const height = wideMode ? 480 : 390;
   const cx = width / 2;
@@ -74,8 +88,8 @@ export const IntelligenceGraphCanvas: React.FC<IntelligenceGraphCanvasProps> = (
           Interactive Temporal Map · Click any node to recenter &amp; traverse
         </span>
         <div className="flex items-center gap-2">
-          <span className="text-[11px] text-slate-500">
-            Showing {visible.length}/{neighbours.length} direct links
+          <span className="text-[11px] text-slate-500 tabular-nums">
+            Showing {visible.length}/{filteredNeighbours.length} direct links
           </span>
           <button
             type="button"
@@ -86,6 +100,48 @@ export const IntelligenceGraphCanvas: React.FC<IntelligenceGraphCanvasProps> = (
           </button>
         </div>
       </div>
+
+      {neighbourTypeCounts.length > 1 && (
+        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+          <button
+            type="button"
+            onClick={() => {
+              setTypeFilter('all');
+              setHoveredIdx(null);
+            }}
+            className={`px-2 py-0.5 rounded border font-semibold transition-colors ${
+              typeFilter === 'all'
+                ? 'bg-[#0052FF]/10 dark:bg-[#38BDF8]/15 border-[#0052FF] dark:border-[#38BDF8] text-[#0052FF] dark:text-[#38BDF8]'
+                : 'bg-white dark:bg-[#0B1220] border-slate-200 dark:border-[#1E293B] text-slate-600 dark:text-slate-400 hover:border-slate-400'
+            }`}
+          >
+            All ({neighbours.length})
+          </button>
+          {neighbourTypeCounts.map(([type, count]) => {
+            const meta = TYPE_COLORS[type];
+            const active = typeFilter === type;
+            return (
+              <button
+                key={type}
+                type="button"
+                onClick={() => {
+                  setTypeFilter(active ? 'all' : type);
+                  setHoveredIdx(null);
+                }}
+                className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded border font-medium transition-colors ${
+                  active
+                    ? 'bg-white dark:bg-[#141F32] border-slate-500 text-slate-900 dark:text-white font-semibold'
+                    : 'bg-white dark:bg-[#0B1220] border-slate-200 dark:border-[#1E293B] text-slate-600 dark:text-slate-400 hover:border-slate-400'
+                }`}
+              >
+                <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: meta.fill }} />
+                <span>{meta.label}</span>
+                <span className="font-mono tabular-nums opacity-75">{count}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       <div className="relative overflow-hidden rounded-lg bg-white dark:bg-[#0B1220] border border-slate-200/70 dark:border-[#1E293B]">
         <svg

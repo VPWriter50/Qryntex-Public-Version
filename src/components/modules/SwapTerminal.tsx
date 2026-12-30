@@ -83,6 +83,29 @@ export const SwapTerminal: React.FC<SwapTerminalProps> = ({
   const [dexSuite, setDexSuite] = useState<DexProtocolSuiteData | null>(null);
   const [dexSuiteTab, setDexSuiteTab] = useState<'uniswap' | 'jupiter' | 'pancakeswap'>('uniswap');
   const [liveSyncing, setLiveSyncing] = useState(false);
+  const [swapSizeUsd, setSwapSizeUsd] = useState<string>('5000');
+  const [poolFeePct, setPoolFeePct] = useState<number>(0.05);
+  const [slippagePct, setSlippagePct] = useState<number>(0.5);
+  const [poolLiquidityTier, setPoolLiquidityTier] = useState<'deep' | 'medium' | 'thin'>('deep');
+
+  const swapImpact = useMemo(() => {
+    const raw = Number(swapSizeUsd.replace(/[^0-9.]/g, ''));
+    const tradeUsd = Number.isFinite(raw) && raw > 0 ? Math.min(raw, 50_000_000) : 5000;
+    const poolDepthUsd =
+      poolLiquidityTier === 'deep'
+        ? 50_000_000
+        : poolLiquidityTier === 'medium'
+          ? 2_000_000
+          : 250_000;
+    // Constant-product AMM approx price impact (x*y=k)
+    const estImpactPct = Math.min(40, (tradeUsd / (poolDepthUsd + tradeUsd)) * 100);
+    const feeUsd = tradeUsd * (poolFeePct / 100);
+    const impactUsd = tradeUsd * (estImpactPct / 100);
+    const maxSlippageUsd = tradeUsd * (slippagePct / 100);
+    const minReceivedUsd = Math.max(0, tradeUsd - feeUsd - impactUsd - maxSlippageUsd);
+    const totalWorstPct = ((tradeUsd - minReceivedUsd) / Math.max(1, tradeUsd)) * 100;
+    return { tradeUsd, poolDepthUsd, estImpactPct, feeUsd, impactUsd, minReceivedUsd, totalWorstPct };
+  }, [swapSizeUsd, poolFeePct, slippagePct, poolLiquidityTier]);
 
   const loadRoutingTelemetry = useCallback(async () => {
     setLiveSyncing(true);
@@ -344,6 +367,167 @@ export const SwapTerminal: React.FC<SwapTerminalProps> = ({
               </button>
             );
           })}
+        </div>
+      </section>
+
+      {/* Interactive Swap Slippage & Price Impact Simulator */}
+      <section className="p-4 sm:p-5 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] space-y-4 shadow-sm dark:shadow-none">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2">
+          <div>
+            <div className="flex items-center gap-2">
+              <Calculator className="w-4 h-4 text-[#0052FF]" />
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                Swap Slippage &amp; Price Impact Simulator
+              </h3>
+            </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              Estimate constant-product AMM price impact, LP fees, and minimum received before routing a trade externally.
+            </p>
+          </div>
+          {onAskIntelligence && (
+            <button
+              type="button"
+              onClick={() =>
+                onAskIntelligence(
+                  `For a ${formatUsd(swapImpact.tradeUsd)} swap on a ${poolLiquidityTier} liquidity pool (~${formatUsd(swapImpact.poolDepthUsd, true)} depth, ${poolFeePct}% fee, ${slippagePct}% slippage), how should I split orders or choose an aggregator to minimize MEV and price impact?`
+                )
+              }
+              className="self-start lg:self-auto inline-flex items-center gap-1.5 text-xs font-semibold text-[#0052FF] dark:text-[#38BDF8] hover:underline whitespace-nowrap"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Ask AI Split Strategy</span>
+            </button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 text-xs">
+          <div className="space-y-1.5">
+            <label className="block text-slate-600 dark:text-slate-300 font-medium">Trade Size (USD)</label>
+            <div className="flex items-center gap-1.5">
+              <input
+                type="text"
+                inputMode="decimal"
+                value={swapSizeUsd}
+                onChange={(e) => setSwapSizeUsd(e.target.value)}
+                aria-label="Swap trade size in USD"
+                className="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] font-mono tabular-nums text-slate-900 dark:text-white focus:outline-none focus:border-[#0052FF]"
+              />
+            </div>
+            <div className="flex flex-wrap gap-1">
+              {[1000, 5000, 25000, 100000].map((amt) => (
+                <button
+                  key={amt}
+                  type="button"
+                  onClick={() => setSwapSizeUsd(String(amt))}
+                  className="px-2 py-0.5 rounded bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] font-mono tabular-nums text-slate-700 dark:text-slate-300"
+                >
+                  ${amt / 1000}k
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <span className="block text-slate-600 dark:text-slate-300 font-medium">Pool Depth Tier</span>
+            <div className="grid grid-cols-3 gap-1 p-1 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
+              {([
+                { id: 'deep', label: 'Deep ($50M)' },
+                { id: 'medium', label: 'Mid ($2M)' },
+                { id: 'thin', label: 'Thin ($250k)' },
+              ] as const).map((tier) => (
+                <button
+                  key={tier.id}
+                  type="button"
+                  onClick={() => setPoolLiquidityTier(tier.id)}
+                  className={`px-1.5 py-1.5 rounded-md font-medium transition-colors truncate ${
+                    poolLiquidityTier === tier.id
+                      ? 'bg-[#0052FF] text-white'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  {tier.label.split(' ')[0]}
+                </button>
+              ))}
+            </div>
+            <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+              Assumed TVL: {formatUsd(swapImpact.poolDepthUsd, true)}
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <span className="block text-slate-600 dark:text-slate-300 font-medium">Pool Fee Tier</span>
+            <div className="grid grid-cols-4 gap-1 p-1 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
+              {[0.01, 0.05, 0.3, 1].map((fee) => (
+                <button
+                  key={fee}
+                  type="button"
+                  onClick={() => setPoolFeePct(fee)}
+                  className={`px-1.5 py-1.5 rounded-md font-mono tabular-nums font-medium transition-colors ${
+                    poolFeePct === fee
+                      ? 'bg-[#0052FF] text-white'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  {fee}%
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <span className="block text-slate-600 dark:text-slate-300 font-medium">Slippage Guard</span>
+            <div className="grid grid-cols-3 gap-1 p-1 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
+              {[0.1, 0.5, 1.0].map((sl) => (
+                <button
+                  key={sl}
+                  type="button"
+                  onClick={() => setSlippagePct(sl)}
+                  className={`px-1.5 py-1.5 rounded-md font-mono tabular-nums font-medium transition-colors ${
+                    slippagePct === sl
+                      ? 'bg-[#0052FF] text-white'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  {sl}%
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs font-mono tabular-nums">
+          <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
+            <div className="font-sans text-slate-500 dark:text-slate-400">Est. Price Impact</div>
+            <div
+              className={`text-sm font-bold mt-0.5 ${
+                swapImpact.estImpactPct >= 2
+                  ? 'text-rose-600 dark:text-[#EF4444]'
+                  : swapImpact.estImpactPct >= 0.5
+                    ? 'text-amber-600 dark:text-[#F59E0B]'
+                    : 'text-emerald-600 dark:text-[#10B981]'
+              }`}
+            >
+              {swapImpact.estImpactPct.toFixed(2)}% ({formatUsd(swapImpact.impactUsd)})
+            </div>
+          </div>
+          <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
+            <div className="font-sans text-slate-500 dark:text-slate-400">LP Pool Fee</div>
+            <div className="text-sm font-bold text-slate-900 dark:text-white mt-0.5">
+              {formatUsd(swapImpact.feeUsd)}
+            </div>
+          </div>
+          <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
+            <div className="font-sans text-slate-500 dark:text-slate-400">Min Received (Est.)</div>
+            <div className="text-sm font-bold text-emerald-600 dark:text-[#10B981] mt-0.5">
+              {formatUsd(swapImpact.minReceivedUsd)}
+            </div>
+          </div>
+          <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
+            <div className="font-sans text-slate-500 dark:text-slate-400">Max Drag (Excl. Gas)</div>
+            <div className="text-sm font-bold text-slate-900 dark:text-white mt-0.5">
+              -{swapImpact.totalWorstPct.toFixed(2)}%
+            </div>
+          </div>
         </div>
       </section>
 

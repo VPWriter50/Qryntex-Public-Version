@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AdminCenter, type AdminSection } from './components/AdminCenter';
 import { AuthModal } from './components/AuthModal';
 import { CommandPalette } from './components/CommandPalette';
@@ -18,7 +18,14 @@ import { SponsorModal } from './components/SponsorModal';
 import { SubmitCorrectionModal } from './components/SubmitCorrectionModal';
 import { WatchlistDrawer } from './components/WatchlistDrawer';
 import { IntelligenceAlertsDrawer } from './components/IntelligenceAlertsDrawer';
-import { evaluateAlertRules } from './services/alertRules';
+import { evaluateAlertRules, getReadAlertIds } from './services/alertRules';
+import {
+  evaluatePriceTargets,
+  getBrowserNotifEnabled,
+  getFavoriteCoinIds,
+  getPriceTargets,
+  toggleFavoriteCoin,
+} from './services/retentionStore';
 import { AlphaHub } from './components/modules/AlphaHub';
 import { ArticlesAcademy } from './components/modules/ArticlesAcademy';
 import { DefiExplorer } from './components/modules/DefiExplorer';
@@ -49,6 +56,7 @@ import {
   FALLBACK_STABLECOINS,
   FALLBACK_VC_RAISES,
   FALLBACK_YIELDS,
+  REFERENCE_TOKEN_PRICES,
 } from './data/fallbackData';
 import { INSTITUTIONAL_VC_RAISES } from './data/institutionalData';
 import {
@@ -215,7 +223,10 @@ export default function App() {
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [watchlistOpen, setWatchlistOpen] = useState(false);
   const [alertsOpen, setAlertsOpen] = useState(false);
+  const [alertsTab, setAlertsTab] = useState<'inbox' | 'targets' | 'rules'>('inbox');
+  const [alertTargetCoinId, setAlertTargetCoinId] = useState<string | null>(null);
   const [alertsTick, setAlertsTick] = useState(0);
+  const [favoriteCoinIds, setFavoriteCoinIds] = useState<string[]>(() => getFavoriteCoinIds());
   const [scrollToSourcesSignal, setScrollToSourcesSignal] = useState(0);
   const [scrollToSqrynmSignal, setScrollToSqrynmSignal] = useState(0);
 
@@ -321,18 +332,33 @@ export default function App() {
   const [cexExchanges, setCexExchanges] = useState<CexExchangeItem[]>(FALLBACK_CEX_EXCHANGES);
   const [dexOverview, setDexOverview] = useState<DexOverviewItem[]>(FALLBACK_DEX_OVERVIEW);
   const [cryptoNews, setCryptoNews] = useState<CryptoNewsItem[]>(FALLBACK_CRYPTO_NEWS);
-  const [livePrices, setLivePrices] = useState<Record<string, number>>({
-    ETH: 3380,
-    USDC: 1.0,
-    cbBTC: 96400,
-    AERO: 1.48,
-    DEGEN: 0.0114,
-    SOL: 214,
-    BNB: 684,
-    POL: 0.56,
-    ARB: 0.94,
-    AVAX: 36.2,
-  });
+  const [livePrices, setLivePrices] = useState<Record<string, number>>(() => ({
+    ...REFERENCE_TOKEN_PRICES,
+  }));
+
+  // Single unified live price map merging direct CoinGecko/Binance spot feed with top-100 coins table
+  const unifiedLivePrices = useMemo(() => {
+    const merged: Record<string, number> = { ...REFERENCE_TOKEN_PRICES, ...livePrices };
+    for (const c of coins) {
+      const sym = c.symbol?.toUpperCase();
+      if (sym && Number.isFinite(c.current_price) && c.current_price > 0) {
+        merged[sym] = c.current_price;
+      }
+    }
+    if (!livePrices.cbBTC && merged.BTC) {
+      merged.cbBTC = merged.BTC;
+    }
+    return merged;
+  }, [livePrices, coins]);
+
+  const livePricesRef = useRef(unifiedLivePrices);
+  const selectedChainRef = useRef(selectedChain);
+  useEffect(() => {
+    livePricesRef.current = unifiedLivePrices;
+  }, [unifiedLivePrices]);
+  useEffect(() => {
+    selectedChainRef.current = selectedChain;
+  }, [selectedChain]);
 
   const [marketLoading, setMarketLoading] = useState(true);
   const [defiLoading, setDefiLoading] = useState(true);
@@ -420,7 +446,12 @@ export default function App() {
   }, []);
 
   const loadHeaderTelemetry = useCallback(
-    async (ethUsd = 3380, polUsd = 0.56, bnbUsd = 684, avaxUsd = 36.2) => {
+    async (
+      ethUsd = REFERENCE_TOKEN_PRICES.ETH,
+      polUsd = REFERENCE_TOKEN_PRICES.POL,
+      bnbUsd = REFERENCE_TOKEN_PRICES.BNB,
+      avaxUsd = REFERENCE_TOKEN_PRICES.AVAX
+    ) => {
       const [fngRes, gasRes] = await Promise.all([
         fetchFearAndGreed(),
         fetchMultiChainGasMatrix(ethUsd, polUsd, bnbUsd, avaxUsd),
@@ -574,12 +605,8 @@ export default function App() {
 
     const gasInterval = window.setInterval(() => {
       if (document.hidden) return;
-      fetchMultiChainGasMatrix(
-        livePrices.ETH,
-        livePrices.POL,
-        livePrices.BNB,
-        livePrices.AVAX
-      ).then((res) => {
+      const px = livePricesRef.current;
+      fetchMultiChainGasMatrix(px.ETH, px.POL, px.BNB, px.AVAX).then((res) => {
         if (mounted) setGasMatrix(res.data);
       });
     }, 30000);
@@ -587,9 +614,10 @@ export default function App() {
     // Visibility-aware incremental market/health sync every 5 minutes (pauses on hidden tabs)
     const incrementalSyncInterval = window.setInterval(() => {
       if (document.hidden || !mounted) return;
+      const px = livePricesRef.current;
       void Promise.allSettled([
-        loadHeaderTelemetry(livePrices.ETH, livePrices.POL, livePrices.BNB, livePrices.AVAX),
-        loadMarketFeeds(selectedChain, false),
+        loadHeaderTelemetry(px.ETH, px.POL, px.BNB, px.AVAX),
+        loadMarketFeeds(selectedChainRef.current, false),
         fetchMultiExchangeAssetMatrix('BTC'),
       ]).then(() => {
         if (mounted) syncHealthSummary();
@@ -673,27 +701,65 @@ export default function App() {
   };
 
   const btcPriceUsd =
-    coins.find((c) => c.symbol.toLowerCase() === 'btc')?.current_price ||
-    livePrices.cbBTC ||
-    96400;
+    unifiedLivePrices.BTC || unifiedLivePrices.cbBTC || REFERENCE_TOKEN_PRICES.BTC;
 
-  const triggeredAlerts = useMemo(
-    () =>
-      evaluateAlertRules({
-        coins,
-        protocols,
-        stablecoins,
-        vcRaises: [...masterConfig.customRaises, ...vcRaises],
-        globalStats,
-        fearGreed,
-      }),
-    [coins, protocols, stablecoins, masterConfig.customRaises, vcRaises, globalStats, fearGreed, alertsTick]
-  );
+  const priceTargetsCount = useMemo(() => getPriceTargets().length, [alertsTick]);
+
+  const triggeredAlerts = useMemo(() => {
+    const macro = evaluateAlertRules({
+      coins,
+      protocols,
+      stablecoins,
+      vcRaises: [...masterConfig.customRaises, ...vcRaises],
+      globalStats,
+      fearGreed,
+    });
+    const personal = evaluatePriceTargets(coins, getReadAlertIds());
+    return [...personal, ...macro];
+  }, [coins, protocols, stablecoins, masterConfig.customRaises, vcRaises, globalStats, fearGreed, alertsTick]);
 
   const unreadAlertsCount = useMemo(
     () => triggeredAlerts.filter((a) => !a.read).length,
     [triggeredAlerts]
   );
+
+  useEffect(() => {
+    if (!getBrowserNotifEnabled() || typeof window === 'undefined' || !('Notification' in window)) {
+      return;
+    }
+    if (Notification.permission !== 'granted') return;
+    const unreadPersonal = triggeredAlerts.filter(
+      (a) => a.ruleName === 'Personal Price Target' && !a.read
+    );
+    if (unreadPersonal.length === 0) return;
+    try {
+      const notifiedKey = 'qryntex:notified_targets_v1';
+      const raw = window.sessionStorage.getItem(notifiedKey);
+      const seen = new Set<string>(raw ? (JSON.parse(raw) as string[]) : []);
+      let changed = false;
+      for (const al of unreadPersonal) {
+        if (seen.has(al.id)) continue;
+        new Notification(`Qryntex Alert: ${al.entity}`, { body: al.summary });
+        seen.add(al.id);
+        changed = true;
+      }
+      if (changed) {
+        window.sessionStorage.setItem(notifiedKey, JSON.stringify(Array.from(seen)));
+      }
+    } catch {
+      // ignore Notification or sessionStorage errors
+    }
+  }, [triggeredAlerts]);
+
+  const handleToggleFavoriteCoin = useCallback((coinId: string) => {
+    setFavoriteCoinIds(toggleFavoriteCoin(coinId));
+  }, []);
+
+  const handleOpenPriceTarget = useCallback((coinId?: string) => {
+    setAlertTargetCoinId(coinId || null);
+    setAlertsTab('targets');
+    setAlertsOpen(true);
+  }, []);
 
   const stablecoinTotalUsd = useMemo(
     () =>
@@ -735,7 +801,11 @@ export default function App() {
           onOpenSponsorModal={() => setSponsorModalOpen(true)}
           onOpenCommandPalette={() => setCommandPaletteOpen(true)}
           onOpenWatchlist={() => setWatchlistOpen(true)}
-          onOpenAlerts={() => setAlertsOpen(true)}
+          onOpenAlerts={() => {
+            setAlertsTab('inbox');
+            setAlertTargetCoinId(null);
+            setAlertsOpen(true);
+          }}
           unreadAlertsCount={unreadAlertsCount}
           onOpenShareModal={() => {
             setShareModalTab('share');
@@ -788,7 +858,16 @@ export default function App() {
               onOpenBinanceModule={handleOpenSpotTerminal}
               onOpenSourcesPage={handleOpenDataSources}
               onOpenIntelligenceOs={() => setActiveModule('intelligence')}
-              onOpenAlerts={() => setAlertsOpen(true)}
+              onOpenAlerts={() => {
+                setAlertsTab('inbox');
+                setAlertTargetCoinId(null);
+                setAlertsOpen(true);
+              }}
+              onOpenPriceTarget={handleOpenPriceTarget}
+              onOpenWatchlist={() => setWatchlistOpen(true)}
+              favoriteCoinIds={favoriteCoinIds}
+              onToggleFavoriteCoin={handleToggleFavoriteCoin}
+              priceTargetsCount={priceTargetsCount}
               unreadAlertsCount={unreadAlertsCount}
               chainTvls={chainTvls}
               onAskIntelligence={handleAskIntelligence}
@@ -988,7 +1067,7 @@ export default function App() {
               globalSelectedChain={selectedChain}
               connectedAddress={wallet.address}
               initialTarget={profileTarget}
-              livePrices={livePrices}
+              livePrices={unifiedLivePrices}
               isPro={SHOW_PRO_PUBLIC ? proState.isPro : true}
               hardwareWalletUrl={masterConfig.monetization.hardwareWalletUrl}
               fiatOnRampUrl={masterConfig.monetization.fiatOnRampUrl}
@@ -1012,7 +1091,7 @@ export default function App() {
 
           {activeModule === 'tools' && (
             <DeveloperTools
-              livePrices={livePrices}
+              livePrices={unifiedLivePrices}
               gasMatrix={gasMatrix}
               chainTvls={chainTvls}
               onAskIntelligence={handleAskIntelligence}
@@ -1175,6 +1254,9 @@ export default function App() {
         open={alertsOpen}
         onClose={() => setAlertsOpen(false)}
         triggeredAlerts={triggeredAlerts}
+        coins={coins}
+        initialTab={alertsTab}
+        initialTargetCoinId={alertTargetCoinId}
         onAlertsChanged={() => setAlertsTick((t) => t + 1)}
         onOpenIntelligenceOs={() => setActiveModule('intelligence')}
         onAskIntelligence={handleAskIntelligence}

@@ -14,13 +14,13 @@ export const MODULE_SEO_META: Record<
     shortName: 'QRYNTEX 3.0 Intelligence OS',
     title: 'Qryntex — Crypto Intelligence OS, Live AI Q&A & Entity Graph',
     description:
-      'Ask any crypto question grounded in live prices, DeFi yields, stablecoin pegs, VC rounds, entity graph links, and multi-signal alerts across 54 free sources.',
+      'Ask any crypto question grounded in live prices, DeFi yields, stablecoin pegs, VC rounds, entity graph links, and multi-signal alerts across 76 free APIs and protocol adapters.',
   },
   market: {
     shortName: 'Multi-Chain Market Pulse',
-    title: 'Qryntex — Live 6-Exchange Crypto Markets, DEX & VC Pulse',
+    title: 'Qryntex — Live 9-Exchange Crypto Markets, DEX & VC Pulse',
     description:
-      'Live Binance, Coinbase, Kraken, OKX, Crypto.com & Bybit Spot price matrix plus global market cap, stablecoins, DEX pairs, and VC rounds.',
+      'Live Binance, Coinbase, Kraken, OKX, Crypto.com, Bybit, Bitget, Gate.io & KuCoin Spot price matrix plus global market cap, stablecoins, DEX pairs, and VC rounds.',
   },
   binance: {
     shortName: 'Binance Markets Intelligence',
@@ -126,9 +126,9 @@ export const MODULE_SEO_META: Record<
   },
   company: {
     shortName: 'Company & Data Sources',
-    title: 'Qryntex — Platform Methodology & Open Data Sources',
+    title: 'Qryntex — Platform Methodology & 76 Open Data Sources',
     description:
-      'Review Qryntex early-stage pilot scope, methodology, official channels, and public data provenance registry.',
+      'Review Qryntex early-stage pilot scope, methodology, official channels, and live health probe across 76 public data APIs and DeFi protocol adapters.',
   },
 };
 

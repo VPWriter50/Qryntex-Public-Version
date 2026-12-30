@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Bookmark,
   Briefcase,
   Download,
   ExternalLink,
@@ -11,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import type { ProjectProfile, VcRaiseItem } from '../../types';
+import { getSavedDealKeys, toggleSavedDeal } from '../../services/retentionStore';
 import { downloadCsvFile } from '../../utils/csv';
 import { formatTimeAgo } from '../../utils/format';
 import { openExternalUrl, sanitizeExternalUrl } from '../../utils/links';
@@ -56,8 +58,17 @@ export const FundraisingHub: React.FC<FundraisingHubProps> = ({
 }) => {
   const [stageFilter, setStageFilter] = useState<(typeof STAGE_OPTIONS)[number]>('All');
   const [categoryFilter, setCategoryFilter] = useState<(typeof CATEGORY_OPTIONS)[number]>('All');
+  const [savedOnly, setSavedOnly] = useState(false);
+  const [savedDealKeys, setSavedDealKeys] = useState<string[]>(() => getSavedDealKeys());
   const [searchQuery, setSearchQuery] = useState('');
   const [page, setPage] = useState(1);
+
+  const getDealKey = (r: VcRaiseItem) =>
+    `${(r.id || r.name).toLowerCase()}:${(r.round || '').toLowerCase()}:${r.date || 0}`;
+
+  const handleToggleSaveDeal = (key: string) => {
+    setSavedDealKeys(toggleSavedDeal(key));
+  };
 
   useEffect(() => {
     if (initialVcFilter) {
@@ -70,7 +81,7 @@ export const FundraisingHub: React.FC<FundraisingHubProps> = ({
 
   useEffect(() => {
     setPage(1);
-  }, [stageFilter, categoryFilter, searchQuery]);
+  }, [stageFilter, categoryFilter, savedOnly, searchQuery]);
 
   const matchProject = (name: string): ProjectProfile | undefined => {
     const clean = name.trim().toLowerCase();
@@ -83,8 +94,10 @@ export const FundraisingHub: React.FC<FundraisingHubProps> = ({
     const combined = [...customRaises, ...liveRaises];
     const q = searchQuery.trim().toLowerCase();
 
+    const savedSet = new Set(savedDealKeys);
     return combined
       .filter((r) => {
+        if (savedOnly && !savedSet.has(getDealKey(r))) return false;
         const roundLower = (r.round || '').toLowerCase();
         const catLower = (r.category || '').toLowerCase();
         if (stageFilter !== 'All') {
@@ -114,7 +127,7 @@ export const FundraisingHub: React.FC<FundraisingHubProps> = ({
         }
         return (b.date || 0) - (a.date || 0);
       });
-  }, [customRaises, liveRaises, stageFilter, categoryFilter, searchQuery]);
+  }, [customRaises, liveRaises, stageFilter, categoryFilter, savedOnly, savedDealKeys, searchQuery]);
 
   const pagedRaises = useMemo(() => {
     const start = (page - 1) * PAGE_SIZE;
@@ -393,6 +406,18 @@ export const FundraisingHub: React.FC<FundraisingHubProps> = ({
               <X className="w-3.5 h-3.5" />
             </button>
           )}
+          <button
+            type="button"
+            onClick={() => setSavedOnly((v) => !v)}
+            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+              savedOnly
+                ? 'bg-amber-50 dark:bg-amber-500/20 border-amber-500 text-amber-700 dark:text-amber-300'
+                : 'bg-white dark:bg-[#0F1623] border-slate-200 dark:border-[#1E293B] text-slate-700 dark:text-slate-300 hover:border-[#0052FF]'
+            }`}
+          >
+            <Bookmark className={`w-3.5 h-3.5 ${savedOnly ? 'fill-current' : ''}`} />
+            <span>Saved ({savedDealKeys.length})</span>
+          </button>
           <div className="relative flex-1 xl:w-72">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
@@ -412,6 +437,7 @@ export const FundraisingHub: React.FC<FundraisingHubProps> = ({
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-slate-200 dark:border-[#1E293B] text-xs font-medium text-slate-500 dark:text-slate-400 bg-slate-50/70 dark:bg-transparent">
+                <th className="py-3 px-3 w-10 text-center">Save</th>
                 <th className="py-3 px-4">Project &amp; Evidence</th>
                 <th className="py-3 px-4">Stage · Category</th>
                 <th className="py-3 px-4 text-right">Amount Raised</th>
@@ -433,11 +459,26 @@ export const FundraisingHub: React.FC<FundraisingHubProps> = ({
                     ? `$${r.amount.toFixed(1)}M`
                     : 'Undisclosed';
 
+                const dealKey = getDealKey(r);
+                const isDealSaved = savedDealKeys.includes(dealKey);
+
                 return (
                   <tr
                     key={`${r.id || r.name}-${r.date}-${idx}`}
                     className="hover:bg-slate-50 dark:hover:bg-[#1E293B]/40 transition-colors"
                   >
+                    <td className="py-3 px-3 text-center">
+                      <button
+                        type="button"
+                        onClick={() => handleToggleSaveDeal(dealKey)}
+                        aria-label={isDealSaved ? `Remove ${r.name} deal bookmark` : `Save ${r.name} deal`}
+                        className={`p-1 rounded hover:bg-slate-200/60 dark:hover:bg-[#1E293B] transition-colors ${
+                          isDealSaved ? 'text-amber-500' : 'text-slate-400 hover:text-amber-500'
+                        }`}
+                      >
+                        <Bookmark className={`w-3.5 h-3.5 ${isDealSaved ? 'fill-current' : ''}`} />
+                      </button>
+                    </td>
                     <td className="py-3 px-4">
                       <div className="flex flex-wrap items-center gap-2">
                         {matched && onSelectProject ? (
@@ -553,9 +594,11 @@ export const FundraisingHub: React.FC<FundraisingHubProps> = ({
               })}
               {pagedRaises.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="py-10 text-center text-xs text-slate-500 dark:text-slate-400">
+                  <td colSpan={8} className="py-10 text-center text-xs text-slate-500 dark:text-slate-400">
                     <Briefcase className="w-5 h-5 text-slate-400 mx-auto mb-2" />
-                    No VC funding rounds matched your filters.
+                    {savedOnly && savedDealKeys.length === 0
+                      ? 'Bookmark any funding round to track it here.'
+                      : 'No VC funding rounds matched your filters.'}
                   </td>
                 </tr>
               )}

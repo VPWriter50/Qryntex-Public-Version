@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowUpRight,
+  Bookmark,
   Briefcase,
   Building2,
   ExternalLink,
@@ -12,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { DEFAULT_VC_INVESTORS } from '../../data/institutionalData';
+import { getSavedVcIds, toggleSavedVc } from '../../services/retentionStore';
 import type { VcInvestorProfile, VcRaiseItem } from '../../types';
 import { openExternalUrl, sanitizeExternalUrl } from '../../utils/links';
 import { DataProvenanceBadge } from '../DataProvenanceBadge';
@@ -38,8 +40,14 @@ export const VcDirectory: React.FC<VcDirectoryProps> = ({
 }) => {
   const [tierFilter, setTierFilter] = useState<(typeof TIER_OPTIONS)[number]>('All');
   const [sectorFilter, setSectorFilter] = useState<(typeof SECTOR_OPTIONS)[number]>('All');
+  const [savedOnly, setSavedOnly] = useState(false);
+  const [savedVcIds, setSavedVcIds] = useState<string[]>(() => getSavedVcIds());
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedVc, setSelectedVc] = useState<VcInvestorProfile | null>(null);
+
+  const handleToggleSaveVc = (vcId: string) => {
+    setSavedVcIds(toggleSavedVc(vcId));
+  };
 
   useEffect(() => {
     if (initialSearch) {
@@ -77,8 +85,10 @@ export const VcDirectory: React.FC<VcDirectoryProps> = ({
 
   const filteredInvestors = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
+    const savedSet = new Set(savedVcIds);
     return [...vcInvestors]
       .filter((vc) => {
+        if (savedOnly && !savedSet.has(vc.id)) return false;
         if (tierFilter !== 'All' && vc.tier !== tierFilter) return false;
         if (
           sectorFilter !== 'All' &&
@@ -100,7 +110,7 @@ export const VcDirectory: React.FC<VcDirectoryProps> = ({
         }
         return b.recentInvestmentCount - a.recentInvestmentCount;
       });
-  }, [vcInvestors, tierFilter, sectorFilter, searchQuery]);
+  }, [vcInvestors, tierFilter, sectorFilter, savedOnly, savedVcIds, searchQuery]);
 
   const totalRecentDeals = useMemo(
     () => filteredInvestors.reduce((sum, v) => sum + (v.recentInvestmentCount || 0), 0),
@@ -349,6 +359,19 @@ export const VcDirectory: React.FC<VcDirectoryProps> = ({
               </button>
             ))}
           </div>
+
+          <button
+            type="button"
+            onClick={() => setSavedOnly((v) => !v)}
+            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-medium transition-colors whitespace-nowrap ${
+              savedOnly
+                ? 'bg-amber-50 dark:bg-amber-500/20 border-amber-500 text-amber-700 dark:text-amber-300'
+                : 'bg-white dark:bg-[#0F1623] border-slate-200 dark:border-[#1E293B] text-slate-700 dark:text-slate-300 hover:border-[#0052FF]'
+            }`}
+          >
+            <Bookmark className={`w-3.5 h-3.5 ${savedOnly ? 'fill-current' : ''}`} />
+            <span>Saved ({savedVcIds.length})</span>
+          </button>
         </div>
 
         <div className="flex items-center gap-2 w-full xl:w-auto">
@@ -531,19 +554,40 @@ export const VcDirectory: React.FC<VcDirectoryProps> = ({
                     </h3>
                   </div>
 
-                  <div className="text-right shrink-0">
-                    <div className="text-xs font-mono tabular-nums font-semibold text-slate-900 dark:text-white">
-                      {vc.recentInvestmentCount}
-                      {liveMatched > 0 && (
-                        <span className="text-emerald-600 dark:text-[#10B981]">
-                          {' '}
-                          +{liveMatched}
-                        </span>
-                      )}
+                  <div className="flex items-start gap-2 shrink-0">
+                    <div className="text-right">
+                      <div className="text-xs font-mono tabular-nums font-semibold text-slate-900 dark:text-white">
+                        {vc.recentInvestmentCount}
+                        {liveMatched > 0 && (
+                          <span className="text-emerald-600 dark:text-[#10B981]">
+                            {' '}
+                            +{liveMatched}
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-xs text-slate-500 dark:text-slate-400">
+                        {liveMatched > 0 ? 'Deals + Live' : 'Deals'}
+                      </div>
                     </div>
-                    <div className="text-xs text-slate-500 dark:text-slate-400">
-                      {liveMatched > 0 ? 'Deals + Live' : 'Deals'}
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleToggleSaveVc(vc.id)}
+                      aria-label={
+                        savedVcIds.includes(vc.id)
+                          ? `Unfollow ${vc.name}`
+                          : `Save ${vc.name} VC`
+                      }
+                      title={savedVcIds.includes(vc.id) ? 'Following' : 'Follow VC'}
+                      className={`p-1 rounded hover:bg-slate-100 dark:hover:bg-[#1E293B] transition-colors ${
+                        savedVcIds.includes(vc.id)
+                          ? 'text-amber-500'
+                          : 'text-slate-400 hover:text-amber-500'
+                      }`}
+                    >
+                      <Bookmark
+                        className={`w-3.5 h-3.5 ${savedVcIds.includes(vc.id) ? 'fill-current' : ''}`}
+                      />
+                    </button>
                   </div>
                 </div>
 

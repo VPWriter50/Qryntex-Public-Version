@@ -169,6 +169,10 @@ export function getAlertRules(): SmartAlertRule[] {
   return loadStore().rules;
 }
 
+export function getReadAlertIds(): Set<string> {
+  return new Set(loadStore().readIds);
+}
+
 export function addAlertRule(
   rule: Omit<SmartAlertRule, 'id' | 'createdAt' | 'enabled'>
 ): SmartAlertRule[] {

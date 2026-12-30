@@ -596,7 +596,7 @@ export const IntelligenceOS: React.FC<IntelligenceOSProps> = ({
               className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border border-slate-200 dark:border-[#1E293B] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#172133] transition-colors"
             >
               <Layers className="w-3.5 h-3.5" />
-              <span>54-Source Telemetry</span>
+              <span>76-API Telemetry</span>
             </button>
             <button
               type="button"

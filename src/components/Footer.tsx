@@ -139,9 +139,9 @@ export const Footer: React.FC<FooterProps> = ({
       {/* Platform Coverage Summary */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
         <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B]">
-          <div className="font-semibold text-slate-900 dark:text-white">18 Intelligence Modules</div>
+          <div className="font-semibold text-slate-900 dark:text-white">20 Intelligence Modules</div>
           <p className="text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
-            Live markets, DeFi yields, security scanner, VCs, launchpads, news, and AI Q&amp;A.
+            Live markets, Binance spot, DeFi yields, security scanner, VCs, launchpads, news, and AI Q&amp;A.
           </p>
         </div>
         <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B]">
@@ -151,15 +151,15 @@ export const Footer: React.FC<FooterProps> = ({
           </p>
         </div>
         <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B]">
-          <div className="font-semibold text-slate-900 dark:text-white">6 Public Spot Exchanges</div>
+          <div className="font-semibold text-slate-900 dark:text-white">9 Live Spot Exchanges</div>
           <p className="text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
-            Keyless real-time order books and spread dispersion across major spot venues.
+            Real-time quotes across Binance, Coinbase, Kraken, OKX, Crypto.com, Bybit, Bitget, Gate.io &amp; KuCoin.
           </p>
         </div>
         <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B]">
-          <div className="font-semibold text-slate-900 dark:text-white">$0 Free-Access Policy</div>
+          <div className="font-semibold text-slate-900 dark:text-white">76 APIs · $0 Free Access</div>
           <p className="text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
-            Non-custodial research with local portfolio, reading, and campaign checklists.
+            Non-custodial research powered by 67 canonical feeds &amp; 9 direct DeFi protocol adapters.
           </p>
         </div>
       </div>
@@ -221,6 +221,24 @@ export const Footer: React.FC<FooterProps> = ({
           >
             Privacy Policy
           </button>
+          <span className="text-slate-300 dark:text-slate-600" aria-hidden="true">·</span>
+          <a
+            href="/sitemap.xml"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-slate-600 dark:text-slate-300 hover:text-[#0052FF] dark:hover:text-[#38BDF8] font-medium transition-colors"
+          >
+            Sitemap
+          </a>
+          <span className="text-slate-300 dark:text-slate-600" aria-hidden="true">·</span>
+          <a
+            href="/llms.txt"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-slate-600 dark:text-slate-300 hover:text-[#0052FF] dark:hover:text-[#38BDF8] font-medium transition-colors"
+          >
+            llms.txt
+          </a>
         </div>
 
         <SocialLinksRow socialLinks={socialLinks} compact />
@@ -245,7 +263,7 @@ export const Footer: React.FC<FooterProps> = ({
           <AlertTriangle className="w-4 h-4 text-[#F59E0B] shrink-0 mt-0.5" />
           <p className="space-y-1">
             <span className="block font-medium text-slate-900 dark:text-slate-200">
-              QRYNTEX is an experimental, non-commercial technology pilot. Data may be incomplete, delayed or inaccurate. Testnet features are experimental. No investment recommendation, financial return or token allocation is promised.
+              QRYNTEX is an experimental, non-commercial technology pilot. Data may be incomplete, delayed or inaccurate. No investment recommendation, financial return or token allocation is promised.
             </span>
             <span className="block">
               Always verify primary sources and contract addresses independently.

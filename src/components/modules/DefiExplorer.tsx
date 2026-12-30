@@ -4,6 +4,7 @@ import {
   ArrowUpDown,
   BarChart3,
   Building2,
+  Calculator,
   Download,
   ExternalLink,
   GitBranch,
@@ -11,6 +12,7 @@ import {
   RefreshCw,
   Search,
   Sparkles,
+  Star,
   X,
 } from 'lucide-react';
 import { CHAIN_CONFIGS, HEADER_CHAIN_LIST } from '../../data/chains';
@@ -43,6 +45,10 @@ import {
   type ProtocolIntelligenceSnapshot,
   type ProtocolKey,
 } from '../../services/protocolIntelligence';
+import {
+  getSavedYieldPoolIds,
+  toggleSavedYieldPool,
+} from '../../services/retentionStore';
 
 interface DefiExplorerProps {
   selectedChain: ChainKey;
@@ -143,9 +149,17 @@ export const DefiExplorer: React.FC<DefiExplorerProps> = ({
 
   const [stablecoinsOnly, setStablecoinsOnly] = useState(false);
   const [minTvl1M, setMinTvl1M] = useState(true);
+  const [savedYieldsOnly, setSavedYieldsOnly] = useState(false);
+  const [savedYieldIds, setSavedYieldIds] = useState<string[]>(() => getSavedYieldPoolIds());
+  const [yieldDepositUsd, setYieldDepositUsd] = useState<string>('10000');
+  const [yieldHorizonDays, setYieldHorizonDays] = useState<30 | 90 | 365>(365);
   const [yieldSearch, setYieldSearch] = useState('');
   const [yieldSort, setYieldSort] = useState<'apy' | 'tvl'>('apy');
   const [yieldPage, setYieldPage] = useState(1);
+
+  const handleToggleSaveYield = (poolId: string) => {
+    setSavedYieldIds(toggleSavedYieldPool(poolId));
+  };
 
   const [feesList, setFeesList] = useState<DefiFeesProtocolItem[]>([]);
   const [feesLoading, setFeesLoading] = useState(false);
@@ -180,7 +194,7 @@ export const DefiExplorer: React.FC<DefiExplorerProps> = ({
   useEffect(() => {
     setProtocolPage(1);
     setYieldPage(1);
-  }, [selectedChain, protocolSearch, protocolSort, yieldSearch, stablecoinsOnly, minTvl1M, yieldSort]);
+  }, [selectedChain, protocolSearch, protocolSort, yieldSearch, stablecoinsOnly, minTvl1M, savedYieldsOnly, yieldSort]);
 
   useEffect(() => {
     setChainPage(1);
@@ -281,11 +295,13 @@ export const DefiExplorer: React.FC<DefiExplorerProps> = ({
   }, [filteredProtocols, protocolPage]);
 
   const filteredYields = useMemo(() => {
+    const savedSet = new Set(savedYieldIds);
     return yields
       .filter((pool) => {
-        if (minTvl1M && pool.tvlUsd < 1_000_000) return false;
+        if (savedYieldsOnly && !savedSet.has(pool.pool)) return false;
+        if (minTvl1M && !savedYieldsOnly && pool.tvlUsd < 1_000_000) return false;
         if (stablecoinsOnly && !pool.stablecoin) return false;
-        if (targetLlamaChain && pool.chain.toLowerCase() !== targetLlamaChain) {
+        if (targetLlamaChain && !savedYieldsOnly && pool.chain.toLowerCase() !== targetLlamaChain) {
           return false;
         }
         if (yieldSearch.trim()) {
@@ -299,7 +315,33 @@ export const DefiExplorer: React.FC<DefiExplorerProps> = ({
         return true;
       })
       .sort((a, b) => (yieldSort === 'tvl' ? b.tvlUsd - a.tvlUsd : b.apy - a.apy));
-  }, [yields, minTvl1M, stablecoinsOnly, targetLlamaChain, yieldSearch, yieldSort]);
+  }, [yields, minTvl1M, stablecoinsOnly, savedYieldsOnly, savedYieldIds, targetLlamaChain, yieldSearch, yieldSort]);
+
+  const yieldEstimator = useMemo(() => {
+    const raw = Number(yieldDepositUsd.replace(/[^0-9.]/g, ''));
+    const principal = Number.isFinite(raw) && raw > 0 ? Math.min(raw, 100_000_000) : 0;
+    const savedPools = yields.filter(
+      (y) => savedYieldIds.includes(y.pool) && Number.isFinite(y.apy) && y.apy > 0
+    );
+    const basisPools =
+      savedPools.length > 0
+        ? savedPools
+        : filteredYields.filter((y) => Number.isFinite(y.apy) && y.apy > 0).slice(0, 1);
+    const rawApy =
+      basisPools.length > 0
+        ? basisPools.reduce((sum, p) => sum + p.apy, 0) / basisPools.length
+        : 0;
+    const effectiveApy = Math.min(rawApy, 200);
+    const estYield = principal * (effectiveApy / 100) * (yieldHorizonDays / 365);
+    const endingTotal = principal + estYield;
+    const sourceLabel =
+      savedPools.length > 0
+        ? `Avg of ${savedPools.length} starred pool${savedPools.length === 1 ? '' : 's'}`
+        : basisPools[0]
+          ? `Top match: ${basisPools[0].project.replace(/-/g, ' ')} (${basisPools[0].symbol})`
+          : 'No active pools';
+    return { principal, rawApy, effectiveApy, estYield, endingTotal, sourceLabel, isCapped: rawApy > 200 };
+  }, [yieldDepositUsd, yieldHorizonDays, yields, savedYieldIds, filteredYields]);
 
   const pagedYields = useMemo(() => {
     const start = (yieldPage - 1) * PAGE_SIZE;
@@ -1013,6 +1055,18 @@ export const DefiExplorer: React.FC<DefiExplorerProps> = ({
               </button>
               <button
                 type="button"
+                onClick={() => setSavedYieldsOnly((v) => !v)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors whitespace-nowrap ${
+                  savedYieldsOnly
+                    ? 'bg-amber-50 dark:bg-amber-500/20 border-amber-500 text-amber-700 dark:text-amber-300'
+                    : 'bg-slate-50 dark:bg-[#070B12] border-slate-200 dark:border-[#1E293B] text-slate-700 dark:text-slate-300'
+                }`}
+              >
+                <Star className={`w-3.5 h-3.5 ${savedYieldsOnly ? 'fill-current' : ''}`} />
+                <span>Saved ({savedYieldIds.length})</span>
+              </button>
+              <button
+                type="button"
                 onClick={() => setYieldSort((s) => (s === 'apy' ? 'tvl' : 'apy'))}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-medium text-slate-700 dark:text-slate-200 transition-colors whitespace-nowrap"
               >
@@ -1030,10 +1084,89 @@ export const DefiExplorer: React.FC<DefiExplorerProps> = ({
             </div>
           </div>
 
+          {/* Live APY Earnings Estimator */}
+          <div className="p-4 border-b border-slate-200 dark:border-[#1E293B] bg-slate-50/70 dark:bg-[#070B12]/60 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="space-y-2">
+              <div className="flex items-center gap-2">
+                <Calculator className="w-4 h-4 text-[#0052FF]" />
+                <span className="text-xs font-semibold text-slate-900 dark:text-white">
+                  APY Earnings Estimator
+                </span>
+                <span className="text-xs text-slate-500 dark:text-slate-400">
+                  · {yieldEstimator.sourceLabel}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
+                  <span>Deposit</span>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={yieldDepositUsd}
+                    onChange={(e) => setYieldDepositUsd(e.target.value)}
+                    aria-label="Deposit amount in USD"
+                    className="w-28 px-2.5 py-1 rounded-md bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] font-mono tabular-nums text-xs text-slate-900 dark:text-white focus:outline-none focus:border-[#0052FF]"
+                  />
+                </label>
+                {[1000, 10000, 50000, 100000].map((amt) => (
+                  <button
+                    key={amt}
+                    type="button"
+                    onClick={() => setYieldDepositUsd(String(amt))}
+                    className="px-2 py-1 rounded-md bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-mono tabular-nums text-slate-700 dark:text-slate-300"
+                  >
+                    ${amt >= 1000 ? `${amt / 1000}k` : amt}
+                  </button>
+                ))}
+                <div className="flex items-center gap-1 p-0.5 rounded-md bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B]">
+                  {([30, 90, 365] as const).map((days) => (
+                    <button
+                      key={days}
+                      type="button"
+                      onClick={() => setYieldHorizonDays(days)}
+                      className={`px-2 py-0.5 rounded text-xs font-medium ${
+                        yieldHorizonDays === days
+                          ? 'bg-[#0052FF] text-white'
+                          : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                      }`}
+                    >
+                      {days === 365 ? '1y' : `${days}d`}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-3 sm:gap-5 shrink-0">
+              <div>
+                <div className="text-xs text-slate-500 dark:text-slate-400">Est. APY</div>
+                <div className="font-mono tabular-nums text-sm font-bold text-slate-900 dark:text-white">
+                  {yieldEstimator.effectiveApy.toFixed(2)}%
+                  {yieldEstimator.isCapped ? ' cap' : ''}
+                </div>
+              </div>
+              <div>
+                <div className="text-xs text-slate-500 dark:text-slate-400">
+                  Est. Yield ({yieldHorizonDays === 365 ? '1y' : `${yieldHorizonDays}d`})
+                </div>
+                <div className="font-mono tabular-nums text-sm font-bold text-emerald-600 dark:text-[#10B981]">
+                  +{formatUsd(yieldEstimator.estYield, true)}
+                </div>
+              </div>
+              <div>
+                <div className="text-xs text-slate-500 dark:text-slate-400">Projected Total</div>
+                <div className="font-mono tabular-nums text-sm font-bold text-slate-900 dark:text-white">
+                  {formatUsd(yieldEstimator.endingTotal, true)}
+                </div>
+              </div>
+            </div>
+          </div>
+
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-slate-200 dark:border-[#1E293B] text-xs font-medium text-slate-500 dark:text-slate-400 bg-slate-50/70 dark:bg-transparent">
+                  <th className="py-3 px-3 w-10 text-center">Save</th>
                   <th className="py-3 px-4">Chain</th>
                   <th className="py-3 px-4">Project</th>
                   <th className="py-3 px-4">Pool Symbol</th>
@@ -1046,11 +1179,24 @@ export const DefiExplorer: React.FC<DefiExplorerProps> = ({
               <tbody className="divide-y divide-slate-200 dark:divide-[#1E293B] text-sm">
                 {pagedYields.map((pool) => {
                   const isElevatedRisk = pool.apy > 50 || pool.tvlUsd < 1_000_000;
+                  const isSaved = savedYieldIds.includes(pool.pool);
                   return (
                     <tr
                       key={pool.pool}
                       className="hover:bg-slate-50 dark:hover:bg-[#1E293B]/40 transition-colors h-11"
                     >
+                      <td className="py-3.5 px-3 text-center">
+                        <button
+                          type="button"
+                          onClick={() => handleToggleSaveYield(pool.pool)}
+                          aria-label={isSaved ? `Remove ${pool.project} ${pool.symbol} from saved yields` : `Save ${pool.project} ${pool.symbol} yield pool`}
+                          className={`p-1 rounded hover:bg-slate-200/60 dark:hover:bg-[#1E293B] transition-colors ${
+                            isSaved ? 'text-amber-500' : 'text-slate-400 hover:text-amber-500'
+                          }`}
+                        >
+                          <Star className={`w-3.5 h-3.5 ${isSaved ? 'fill-current' : ''}`} />
+                        </button>
+                      </td>
                       <td className="py-3.5 px-4 text-xs font-medium text-slate-600 dark:text-slate-300">
                         {pool.chain}
                       </td>
@@ -1116,8 +1262,10 @@ export const DefiExplorer: React.FC<DefiExplorerProps> = ({
                 })}
                 {pagedYields.length === 0 && (
                   <tr>
-                    <td colSpan={7} className="py-8 text-center text-xs text-slate-500 dark:text-slate-400">
-                      No pools matched your filters on {CHAIN_CONFIGS[selectedChain].shortName}.
+                    <td colSpan={8} className="py-8 text-center text-xs text-slate-500 dark:text-slate-400">
+                      {savedYieldsOnly && savedYieldIds.length === 0
+                        ? 'Star any yield pool to track it here and compute your saved average APY.'
+                        : `No pools matched your filters on ${CHAIN_CONFIGS[selectedChain].shortName}.`}
                     </td>
                   </tr>
                 )}

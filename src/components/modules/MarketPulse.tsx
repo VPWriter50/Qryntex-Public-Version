@@ -60,12 +60,14 @@ import { formatCompactNumber, formatPercent, formatUsd, shortenAddress } from '.
 import { openExternalUrl, sanitizeExternalUrl } from '../../utils/links';
 import { downloadCsvFile } from '../../utils/share';
 import { AiBriefPanel } from '../AiBriefPanel';
+import { DailySnapshotBanner } from '../DailySnapshotBanner';
 import { DataProvenanceBadge } from '../DataProvenanceBadge';
 import { EvidenceBadge } from '../EvidenceBadge';
 import { FearGreedGaugeSvg, SparklineSvg } from '../Infographics';
 import { MarketRichAnalytics } from '../MarketRichAnalytics';
 import { MultiExchangeMatrix } from '../MultiExchangeMatrix';
 import { PaginationBar } from '../PaginationBar';
+import { QuickCryptoConverter } from '../QuickCryptoConverter';
 import { BinanceMarkets } from './BinanceMarkets';
 import { CryptoHeatmap } from './CryptoHeatmap';
 import { ExchangeSpotTerminal } from './ExchangeSpotTerminal';
@@ -99,6 +101,11 @@ interface MarketPulseProps {
   onOpenSourcesPage?: () => void;
   onOpenIntelligenceOs?: () => void;
   onOpenAlerts?: () => void;
+  onOpenPriceTarget?: (coinId?: string) => void;
+  onOpenWatchlist?: () => void;
+  favoriteCoinIds?: string[];
+  onToggleFavoriteCoin?: (coinId: string) => void;
+  priceTargetsCount?: number;
   unreadAlertsCount?: number;
   chainTvls?: ChainTvlItem[];
   onAskIntelligence?: (question: string) => void;
@@ -164,6 +171,11 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
   onOpenSourcesPage,
   onOpenIntelligenceOs,
   onOpenAlerts,
+  onOpenPriceTarget,
+  onOpenWatchlist,
+  favoriteCoinIds = [],
+  onToggleFavoriteCoin,
+  priceTargetsCount = 0,
   unreadAlertsCount = 0,
   chainTvls = [],
   onAskIntelligence,
@@ -173,7 +185,7 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
   const [binanceSymbol, setBinanceSymbol] = useState<string>(requestedSubTab?.symbol || 'BTCUSDT');
   const [venueAsset, setVenueAsset] = useState<string>('BTC');
   const [aiBrief, setAiBrief] = useState<AiResearchBrief | null>(null);
-  const [coinFilter, setCoinFilter] = useState<'all' | 'chain'>('all');
+  const [coinFilter, setCoinFilter] = useState<'all' | 'chain' | 'favorites'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [coinSort, setCoinSort] = useState<CoinSortField>('rank');
   const [coinSortAsc, setCoinSortAsc] = useState(true);
@@ -302,6 +314,9 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
 
   const filteredCoins = useMemo(() => {
     const base = coins.filter((c) => {
+      if (coinFilter === 'favorites' && !favoriteCoinIds.includes(c.id)) {
+        return false;
+      }
       if (coinFilter === 'chain' && selectedChain !== 'all') {
         if (!c.chains?.includes(selectedChain)) return false;
       }
@@ -327,7 +342,7 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
       }
       return coinSortAsc ? diff : -diff;
     });
-  }, [coins, coinFilter, selectedChain, searchQuery, coinSort, coinSortAsc]);
+  }, [coins, coinFilter, favoriteCoinIds, selectedChain, searchQuery, coinSort, coinSortAsc]);
 
   const pagedCoins = useMemo(() => {
     const start = (coinPage - 1) * PAGE_SIZE;
@@ -607,7 +622,7 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
           </div>
           <p className="text-[13px] text-slate-600 dark:text-slate-300">
             Focus: <strong className="text-slate-900 dark:text-white">{CHAIN_CONFIGS[selectedChain].name}</strong> · Sources:{' '}
-            <span className="font-mono">CoinGecko / 6 Public CEX APIs / Tokenized Equities (CoinGecko) / Mempool / Solana RPC</span> ·{' '}
+            <span className="font-mono">CoinGecko / 9 Public CEX APIs / Tokenized Equities (CoinGecko) / Mempool / Solana RPC</span> ·{' '}
             <span className="font-mono tabular-nums text-slate-800 dark:text-slate-200">{coins.length} Assets</span> · Updated{' '}
             <span className="font-mono tabular-nums">{lastObservedLabel}</span>
           </p>
@@ -696,6 +711,33 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
         </div>
       )}
 
+      {/* Daily Return Streak, Baseline Snapshot & Quick Actions */}
+      <DailySnapshotBanner
+        coins={coins}
+        globalStats={globalStats}
+        fearGreed={fearGreed}
+        favoritesCount={favoriteCoinIds.length}
+        priceTargetsCount={priceTargetsCount}
+        onShowFavorites={() => {
+          setSubTab('markets');
+          setCoinFilter('favorites');
+          setCoinPage(1);
+          window.setTimeout(() => {
+            document.getElementById('qryntex-coin-rankings')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }, 80);
+        }}
+        onOpenPriceTargets={() => (onOpenPriceTarget ? onOpenPriceTarget() : onOpenAlerts?.())}
+        onOpenWatchlist={() => onOpenWatchlist?.()}
+        onAskMorningBrief={
+          onAskIntelligence
+            ? () =>
+                onAskIntelligence(
+                  `Give me a concise morning crypto briefing grounded in live data: Global Market Cap ${formatUsd(globalStats.totalMarketCapUsd, true)} (${formatPercent(globalStats.marketCapChange24h)}), BTC Dominance ${globalStats.btcDominance.toFixed(1)}%, Fear & Greed ${fearGreed.value}/100 (${fearGreed.classification}), and today's top movers & risks.`
+                )
+            : undefined
+        }
+      />
+
       {/* Dedicated Clean Navigation Bar (un-crowded for 100% actual-size readability) */}
       <div className="flex flex-wrap items-center gap-1.5 p-1.5 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] shadow-sm dark:shadow-none">
         {(
@@ -733,6 +775,8 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
       </div>
 
       {aiBrief && <AiBriefPanel brief={aiBrief} onClose={() => setAiBrief(null)} />}
+
+      {subTab === 'markets' && <QuickCryptoConverter coins={coins} />}
 
       {/* Top 4 KPI Spotlight Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
@@ -1176,6 +1220,7 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
       {subTab === 'markets' && (
         <div className="space-y-6">
           <MultiExchangeMatrix
+            coins={coins}
             onOpenBinanceModule={handleOpenSpotTerminal}
             onOpenVenueTerminal={handleOpenVenueTerminal}
             onOpenSourcesPage={onOpenSourcesPage}
@@ -1245,14 +1290,17 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
           </section>
 
           {/* Full-width CoinGecko Market Cap Rankings for Clean Actual-Size Readability */}
-          <section className="rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] overflow-hidden shadow-sm dark:shadow-none">
+          <section
+            id="qryntex-coin-rankings"
+            className="rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] overflow-hidden shadow-sm dark:shadow-none"
+          >
             <div className="p-5 border-b border-slate-200 dark:border-[#1E293B] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h3 className="text-base font-semibold text-slate-900 dark:text-white">
                   CoinGecko Live Market Cap Rankings · Top {coins.length} Assets
                 </h3>
                 <p className="text-[13px] text-slate-500 dark:text-slate-400 mt-0.5">
-                  Market cap, FDV, circulating supply, 7d trend, and direct spot buy actions
+                  Star favorites, set personal price targets, compare assets, and inspect 7d trends
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2.5">
@@ -1266,6 +1314,29 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
                     className="pl-9 pr-3 py-2 w-44 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] text-[13px] text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#0052FF]"
                   />
                 </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCoinFilter((prev) => (prev === 'favorites' ? 'all' : 'favorites'));
+                    setCoinPage(1);
+                  }}
+                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-semibold transition-colors whitespace-nowrap ${
+                    coinFilter === 'favorites'
+                      ? 'bg-[#F59E0B] border-[#F59E0B] text-white'
+                      : 'bg-slate-50 dark:bg-[#070B12] border-slate-200 dark:border-[#1E293B] text-slate-700 dark:text-slate-200 hover:border-[#F59E0B]'
+                  }`}
+                >
+                  <Star
+                    className={`w-3.5 h-3.5 ${
+                      coinFilter === 'favorites'
+                        ? 'text-white fill-white'
+                        : favoriteCoinIds.length > 0
+                        ? 'text-[#F59E0B] fill-[#F59E0B]'
+                        : 'text-slate-400'
+                    }`}
+                  />
+                  <span>Favorites ({favoriteCoinIds.length})</span>
+                </button>
                 {selectedChain !== 'all' && (
                   <div className="flex items-center p-0.5 rounded-lg bg-slate-100 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
                     <button
@@ -1370,8 +1441,35 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
                         key={coin.id}
                         className="hover:bg-slate-50 dark:hover:bg-[#1E293B]/40 transition-colors h-14"
                       >
-                        <td className="py-3 px-4 font-mono text-slate-500 tabular-nums">
-                          {coin.market_cap_rank || (coinPage - 1) * PAGE_SIZE + index + 1}
+                        <td className="py-3 px-4 font-mono text-slate-500 tabular-nums whitespace-nowrap">
+                          <div className="inline-flex items-center gap-2">
+                            {onToggleFavoriteCoin && (
+                              <button
+                                type="button"
+                                onClick={() => onToggleFavoriteCoin(coin.id)}
+                                aria-label={
+                                  favoriteCoinIds.includes(coin.id)
+                                    ? `Unstar ${coin.name}`
+                                    : `Star ${coin.name} as favorite`
+                                }
+                                title={
+                                  favoriteCoinIds.includes(coin.id)
+                                    ? 'Remove from Favorites'
+                                    : 'Add to Favorites'
+                                }
+                                className="p-0.5 text-slate-300 dark:text-slate-600 hover:text-[#F59E0B] transition-colors"
+                              >
+                                <Star
+                                  className={`w-3.5 h-3.5 ${
+                                    favoriteCoinIds.includes(coin.id)
+                                      ? 'text-[#F59E0B] fill-[#F59E0B]'
+                                      : ''
+                                  }`}
+                                />
+                              </button>
+                            )}
+                            <span>{coin.market_cap_rank || (coinPage - 1) * PAGE_SIZE + index + 1}</span>
+                          </div>
                         </td>
                         <td className="py-3 px-4">
                           <div className="flex items-center gap-3">
@@ -1442,7 +1540,18 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
                           </div>
                         </td>
                         <td className="py-3 px-5 text-right">
-                          <div className="inline-flex items-center justify-end gap-2">
+                          <div className="inline-flex items-center justify-end gap-1.5">
+                            {onOpenPriceTarget && (
+                              <button
+                                type="button"
+                                onClick={() => onOpenPriceTarget(coin.id)}
+                                title={`Set price target alert for ${coin.symbol.toUpperCase()}`}
+                                aria-label={`Set price alert for ${coin.name}`}
+                                className="p-1.5 rounded-md bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] text-slate-500 dark:text-slate-400 hover:border-[#0052FF] hover:text-[#0052FF] dark:hover:text-[#38BDF8] transition-colors"
+                              >
+                                <Bell className="w-3.5 h-3.5" />
+                              </button>
+                            )}
                             <a
                               href={buyUrl}
                               target="_blank"
@@ -1483,7 +1592,9 @@ export const MarketPulse: React.FC<MarketPulseProps> = ({
                   {pagedCoins.length === 0 && (
                     <tr>
                       <td colSpan={7} className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">
-                        No assets matched your filter on {activeChainName}.
+                        {coinFilter === 'favorites'
+                          ? 'No starred favorites yet. Click the star icon beside any coin to save it here.'
+                          : `No assets matched your filter on ${activeChainName}.`}
                       </td>
                     </tr>
                   )}

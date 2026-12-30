@@ -57,6 +57,12 @@ import {
   type WatchlistedWallet,
 } from '../../utils/storage';
 import { DataProvenanceBadge } from '../DataProvenanceBadge';
+import {
+  clearRecentWalletLookups,
+  getRecentWalletLookups,
+  recordRecentWalletLookup,
+  type RecentWalletLookup,
+} from '../../services/retentionStore';
 
 interface WalletProfilerProps {
   globalSelectedChain: ChainKey;
@@ -116,6 +122,9 @@ export const WalletProfiler: React.FC<WalletProfilerProps> = ({
   const [watchlist, setWatchlist] = useState<WatchlistedWallet[]>(() =>
     loadWalletWatchlist(connectedAddress)
   );
+  const [recentLookups, setRecentLookups] = useState<RecentWalletLookup[]>(() =>
+    getRecentWalletLookups()
+  );
   const [watchLabel, setWatchLabel] = useState('');
 
   useEffect(() => {
@@ -161,6 +170,18 @@ export const WalletProfiler: React.FC<WalletProfilerProps> = ({
       const res = await fetchEvmWalletProfile(targetChain, trimmed);
       setEvmProfile(res.data);
       setSolanaProfile(null);
+      if (res.data) {
+        setRecentLookups(
+          recordRecentWalletLookup({
+            address: trimmed,
+            chain: targetChain,
+            nativeBalance: formatNumber(res.data.nativeBalance || 0, 3),
+            nativeSymbol: res.data.nativeSymbol || 'ETH',
+            txCount: res.data.txCount || 0,
+            inspectedAt: new Date().toISOString(),
+          })
+        );
+      }
       setIsLoading(false);
       return;
     }
@@ -172,6 +193,18 @@ export const WalletProfiler: React.FC<WalletProfilerProps> = ({
       const res = await fetchSolanaWalletProfile(trimmed);
       setSolanaProfile(res.data);
       setEvmProfile(null);
+      if (res.data) {
+        setRecentLookups(
+          recordRecentWalletLookup({
+            address: trimmed,
+            chain: 'solana',
+            nativeBalance: formatNumber(res.data.solBalance || 0, 3),
+            nativeSymbol: 'SOL',
+            txCount: res.data.signatures?.length || 0,
+            inspectedAt: new Date().toISOString(),
+          })
+        );
+      }
       setIsLoading(false);
       return;
     }
@@ -211,12 +244,14 @@ export const WalletProfiler: React.FC<WalletProfilerProps> = ({
 
   const nativeUsdPrice =
     evmProfile?.nativeSymbol === 'POL'
-      ? livePrices.POL || 0.56
+      ? livePrices.POL || 0.0559
       : evmProfile?.nativeSymbol === 'BNB'
-      ? livePrices.BNB || 684
+      ? livePrices.BNB || 460.63
+      : evmProfile?.nativeSymbol === 'AVAX'
+      ? livePrices.AVAX || 5.62
       : evmProfile?.nativeSymbol === 'MNT'
-      ? 0.92
-      : livePrices.ETH || 3380;
+      ? livePrices.MNT || 0.1838
+      : livePrices.ETH || 1577.21;
 
   const safeHwUrl = sanitizeExternalUrl(hardwareWalletUrl);
   const safeOnRampUrl = sanitizeExternalUrl(fiatOnRampUrl);
@@ -328,6 +363,50 @@ export const WalletProfiler: React.FC<WalletProfilerProps> = ({
             </div>
           </div>
         </div>
+
+        {recentLookups.length > 0 && (
+          <div className="pt-3 border-t border-slate-200 dark:border-[#1E293B] space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                Recent Wallet Lookups ({recentLookups.length})
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  clearRecentWalletLookups();
+                  setRecentLookups([]);
+                }}
+                className="text-xs text-slate-500 hover:text-rose-500 dark:text-slate-400 dark:hover:text-rose-400"
+              >
+                Clear History
+              </button>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {recentLookups.map((item) => (
+                <button
+                  key={`${item.chain}:${item.address}`}
+                  type="button"
+                  onClick={() => {
+                    setAddressInput(item.address);
+                    void inspectAddress(
+                      item.address,
+                      item.chain === 'solana' ? undefined : (item.chain as BlockscoutChainKey)
+                    );
+                  }}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-mono tabular-nums text-slate-700 dark:text-slate-200 transition-colors"
+                >
+                  <span className="font-sans font-semibold text-[#0052FF] dark:text-[#38BDF8] uppercase">
+                    {item.chain === 'ethereum' ? 'ETH' : item.chain === 'solana' ? 'SOL' : item.chain}
+                  </span>
+                  <span>{shortenAddress(item.address, 4)}</span>
+                  <span className="text-slate-500 dark:text-slate-400">
+                    {item.nativeBalance} {item.nativeSymbol}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </section>
 
       {/* Address Inspector + Identity Resolver Split */}
@@ -902,7 +981,7 @@ export const WalletProfiler: React.FC<WalletProfilerProps> = ({
                   {formatNumber(solanaProfile.solBalance, 4)} SOL
                 </div>
                 <div className="mt-1.5 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                  ≈ {formatUsd(solanaProfile.solBalance * (livePrices.SOL || 214))}
+                  ≈ {formatUsd(solanaProfile.solBalance * (livePrices.SOL || 60.31))}
                 </div>
               </div>
 

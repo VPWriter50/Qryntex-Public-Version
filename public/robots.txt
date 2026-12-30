@@ -1,4 +1,32 @@
 User-agent: *
 Allow: /
+Disallow: /api/
+
+User-agent: Googlebot
+Allow: /
+Disallow: /api/
+
+User-agent: Bingbot
+Allow: /
+Disallow: /api/
+
+User-agent: Applebot
+Allow: /
+Disallow: /api/
+
+User-agent: GPTBot
+Allow: /
+Disallow: /api/
+
+User-agent: PerplexityBot
+Allow: /
+Disallow: /api/
+
+User-agent: ClaudeBot
+Allow: /
+Disallow: /api/
+
+# LLM & AI Search Discovery Index
+# https://ais-pre-xklr3e3nn5skrz4a34oer4-349114588874.asia-east1.run.app/llms.txt
 
 Sitemap: https://ais-pre-xklr3e3nn5skrz4a34oer4-349114588874.asia-east1.run.app/sitemap.xml

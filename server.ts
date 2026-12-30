@@ -75,6 +75,7 @@ const MAX_CG_CACHE_ENTRIES = 32;
 let cgRateLimitedUntilMs = 0;
 
 const ALLOWED_CG_PARAMS: Record<string, Set<string>> = {
+  ping: new Set([]),
   global: new Set([]),
   'search/trending': new Set([]),
   'simple/price': new Set(['ids', 'vs_currencies', 'include_24hr_change', 'include_market_cap']),
@@ -345,8 +346,10 @@ async function startServer() {
         'GET /api/v1/intel/status',
         'GET /api/v1/intel/cache-feeds',
         'GET /api/v1/intel/schema',
+        'GET /api/v1/intel/probe-sources',
         'GET /api/llama?path=<allowlisted-defillama-path>',
         'GET /api/market/pulse-live',
+        'GET /api/market/extra-venues',
         'POST /api/ai/ask',
         'POST /api/ai/investigate',
         'POST /api/ai/agent-plan',
@@ -1367,6 +1370,278 @@ async function startServer() {
         message: 'Clanker upstream request failed.',
       });
     }
+  });
+
+  // =========================================================================
+  // Server-Side Live 76-API Health Probe (cached 3m, min 30s force cooldown)
+  // =========================================================================
+  type ProbeEntry = {
+    id: string;
+    name: string;
+    url: string;
+    kind: 'canonical' | 'adapter';
+    method?: 'GET' | 'POST';
+    body?: string;
+    referenceOnly?: boolean;
+    local?: boolean;
+  };
+  type ProbeResult = {
+    id: string;
+    name: string;
+    kind: 'canonical' | 'adapter';
+    status: 'live' | 'cached' | 'reference' | 'unavailable';
+    httpStatus: number | string;
+    latencyMs: number;
+    checkedAt: string;
+  };
+  const SERVER_PROBE_CATALOG: ProbeEntry[] = [
+    { id: 'src-binance-public', name: 'Binance Public Spot API & WS', kind: 'canonical', url: 'https://data-api.binance.vision/api/v3/ping' },
+    { id: 'src-coinbase-public', name: 'Coinbase Exchange Public API', kind: 'canonical', url: 'https://api.exchange.coinbase.com/products/BTC-USD/ticker' },
+    { id: 'src-kraken-public', name: 'Kraken Public Spot REST API', kind: 'canonical', url: 'https://api.kraken.com/0/public/Ticker?pair=XBTUSD' },
+    { id: 'src-okx-public', name: 'OKX v5 Public Market API', kind: 'canonical', url: 'https://www.okx.com/api/v5/market/tickers?instType=SPOT' },
+    { id: 'src-cryptocom-public', name: 'Crypto.com Exchange Public API', kind: 'canonical', url: 'https://api.crypto.com/exchange/v1/public/get-tickers' },
+    { id: 'src-bybit-public', name: 'Bybit v5 Public Spot API', kind: 'canonical', url: 'https://api.bybit.com/v5/market/tickers?category=spot' },
+    { id: 'src-bitget-public', name: 'Bitget v2 Public Spot API', kind: 'canonical', url: 'https://api.bitget.com/api/v2/spot/market/tickers?symbol=BTCUSDT' },
+    { id: 'src-coingecko-derivatives', name: 'CoinGecko Derivatives API', kind: 'canonical', url: '/api/cg?path=derivatives/exchanges&per_page=10' },
+    { id: 'src-defillama-hacks', name: 'DefiLlama Hacks & Exploits API', kind: 'canonical', url: 'https://api.llama.fi/hacks' },
+    { id: 'src-coingecko', name: 'CoinGecko Public API', kind: 'canonical', url: '/api/cg?path=ping' },
+    { id: 'src-defillama', name: 'DefiLlama Open API', kind: 'canonical', url: 'https://api.llama.fi/v2/chains' },
+    { id: 'src-defillama-yields', name: 'DefiLlama Yields Pools API', kind: 'canonical', url: 'https://yields.llama.fi/pools' },
+    { id: 'src-defillama-fees', name: 'DefiLlama Protocol Fees & Revenue API', kind: 'canonical', url: 'https://api.llama.fi/overview/fees?excludeTotalDataChart=true&excludeTotalDataChartBreakdown=true' },
+    { id: 'src-defillama-dexs', name: 'DefiLlama DEX Overview API', kind: 'canonical', url: 'https://api.llama.fi/overview/dexs?excludeTotalDataChart=true&excludeTotalDataChartBreakdown=true' },
+    { id: 'src-goplus', name: 'GoPlus Security API', kind: 'canonical', url: 'https://api.gopluslabs.io/api/v1/token_security/8453?contract_addresses=0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913' },
+    { id: 'src-dexscreener', name: 'DexScreener API', kind: 'canonical', url: 'https://api.dexscreener.com/latest/dex/search?q=ethereum' },
+    { id: 'src-geckoterminal', name: 'GeckoTerminal Multi-Chain Pools API', kind: 'canonical', url: 'https://api.geckoterminal.com/api/v2/networks/eth/trending_pools' },
+    { id: 'src-blockscout', name: 'Blockscout Open API', kind: 'canonical', url: 'https://eth.blockscout.com/api/v2/stats' },
+    { id: 'src-ensideas', name: 'ENS Ideas Resolution API', kind: 'canonical', url: 'https://api.ensideas.com/ens/resolve/vitalik.eth' },
+    { id: 'src-ethereum-rpcs', name: 'Ethereum & Public EVM RPCs', kind: 'canonical', url: 'https://ethereum-rpc.publicnode.com', method: 'POST', body: '{"jsonrpc":"2.0","id":1,"method":"eth_blockNumber","params":[]}' },
+    { id: 'src-base-network', name: 'Base Public RPC', kind: 'canonical', url: 'https://mainnet.base.org', method: 'POST', body: '{"jsonrpc":"2.0","id":1,"method":"eth_blockNumber","params":[]}' },
+    { id: 'src-solana-rpc', name: 'Solana PublicNode RPC', kind: 'canonical', url: 'https://solana-rpc.publicnode.com', method: 'POST', body: '{"jsonrpc":"2.0","id":1,"method":"getSlot"}' },
+    { id: 'src-coinpaprika', name: 'CoinPaprika Global Market API', kind: 'canonical', url: 'https://api.coinpaprika.com/v1/global' },
+    { id: 'src-coingecko-trending', name: 'CoinGecko Search Trending API', kind: 'canonical', url: '/api/cg?path=search/trending' },
+    { id: 'src-mempool-space', name: 'Mempool.space Bitcoin L1 API', kind: 'canonical', url: 'https://mempool.space/api/v1/fees/recommended' },
+    { id: 'src-defillama-stablecoin-chains', name: 'DefiLlama Stablecoin Chains API', kind: 'canonical', url: 'https://stablecoins.llama.fi/stablecoinchains' },
+    { id: 'src-defillama-aggregators', name: 'DefiLlama DEX Aggregators API', kind: 'canonical', url: 'https://api.llama.fi/overview/aggregators?excludeTotalDataChart=true&excludeTotalDataChartBreakdown=true' },
+    { id: 'src-lifi-routing', name: 'LI.FI Chains & Routing API', kind: 'canonical', url: 'https://li.quest/v1/tools' },
+    { id: 'src-rootdata', name: 'RootData', kind: 'canonical', url: 'https://www.rootdata.com', referenceOnly: true },
+    { id: 'src-cryptorank', name: 'CryptoRank', kind: 'canonical', url: '/api/rss?url=https%3A%2F%2Fnews.google.com%2Frss%2Fsearch%3Fq%3Dsite%3Acryptorank.io%2Finsights' },
+    { id: 'src-snapshot', name: 'Snapshot GraphQL API', kind: 'canonical', url: 'https://hub.snapshot.org/graphql', method: 'POST', body: '{"query":"{ proposals(first:1){ id } }"}' },
+    { id: 'src-github', name: 'GitHub Public REST API', kind: 'canonical', url: 'https://api.github.com/repos/Uniswap/v4-core' },
+    { id: 'src-cryptocompare', name: 'First-Party RSS Wire Aggregation (/api/rss)', kind: 'canonical', url: '/api/rss?url=https%3A%2F%2Fcointelegraph.com%2Frss' },
+    { id: 'src-cointelegraph', name: 'Cointelegraph', kind: 'canonical', url: '/api/rss?url=https%3A%2F%2Fcointelegraph.com%2Frss' },
+    { id: 'src-coindesk', name: 'CoinDesk', kind: 'canonical', url: '/api/rss?url=https%3A%2F%2Fwww.coindesk.com%2Farc%2Foutboundfeeds%2Frss%2F' },
+    { id: 'src-decrypt', name: 'Decrypt', kind: 'canonical', url: '/api/rss?url=https%3A%2F%2Fdecrypt.co%2Ffeed' },
+    { id: 'src-the-block', name: 'The Block', kind: 'canonical', url: '/api/rss?url=https%3A%2F%2Fwww.theblock.co%2Frss.xml' },
+    { id: 'src-dlnews', name: 'DL News', kind: 'canonical', url: '/api/rss?url=https%3A%2F%2Fwww.dlnews.com%2Farc%2Foutboundfeeds%2Frss%2F' },
+    { id: 'src-blockworks', name: 'Blockworks', kind: 'canonical', url: '/api/rss?url=https%3A%2F%2Fblockworks.co%2Ffeed' },
+    { id: 'src-the-defiant', name: 'The Defiant', kind: 'canonical', url: '/api/rss?url=https%3A%2F%2Fthedefiant.io%2Ffeed' },
+    { id: 'src-messari', name: 'Messari Research', kind: 'canonical', url: '/api/rss?url=https%3A%2F%2Fnews.google.com%2Frss%2Fsearch%3Fq%3Dsite%3Amessari.io' },
+    { id: 'src-glassnode', name: 'Glassnode Insights', kind: 'canonical', url: '/api/rss?url=https%3A%2F%2Finsights.glassnode.com%2Frss%2F' },
+    { id: 'src-ethereum-foundation', name: 'Ethereum Foundation Blog', kind: 'canonical', url: '/api/rss?url=https%3A%2F%2Fblog.ethereum.org%2Ffeed.xml' },
+    { id: 'src-coinbase-blog', name: 'Coinbase Official Blog', kind: 'canonical', url: '/api/rss?url=https%3A%2F%2Fmedium.com%2Ffeed%2Fthe-coinbase-blog' },
+    { id: 'src-coinbase-learn', name: 'Coinbase Learn', kind: 'canonical', url: '/api/rss?url=https%3A%2F%2Fnews.google.com%2Frss%2Fsearch%3Fq%3Dsite%3Acoinbase.com%2Flearn' },
+    { id: 'src-kraken-blog', name: 'Kraken Intelligence Blog', kind: 'canonical', url: '/api/rss?url=https%3A%2F%2Fblog.kraken.com%2Ffeed' },
+    { id: 'src-cryptocom-news', name: 'Crypto.com Newsroom', kind: 'canonical', url: '/api/rss?url=https%3A%2F%2Fnews.google.com%2Frss%2Fsearch%3Fq%3Dsite%3Acrypto.com' },
+    { id: 'src-bitcoin-magazine', name: 'Bitcoin Magazine', kind: 'canonical', url: '/api/rss?url=https%3A%2F%2Fbitcoinmagazine.com%2Ffeed' },
+    { id: 'src-bankless', name: 'Bankless Research', kind: 'canonical', url: '/api/rss?url=https%3A%2F%2Fwww.bankless.com%2Frss%2Ffeed' },
+    { id: 'src-coingecko-learn', name: 'CoinGecko Research & Learn', kind: 'canonical', url: '/api/rss?url=https%3A%2F%2Fnews.google.com%2Frss%2Fsearch%3Fq%3Dsite%3Acoingecko.com%2Flearn' },
+    { id: 'src-binance-cms', name: 'Binance Announcements CMS API', kind: 'canonical', url: 'https://www.binance.com/bapi/apex/v1/public/apex/cms/article/list/query?type=1&pageNo=1&pageSize=15' },
+    { id: 'src-bybit-announcements', name: 'Bybit Announcements v5 API', kind: 'canonical', url: 'https://api.bybit.com/v5/announcements/index?locale=en-US&limit=25' },
+    { id: 'src-coingecko-launchpads', name: 'CoinGecko Launchpad Category API', kind: 'canonical', url: '/api/cg?path=coins/markets&vs_currency=usd&category=launchpad&order=market_cap_desc&per_page=10&page=1' },
+    { id: 'src-coingecko-stocks', name: 'CoinGecko On-Chain Stocks API', kind: 'canonical', url: '/api/cg?path=coins/markets&vs_currency=usd&category=tokenized-stock&order=market_cap_desc&per_page=10&page=1' },
+    { id: 'src-alternative', name: 'Alternative.me API', kind: 'canonical', url: 'https://api.alternative.me/fng/?limit=1' },
+    { id: 'src-uniswap-protocol', name: 'Uniswap Protocol & ETH V3 Pools', kind: 'canonical', url: 'https://api.llama.fi/summary/dexs/uniswap' },
+    { id: 'src-jupiter-solana', name: 'Jupiter Solana Aggregator & Token v2 API', kind: 'canonical', url: 'https://lite-api.jup.ag/tokens/v2/toporganicscore/24h?limit=12' },
+    { id: 'src-pancakeswap-bsc', name: 'PancakeSwap AMM & BSC Pools', kind: 'canonical', url: 'https://api.llama.fi/summary/dexs/pancakeswap' },
+    { id: 'src-clanker-base', name: 'Clanker Base Token Factory', kind: 'canonical', url: '/api/clanker?page=1&limit=6' },
+    { id: 'src-pumpfun-solana', name: 'Pump.fun Solana Bonding & Pools', kind: 'canonical', url: 'https://api.geckoterminal.com/api/v2/networks/solana/dexes/pump-fun/pools?page=1' },
+    { id: 'src-fourmeme-bsc', name: 'Four.meme BNB Launchpad Markets', kind: 'canonical', url: 'https://api.dexscreener.com/latest/dex/search?q=fourmeme' },
+    { id: 'src-coinbase-lobstar', name: 'Coinbase DEX / LOBSTAR Live Feed', kind: 'canonical', url: 'https://api.dexscreener.com/latest/dex/tokens/AVF9F4C4j8b1Kh4BmNHqybDaHgnZpJ7W7yLvL7hUpump' },
+    { id: 'src-coinmarketcal', name: 'CoinMarketCal Crypto Catalysts RSS', kind: 'canonical', url: '/api/rss?url=https%3A%2F%2Fnews.google.com%2Frss%2Fsearch%3Fq%3Dsite%3Acoinmarketcal.com' },
+    { id: 'src-alchemy-status', name: 'Alchemy Multi-Chain RPC Infrastructure', kind: 'canonical', url: 'https://status.alchemy.com/api/v2/summary.json' },
+    { id: 'src-helius-status', name: 'Helius Solana RPC & DAS Telemetry', kind: 'canonical', url: 'https://status.helius.dev/api/v2/summary.json' },
+    { id: 'src-freecryptoapi', name: 'FreeCryptoAPI Reference Index', kind: 'canonical', url: 'https://freecryptoapi.com', referenceOnly: true },
+    { id: 'src-qryntex-original', name: 'Qryntex Original Research Desk', kind: 'canonical', url: 'local://qryntex-research-desk', local: true },
+    // 9 Direct DeFi Protocol Adapters
+    { id: 'adapter-aave', name: 'Aave V3/V4 Markets (Official GraphQL)', kind: 'adapter', url: 'https://api.v3.aave.com/graphql', method: 'POST', body: '{"query":"{ __typename }"}' },
+    { id: 'adapter-morpho', name: 'Morpho Blue Markets (Official v0 API)', kind: 'adapter', url: 'https://api.morpho.org/v0/blue/markets' },
+    { id: 'adapter-uniswap', name: 'Uniswap Pools (DexScreener)', kind: 'adapter', url: 'https://api.dexscreener.com/latest/dex/search?q=uniswap' },
+    { id: 'adapter-lido', name: 'Lido stETH APR (Official API)', kind: 'adapter', url: 'https://eth-api.lido.fi/v1/protocol/steth/apr/sma' },
+    { id: 'adapter-circle', name: 'Circle / USDC Supply (DefiLlama Stablecoins)', kind: 'adapter', url: 'https://stablecoins.llama.fi/stablecoin/2' },
+    { id: 'adapter-pendle', name: 'Pendle Yield Markets (Official API v2)', kind: 'adapter', url: 'https://api-v2.pendle.finance/core/v2/markets/all' },
+    { id: 'adapter-raydium', name: 'Raydium Solana Pools (Official API v3)', kind: 'adapter', url: 'https://api-v3.raydium.io/pools/info/list?poolType=all&poolSortField=default&sortType=desc&pageSize=5&page=1' },
+    { id: 'adapter-jupiter', name: 'Jupiter Solana Token Index (v2 Lite API)', kind: 'adapter', url: 'https://lite-api.jup.ag/tokens/v2/toporganicscore/24h?limit=5' },
+    { id: 'adapter-hyperliquid', name: 'Hyperliquid Perpetuals (Official /info)', kind: 'adapter', url: 'https://api.hyperliquid.xyz/info', method: 'POST', body: '{"type":"meta"}' },
+  ];
+
+  const PROBE_CACHE_TTL_MS = 3 * 60 * 1000;
+  const PROBE_FORCE_COOLDOWN_MS = 30 * 1000;
+  let cachedProbePayload: {
+    cachedAtMs: number;
+    payload: {
+      ok: boolean;
+      probedAt: string;
+      totalRegistered: number;
+      canonicalCount: number;
+      adapterCount: number;
+      liveCount: number;
+      cachedCount: number;
+      referenceCount: number;
+      unavailableCount: number;
+      results: ProbeResult[];
+    };
+  } | null = null;
+  let inflightProbe: Promise<ProbeResult[]> | null = null;
+
+  async function runSingleProbe(entry: ProbeEntry): Promise<ProbeResult> {
+    const checkedAt = new Date().toISOString();
+    if (entry.referenceOnly) {
+      return { id: entry.id, name: entry.name, kind: entry.kind, status: 'reference', httpStatus: 'KEY_REQ', latencyMs: 0, checkedAt };
+    }
+    if (entry.local) {
+      return { id: entry.id, name: entry.name, kind: entry.kind, status: 'live', httpStatus: 'LOCAL', latencyMs: 0, checkedAt };
+    }
+    const targetUrl = entry.url.startsWith('/api/') ? `http://127.0.0.1:${PORT}${entry.url}` : entry.url;
+    const t0 = Date.now();
+    try {
+      const headers: Record<string, string> = {
+        'User-Agent': 'Mozilla/5.0 (compatible; Qryntex/1.0)',
+        Accept: 'application/json, application/xml, text/xml, */*',
+      };
+      if (entry.method === 'POST') headers['Content-Type'] = 'application/json';
+      const resp = await fetch(targetUrl, {
+        method: entry.method || 'GET',
+        headers,
+        body: entry.method === 'POST' ? entry.body : undefined,
+        signal: AbortSignal.timeout(5500),
+      });
+      const latencyMs = Date.now() - t0;
+      if (resp.ok) {
+        return { id: entry.id, name: entry.name, kind: entry.kind, status: 'live', httpStatus: resp.status, latencyMs, checkedAt };
+      }
+      if (resp.status === 429 && (entry.url.startsWith('/api/cg') || entry.url.startsWith('/api/rss'))) {
+        return { id: entry.id, name: entry.name, kind: entry.kind, status: 'cached', httpStatus: 429, latencyMs, checkedAt };
+      }
+      return { id: entry.id, name: entry.name, kind: entry.kind, status: 'unavailable', httpStatus: resp.status, latencyMs, checkedAt };
+    } catch (err) {
+      const latencyMs = Date.now() - t0;
+      const errName = err instanceof Error ? err.name : 'ERR';
+      return { id: entry.id, name: entry.name, kind: entry.kind, status: 'unavailable', httpStatus: errName, latencyMs, checkedAt };
+    }
+  }
+
+  async function executeAllProbes(): Promise<ProbeResult[]> {
+    const out: ProbeResult[] = [];
+    const batchSize = 10;
+    for (let i = 0; i < SERVER_PROBE_CATALOG.length; i += batchSize) {
+      const batch = SERVER_PROBE_CATALOG.slice(i, i + batchSize);
+      const res = await Promise.all(batch.map(runSingleProbe));
+      out.push(...res);
+    }
+    return out;
+  }
+
+  app.get('/api/v1/intel/probe-sources', async (req, res) => {
+    const force = req.query.force === '1' || req.query.force === 'true';
+    const now = Date.now();
+    if (
+      cachedProbePayload &&
+      ((!force && now - cachedProbePayload.cachedAtMs < PROBE_CACHE_TTL_MS) ||
+        (force && now - cachedProbePayload.cachedAtMs < PROBE_FORCE_COOLDOWN_MS))
+    ) {
+      res.setHeader('X-Qryntex-Cache', 'HIT');
+      res.json(cachedProbePayload.payload);
+      return;
+    }
+    if (!inflightProbe) {
+      inflightProbe = executeAllProbes().finally(() => {
+        inflightProbe = null;
+      });
+    }
+    const results = await inflightProbe;
+    const payload = {
+      ok: true,
+      probedAt: new Date().toISOString(),
+      totalRegistered: results.length,
+      canonicalCount: results.filter((r) => r.kind === 'canonical').length,
+      adapterCount: results.filter((r) => r.kind === 'adapter').length,
+      liveCount: results.filter((r) => r.status === 'live').length,
+      cachedCount: results.filter((r) => r.status === 'cached').length,
+      referenceCount: results.filter((r) => r.status === 'reference').length,
+      unavailableCount: results.filter((r) => r.status === 'unavailable').length,
+      results,
+    };
+    cachedProbePayload = { cachedAtMs: Date.now(), payload };
+    res.setHeader('X-Qryntex-Cache', 'MISS');
+    res.json(payload);
+  });
+
+  // =========================================================================
+  // Extended Live Spot Venues (Bitget, Gate.io, KuCoin — cached 30s)
+  // =========================================================================
+  type ExtraVenueQuote = {
+    venue: string;
+    asset: string;
+    pair: string;
+    price: number | null;
+    change24hPct: number | null;
+    volume24hUsd: number | null;
+    url: string;
+    live: boolean;
+  };
+  let extraVenuesCache: { cachedAtMs: number; quotes: ExtraVenueQuote[] } | null = null;
+  const EXTRA_VENUES_TTL_MS = 30 * 1000;
+
+  app.get('/api/market/extra-venues', async (_req, res) => {
+    if (extraVenuesCache && Date.now() - extraVenuesCache.cachedAtMs < EXTRA_VENUES_TTL_MS) {
+      res.setHeader('X-Qryntex-Cache', 'HIT');
+      res.json({ ok: true, updatedAt: new Date(extraVenuesCache.cachedAtMs).toISOString(), quotes: extraVenuesCache.quotes });
+      return;
+    }
+    const tasks: Array<Promise<ExtraVenueQuote>> = (['BTC', 'ETH', 'SOL'] as const).flatMap((asset) => {
+      const bitgetPair = `${asset}USDT`;
+      const gatePair = `${asset}_USDT`;
+      const kucoinPair = `${asset}-USDT`;
+      return [
+        fetch(`https://api.bitget.com/api/v2/spot/market/tickers?symbol=${bitgetPair}`, { signal: AbortSignal.timeout(4500) })
+          .then(async (r) => {
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            const j = (await r.json()) as { data?: Array<{ lastPr?: string; change24h?: string; usdtVolume?: string }> };
+            const row = j.data?.[0];
+            const price = row?.lastPr ? Number(row.lastPr) : null;
+            const chg = row?.change24h ? Number(row.change24h) * 100 : null;
+            const vol = row?.usdtVolume ? Number(row.usdtVolume) : null;
+            return { venue: 'Bitget', asset, pair: `${asset}/USDT`, price, change24hPct: chg, volume24hUsd: vol, url: `https://www.bitget.com/spot/${bitgetPair}`, live: Number.isFinite(price) };
+          })
+          .catch(() => ({ venue: 'Bitget', asset, pair: `${asset}/USDT`, price: null, change24hPct: null, volume24hUsd: null, url: `https://www.bitget.com/spot/${bitgetPair}`, live: false })),
+        fetch(`https://api.gateio.ws/api/v4/spot/tickers?currency_pair=${gatePair}`, { signal: AbortSignal.timeout(4500) })
+          .then(async (r) => {
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            const j = (await r.json()) as Array<{ last?: string; change_percentage?: string; quote_volume?: string }>;
+            const row = j?.[0];
+            const price = row?.last ? Number(row.last) : null;
+            const chg = row?.change_percentage ? Number(row.change_percentage) : null;
+            const vol = row?.quote_volume ? Number(row.quote_volume) : null;
+            return { venue: 'Gate.io', asset, pair: `${asset}/USDT`, price, change24hPct: chg, volume24hUsd: vol, url: `https://www.gate.io/trade/${gatePair}`, live: Number.isFinite(price) };
+          })
+          .catch(() => ({ venue: 'Gate.io', asset, pair: `${asset}/USDT`, price: null, change24hPct: null, volume24hUsd: null, url: `https://www.gate.io/trade/${gatePair}`, live: false })),
+        fetch(`https://api.kucoin.com/api/v1/market/stats?symbol=${kucoinPair}`, { signal: AbortSignal.timeout(4500) })
+          .then(async (r) => {
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            const j = (await r.json()) as { data?: { last?: string; changeRate?: string; volValue?: string } };
+            const row = j?.data;
+            const price = row?.last ? Number(row.last) : null;
+            const chg = row?.changeRate ? Number(row.changeRate) * 100 : null;
+            const vol = row?.volValue ? Number(row.volValue) : null;
+            return { venue: 'KuCoin', asset, pair: `${asset}/USDT`, price, change24hPct: chg, volume24hUsd: vol, url: `https://www.kucoin.com/trade/${kucoinPair}`, live: Number.isFinite(price) };
+          })
+          .catch(() => ({ venue: 'KuCoin', asset, pair: `${asset}/USDT`, price: null, change24hPct: null, volume24hUsd: null, url: `https://www.kucoin.com/trade/${kucoinPair}`, live: false })),
+      ];
+    });
+    const quotes = await Promise.all(tasks);
+    extraVenuesCache = { cachedAtMs: Date.now(), quotes };
+    res.setHeader('X-Qryntex-Cache', 'MISS');
+    res.json({ ok: true, updatedAt: new Date(extraVenuesCache.cachedAtMs).toISOString(), quotes });
   });
 
   if (!IS_PROD) {

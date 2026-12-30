@@ -54,7 +54,8 @@ type ToolTab =
   | 'gas'
   | 'il_apy'
   | 'roi_position'
-  | 'checksum';
+  | 'checksum'
+  | 'dca_sim';
 
 export const DeveloperTools: React.FC<DeveloperToolsProps> = ({
   livePrices,
@@ -64,6 +65,59 @@ export const DeveloperTools: React.FC<DeveloperToolsProps> = ({
 }) => {
   const [workspace, setWorkspace] = useState<WorkspaceSection>('wallets');
   const [activeTab, setActiveTab] = useState<ToolTab>('tokenomics');
+  const [dcaAsset, setDcaAsset] = useState<'BTC' | 'ETH' | 'SOL' | 'BNB' | 'AVAX' | 'LINK' | 'XRP'>('BTC');
+  const [dcaAmount, setDcaAmount] = useState('100');
+  const [dcaFreq, setDcaFreq] = useState<'daily' | 'weekly' | 'monthly'>('weekly');
+  const [dcaMonths, setDcaMonths] = useState(12);
+  const [dcaTargetMult, setDcaTargetMult] = useState('2');
+  const [dcaCopied, setDcaCopied] = useState(false);
+
+  const dcaResult = useMemo(() => {
+    const defaultPrices: Record<string, number> = {
+      BTC: 48653,
+      ETH: 1577.21,
+      SOL: 60.31,
+      BNB: 460.63,
+      AVAX: 5.62,
+      LINK: 7.54,
+      XRP: 0.7551,
+    };
+    const spotPrice =
+      livePrices[dcaAsset] || livePrices[dcaAsset.toLowerCase()] || defaultPrices[dcaAsset] || 100;
+    const perBuy = Math.max(0, Number(dcaAmount) || 0);
+    const buysCount =
+      dcaFreq === 'daily'
+        ? Math.round(dcaMonths * 30.4)
+        : dcaFreq === 'weekly'
+        ? Math.round(dcaMonths * 4.33)
+        : dcaMonths;
+    const totalInvested = perBuy * buysCount;
+    const mult = Math.max(0.1, Number(dcaTargetMult) || 1);
+    const targetPrice = spotPrice * mult;
+    // Assume smooth linear price path between spotPrice and targetPrice across DCA window
+    const stepCount = Math.max(1, buysCount);
+    let totalUnits = 0;
+    for (let i = 0; i < stepCount; i++) {
+      const progress = stepCount === 1 ? 0 : i / (stepCount - 1);
+      const buyPrice = spotPrice + (targetPrice - spotPrice) * progress;
+      if (buyPrice > 0) totalUnits += perBuy / buyPrice;
+    }
+    const avgCost = totalUnits > 0 ? totalInvested / totalUnits : spotPrice;
+    const projectedValue = totalUnits * targetPrice;
+    const pnlUsd = projectedValue - totalInvested;
+    const roiPct = totalInvested > 0 ? (pnlUsd / totalInvested) * 100 : 0;
+    return {
+      spotPrice,
+      buysCount,
+      totalInvested,
+      totalUnits,
+      avgCost,
+      targetPrice,
+      projectedValue,
+      pnlUsd,
+      roiPct,
+    };
+  }, [dcaAsset, dcaAmount, dcaFreq, dcaMonths, dcaTargetMult, livePrices]);
 
   // --- Wallets Directory state ---
   const [walletSearch, setWalletSearch] = useState('');
@@ -308,9 +362,9 @@ export const DeveloperTools: React.FC<DeveloperToolsProps> = ({
   const [accountSize, setAccountSize] = useState('25000');
   const [riskPerTradePct, setRiskPerTradePct] = useState('2');
   const [side, setSide] = useState<'long' | 'short'>('long');
-  const [posEntry, setPosEntry] = useState('3400');
-  const [posStop, setPosStop] = useState('3230');
-  const [posTarget, setPosTarget] = useState('3910');
+  const [posEntry, setPosEntry] = useState('1575');
+  const [posStop, setPosStop] = useState('1495');
+  const [posTarget, setPosTarget] = useState('1810');
   const [leverage, setLeverage] = useState('5');
 
   const roiResult = useMemo(() => {
@@ -504,7 +558,7 @@ export const DeveloperTools: React.FC<DeveloperToolsProps> = ({
               },
               {
                 id: 'calculators',
-                label: '6 Quant & EVM Calculators',
+                label: '7 Quant & EVM Calculators',
                 icon: Calculator,
               },
             ] as const
@@ -1074,6 +1128,7 @@ export const DeveloperTools: React.FC<DeveloperToolsProps> = ({
                 { id: 'il_apy', label: '4. IL & APY Modeler' },
                 { id: 'roi_position', label: '5. Position & ROI' },
                 { id: 'checksum', label: '6. EVM & Solana Validator' },
+                { id: 'dca_sim', label: '7. DCA & Target Simulator' },
               ] as const
             ).map((tab) => (
               <button
@@ -1837,6 +1892,251 @@ export const DeveloperTools: React.FC<DeveloperToolsProps> = ({
                 <pre className="p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] font-mono text-xs text-[#0052FF] dark:text-[#38BDF8] overflow-x-auto max-h-40">
                   {formattedBatchOutput || '// No valid EVM addresses found'}
                 </pre>
+              </section>
+            </div>
+          )}
+
+          {/* TOOL 7: LIVE DCA & TARGET RETURN SIMULATOR */}
+          {activeTab === 'dca_sim' && (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              <section className="lg:col-span-5 p-5 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] space-y-4 shadow-sm dark:shadow-none">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                    Live DCA &amp; Target Simulator
+                  </h3>
+                  <span className="text-[11px] font-mono tabular-nums text-[#0052FF] dark:text-[#38BDF8]">
+                    Spot {formatUsd(dcaResult.spotPrice)}
+                  </span>
+                </div>
+
+                <div>
+                  <label className="block text-xs text-slate-600 dark:text-slate-300 mb-1.5">
+                    Asset
+                  </label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(['BTC', 'ETH', 'SOL', 'BNB', 'AVAX', 'LINK', 'XRP'] as const).map((sym) => (
+                      <button
+                        key={sym}
+                        type="button"
+                        onClick={() => setDcaAsset(sym)}
+                        className={`px-3 py-1.5 rounded-lg border text-xs font-mono font-semibold transition-colors ${
+                          dcaAsset === sym
+                            ? 'bg-[#0052FF] border-[#0052FF] text-white'
+                            : 'bg-slate-50 dark:bg-[#070B12] border-slate-200 dark:border-[#1E293B] text-slate-700 dark:text-slate-300 hover:border-[#0052FF]'
+                        }`}
+                      >
+                        {sym}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs text-slate-600 dark:text-slate-300 mb-1">
+                      Buy Amount (USD)
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      step="any"
+                      value={dcaAmount}
+                      onChange={(e) => setDcaAmount(e.target.value)}
+                      className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] font-mono text-sm tabular-nums text-slate-900 dark:text-white focus:outline-none focus:border-[#0052FF]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-slate-600 dark:text-slate-300 mb-1">
+                      Frequency
+                    </label>
+                    <select
+                      value={dcaFreq}
+                      onChange={(e) => setDcaFreq(e.target.value as 'daily' | 'weekly' | 'monthly')}
+                      className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] text-sm text-slate-900 dark:text-white focus:outline-none focus:border-[#0052FF]"
+                    >
+                      <option value="daily">Daily</option>
+                      <option value="weekly">Weekly</option>
+                      <option value="monthly">Monthly</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs text-slate-600 dark:text-slate-300 mb-1">
+                      Duration (Months)
+                    </label>
+                    <div className="flex gap-1.5">
+                      {[3, 6, 12, 24].map((m) => (
+                        <button
+                          key={m}
+                          type="button"
+                          onClick={() => setDcaMonths(m)}
+                          className={`flex-1 py-1.5 rounded-lg border text-xs font-mono font-semibold ${
+                            dcaMonths === m
+                              ? 'bg-[#0052FF] border-[#0052FF] text-white'
+                              : 'bg-slate-50 dark:bg-[#070B12] border-slate-200 dark:border-[#1E293B] text-slate-700 dark:text-slate-300'
+                          }`}
+                        >
+                          {m}m
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-xs text-slate-600 dark:text-slate-300 mb-1">
+                      Target Exit Multiple (x)
+                    </label>
+                    <input
+                      type="number"
+                      min="0.1"
+                      step="0.1"
+                      value={dcaTargetMult}
+                      onChange={(e) => setDcaTargetMult(e.target.value)}
+                      className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] font-mono text-sm tabular-nums text-slate-900 dark:text-white focus:outline-none focus:border-[#0052FF]"
+                    />
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-1.5 text-[11px]">
+                  <span className="text-slate-500">Scenario presets:</span>
+                  {[
+                    { label: 'Bear (0.7x)', val: '0.7' },
+                    { label: 'Flat (1.0x)', val: '1' },
+                    { label: 'Bull (2.0x)', val: '2' },
+                    { label: 'Cycle (3.5x)', val: '3.5' },
+                  ].map((p) => (
+                    <button
+                      key={p.val}
+                      type="button"
+                      onClick={() => setDcaTargetMult(p.val)}
+                      className="px-2 py-0.5 rounded bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-slate-700 dark:text-slate-200"
+                    >
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
+              </section>
+
+              <section className="lg:col-span-7 p-5 rounded-xl bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-[#1E293B] space-y-4 shadow-sm dark:shadow-none">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                      Projected Accumulation Plan ({dcaResult.buysCount} {dcaFreq} buys)
+                    </h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Linear path simulation from {formatUsd(dcaResult.spotPrice)} to {formatUsd(dcaResult.targetPrice)}. Educational model only — not financial advice.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const txt = `Qryntex DCA Plan — ${dcaAsset}\n$${dcaAmount} ${dcaFreq} for ${dcaMonths} months (${dcaResult.buysCount} buys)\nInvested: ${formatUsd(dcaResult.totalInvested)} · Avg Cost: ${formatUsd(dcaResult.avgCost)}\nTarget: ${formatUsd(dcaResult.targetPrice)} (${dcaTargetMult}x) → Projected Value: ${formatUsd(dcaResult.projectedValue)} (${dcaResult.roiPct >= 0 ? '+' : ''}${dcaResult.roiPct.toFixed(1)}%)`;
+                        navigator.clipboard.writeText(txt);
+                        setDcaCopied(true);
+                        window.setTimeout(() => setDcaCopied(false), 1800);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B] hover:border-[#0052FF] text-xs font-medium text-slate-800 dark:text-slate-200"
+                    >
+                      {dcaCopied ? <Check className="w-3.5 h-3.5 text-[#10B981]" /> : <Copy className="w-3.5 h-3.5" />}
+                      <span>{dcaCopied ? 'Copied' : 'Copy Plan'}</span>
+                    </button>
+                    {onAskIntelligence && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onAskIntelligence(
+                            `Stress-test this DCA plan for ${dcaAsset}: $${dcaAmount} ${dcaFreq} for ${dcaMonths} months (total ${formatUsd(dcaResult.totalInvested)}), targeting ${formatUsd(dcaResult.targetPrice)} (${dcaTargetMult}x from live spot ${formatUsd(dcaResult.spotPrice)}). Compare drawdown risk, volatility, and key catalysts.`
+                          )
+                        }
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0052FF] hover:bg-blue-600 text-xs font-semibold text-white"
+                      >
+                        <Sparkles className="w-3.5 h-3.5" />
+                        <span>AI Stress-Test</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
+                    <div className="text-[11px] text-slate-500">Total Invested</div>
+                    <div className="font-mono text-base font-bold tabular-nums text-slate-900 dark:text-white mt-0.5">
+                      {formatUsd(dcaResult.totalInvested)}
+                    </div>
+                  </div>
+                  <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
+                    <div className="text-[11px] text-slate-500">Projected Value</div>
+                    <div className="font-mono text-base font-bold tabular-nums text-[#0052FF] dark:text-[#38BDF8] mt-0.5">
+                      {formatUsd(dcaResult.projectedValue)}
+                    </div>
+                  </div>
+                  <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
+                    <div className="text-[11px] text-slate-500">Projected P&amp;L</div>
+                    <div
+                      className={`font-mono text-base font-bold tabular-nums mt-0.5 ${
+                        dcaResult.pnlUsd >= 0
+                          ? 'text-emerald-600 dark:text-[#10B981]'
+                          : 'text-rose-600 dark:text-[#EF4444]'
+                      }`}
+                    >
+                      {dcaResult.pnlUsd >= 0 ? '+' : ''}
+                      {formatUsd(dcaResult.pnlUsd)}
+                    </div>
+                    <div className="text-[11px] font-mono tabular-nums text-slate-500">
+                      {dcaResult.roiPct >= 0 ? '+' : ''}
+                      {dcaResult.roiPct.toFixed(1)}% ROI
+                    </div>
+                  </div>
+                  <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#070B12] border border-slate-200 dark:border-[#1E293B]">
+                    <div className="text-[11px] text-slate-500">Avg Entry / Units</div>
+                    <div className="font-mono text-sm font-bold tabular-nums text-slate-900 dark:text-white mt-0.5">
+                      {formatUsd(dcaResult.avgCost)}
+                    </div>
+                    <div className="text-[11px] font-mono tabular-nums text-slate-500">
+                      {dcaResult.totalUnits.toFixed(dcaResult.totalUnits >= 10 ? 2 : 4)} {dcaAsset}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Principal vs Projected Gain Bar */}
+                {dcaResult.totalInvested > 0 && (
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-400">
+                      <span>Capital Composition</span>
+                      <span className="font-mono tabular-nums">
+                        {dcaResult.pnlUsd >= 0
+                          ? `Principal ${((dcaResult.totalInvested / Math.max(dcaResult.projectedValue, 1)) * 100).toFixed(0)}% · Gain ${((dcaResult.pnlUsd / Math.max(dcaResult.projectedValue, 1)) * 100).toFixed(0)}%`
+                          : `Remaining Value ${((dcaResult.projectedValue / Math.max(dcaResult.totalInvested, 1)) * 100).toFixed(0)}%`}
+                      </span>
+                    </div>
+                    <div className="h-3 w-full rounded-full overflow-hidden flex bg-slate-200 dark:bg-[#1E293B]">
+                      {dcaResult.pnlUsd >= 0 ? (
+                        <>
+                          <div
+                            className="h-full bg-[#0052FF]"
+                            style={{
+                              width: `${(dcaResult.totalInvested / Math.max(dcaResult.projectedValue, 1)) * 100}%`,
+                            }}
+                          />
+                          <div
+                            className="h-full bg-[#10B981]"
+                            style={{
+                              width: `${(dcaResult.pnlUsd / Math.max(dcaResult.projectedValue, 1)) * 100}%`,
+                            }}
+                          />
+                        </>
+                      ) : (
+                        <div
+                          className="h-full bg-[#EF4444]"
+                          style={{
+                            width: `${Math.min(100, (dcaResult.projectedValue / Math.max(dcaResult.totalInvested, 1)) * 100)}%`,
+                          }}
+                        />
+                      )}
+                    </div>
+                  </div>
+                )}
               </section>
             </div>
           )}
